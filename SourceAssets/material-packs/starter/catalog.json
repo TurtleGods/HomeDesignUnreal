@@ -1,0 +1,56 @@
+{
+  "Format": "homeform-material-pack-v1",
+  "Id": "homeform-surfaces",
+  "Version": "1.0.0",
+  "Name": "白牆與無縫瓷面",
+  "Materials": [
+    {
+      "Id": "white-plaster",
+      "Name": "白色粉刷牆面",
+      "Color": "Plaster001_Color.jpg",
+      "Normal": "Plaster001_NormalGL.jpg",
+      "Roughness": "Plaster001_Roughness.jpg",
+      "Sha256": {
+        "Plaster001_Color.jpg": "8cac8b7439bdd8d4695c64302c8f1f57af5ecff57c4754d0f04601bd0eb80ce5",
+        "Plaster001_NormalGL.jpg": "3474c779968a42112240695fd4da5281d646b3bbf1e15c29e37df1476a58f598",
+        "Plaster001_Roughness.jpg": "3a6b46ab479fa6410f65387a7345647b8d1baa3d63a6e9f5285a74ccaf0cde52"
+      },
+      "DefaultSize": 1.0,
+      "NormalDepth": 0.25,
+      "RoughnessScale": 1.0,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Source": "https://ambientcg.com/view?id=Plaster001",
+      "License": "CC0-1.0"
+    },
+    {
+      "Id": "white-porcelain",
+      "Name": "白色瓷磚・無縫連續面",
+      "Color": "Tiles107_Color.jpg",
+      "Normal": "Tiles107_NormalGL.jpg",
+      "Roughness": "Tiles107_Roughness.jpg",
+      "Sha256": {
+        "Tiles107_Color.jpg": "a74664ca3721976b9407d5b1bba65534f616eb2519ae16d76b4ec5f426530bdb",
+        "Tiles107_NormalGL.jpg": "063e5e1ad15fadcf7453a2b6be8cb80d5d88da8aa79068f894a39f1414fef4db",
+        "Tiles107_Roughness.jpg": "67cc4cc02b9e5dde932e47b0c3ba6e16b9a0e3847b11f76ea0961641816d9e1d"
+      },
+      "DefaultSize": 0.6,
+      "NormalDepth": 0.12,
+      "RoughnessScale": 0.65,
+      "MirrorRepeat": true,
+      "SampleRegion": [
+        0.0078125,
+        0.0078125,
+        0.109375,
+        0.109375
+      ],
+      "Source": "https://ambientcg.com/view?id=Tiles107",
+      "License": "CC0-1.0"
+    }
+  ]
+}

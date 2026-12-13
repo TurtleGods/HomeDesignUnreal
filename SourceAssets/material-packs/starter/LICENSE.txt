@@ -1,0 +1,9 @@
+ambientCG materials — CC0 1.0 Universal
+https://docs.ambientcg.com/license/
+https://creativecommons.org/publicdomain/zero/1.0/
+Plaster001: https://ambientcg.com/view?id=Plaster001
+Tiles107: https://ambientcg.com/view?id=Tiles107
+Original 2K JPG color, OpenGL normal and roughness maps are redistributed unchanged.
+Porcelain uses mirrored sampling inside a single tile (pixels 16..240) to exclude grout
+and bevels from every map. This is a continuous porcelain surface approximation,
+not an installation drawing or a simulation of real tile joints.

@@ -1,0 +1,22 @@
+{
+  "format": "homeform-model-pack-v1",
+  "id": "homeform-starter",
+  "version": "1.0.0",
+  "name": "基本家具套件",
+  "models": [
+    {
+      "id": "micke-white-80354276-approx",
+      "name": "MICKE-style white desk 105 × 50 cm (approximate)",
+      "reference_url": "https://www.ikea.com.tw/zh/products/home-workspace/home-desks/micke-art-80354276",
+      "reference_product_code": "803.542.76",
+      "dimensions_m": [
+        1.05,
+        0.75,
+        0.5
+      ],
+      "file": "models/micke-white-80354276-approx.glb",
+      "accuracy": "visual approximation",
+      "sha256": "9688e26d678e26c46141105ef297c488fc38026351c64cfc88565ee75bd75854"
+    }
+  ]
+}

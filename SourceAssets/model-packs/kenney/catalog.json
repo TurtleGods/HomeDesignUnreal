@@ -1,0 +1,2272 @@
+{
+  "format": "homeform-model-pack-v1",
+  "id": "homeform-kenney",
+  "version": "1.0.0",
+  "name": "Kenney 通用家具套件",
+  "models": [
+    {
+      "id": "kenney-bathroom-cabinet",
+      "name": "收納櫃 · bathroomCabinet",
+      "file": "models/kenney-bathroom-cabinet.glb",
+      "dimensions_m": [
+        0.46000000834465027,
+        0.7800000309944153,
+        0.25999999423994336
+      ],
+      "sha256": "a3a88b0ae1be72df58216a286284b33f80ff46a0d7d5ea464342e271cee6357a",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-bathroom-cabinet-drawer",
+      "name": "收納櫃 · bathroomCabinetDrawer",
+      "file": "models/kenney-bathroom-cabinet-drawer.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        0.943516343832016,
+        0.6399999752640724
+      ],
+      "sha256": "5816171c78948dc5a4f4ed7ff8c95dc249d5b066433640d3c4698eaf8899f941",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-bathroom-mirror",
+      "name": "配件 · bathroomMirror",
+      "file": "models/kenney-bathroom-mirror.glb",
+      "dimensions_m": [
+        0.602679967880249,
+        0.8692500591277987,
+        0.2888000011444092
+      ],
+      "sha256": "5216f6fc669f89010e6c1c8f7e9041c81967cd572206529880f5d6fd84522bee",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-bathroom-sink",
+      "name": "配件 · bathroomSink",
+      "file": "models/kenney-bathroom-sink.glb",
+      "dimensions_m": [
+        0.6800000071525574,
+        1.1200000047683716,
+        0.5799999833106995
+      ],
+      "sha256": "33d2bcc4d51aa506d9643831fe09db567f16eb1c2b312f7902f0bf8a7b5d773d",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-bathroom-sink-square",
+      "name": "配件 · bathroomSinkSquare",
+      "file": "models/kenney-bathroom-sink-square.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        1.160000056028366,
+        0.5999999642372131
+      ],
+      "sha256": "68012a26b08581892c5482e35edbca0294e98c07f39b31478f8311b77a3d27c7",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-bathtub",
+      "name": "配件 · bathtub",
+      "file": "models/kenney-bathtub.glb",
+      "dimensions_m": [
+        2.380000114440918,
+        0.839999973773957,
+        1.1200000047683716
+      ],
+      "sha256": "2d7ed3b7cf5fba98a93e3f4e303dd5197573f59cc1804a6a68a1a7df96f2ee2a",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-bear",
+      "name": "配件 · bear",
+      "file": "models/kenney-bear.glb",
+      "dimensions_m": [
+        0.7794228792190552,
+        0.8999999761581421,
+        0.4950000047683716
+      ],
+      "sha256": "7fcd03249ea8c4921b612c037ba8954e592dfdc34ac5e40e2e833890df4fdd30",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-bed-bunk",
+      "name": "床 · bedBunk",
+      "file": "models/kenney-bed-bunk.glb",
+      "dimensions_m": [
+        1.1419999790745057,
+        1.6999999284744263,
+        2.190000057220459
+      ],
+      "sha256": "92082d5cc40270d22b5076c52e47abdde9006cbd48dca4cb9030e3380c8864e2",
+      "properties": {
+        "type": "bed",
+        "can_sit": true,
+        "seat_height_ratio": 0.24117648073546244,
+        "seat_back_ratio": 0,
+        "seat_width_ratio": 0.8,
+        "seat_depth_ratio": 0.5
+      }
+    },
+    {
+      "id": "kenney-bed-double",
+      "name": "床 · bedDouble",
+      "file": "models/kenney-bed-double.glb",
+      "dimensions_m": [
+        1.9119999858438017,
+        0.75,
+        2.25
+      ],
+      "sha256": "665fd2437f52c7ab8b93813b669908e792e5f809be47bdfc79949075c3c3802d",
+      "properties": {
+        "type": "bed",
+        "can_sit": true,
+        "seat_height_ratio": 0.6,
+        "seat_back_ratio": 0,
+        "seat_width_ratio": 0.8,
+        "seat_depth_ratio": 0.5
+      }
+    },
+    {
+      "id": "kenney-bed-single",
+      "name": "床 · bedSingle",
+      "file": "models/kenney-bed-single.glb",
+      "dimensions_m": [
+        1.1419999790745057,
+        0.7499999999999337,
+        2.25
+      ],
+      "sha256": "2f353fb348199a70712504384738630b5f3404a8847992f2d3da1f4cf704d95b",
+      "properties": {
+        "type": "bed",
+        "can_sit": true,
+        "seat_height_ratio": 0.5999999999999648,
+        "seat_back_ratio": 0,
+        "seat_width_ratio": 0.8,
+        "seat_depth_ratio": 0.5
+      }
+    },
+    {
+      "id": "kenney-bench",
+      "name": "椅子 · bench",
+      "file": "models/kenney-bench.glb",
+      "dimensions_m": [
+        0.800000011920929,
+        0.9399999976158142,
+        0.4000000059604645
+      ],
+      "sha256": "d699bd3b2bb5bfccdecfbe398bbe1eb0772c3acf2af4d8f7264962cc9ad5a992",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.510638299167507,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-bench-cushion",
+      "name": "椅子 · benchCushion",
+      "file": "models/kenney-bench-cushion.glb",
+      "dimensions_m": [
+        0.800000011920929,
+        0.9200000166893005,
+        0.4000000059604645
+      ],
+      "sha256": "5e9b639d1e7203cdfdd7fd78785e61d1c7d29fccf3aaaa309c8b57a51c52ee3b",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.5217391209701511,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-bench-cushion-low",
+      "name": "椅子 · benchCushionLow",
+      "file": "models/kenney-bench-cushion-low.glb",
+      "dimensions_m": [
+        0.8400000520050526,
+        0.4000000059604645,
+        0.4399999864399433
+      ],
+      "sha256": "b468af0826598d983b5b22ef69f8c5df9f389b09603882d05f64a2a6291b64c5",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.999999985098839,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-bookcase-closed",
+      "name": "架子 · bookcaseClosed",
+      "file": "models/kenney-bookcase-closed.glb",
+      "dimensions_m": [
+        0.800000011920929,
+        1.6999999284744263,
+        0.5
+      ],
+      "sha256": "731a215d5d4f66b62a2b34e6df6c20667cd187a576fb0ab2a82f86d37b83c239",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-bookcase-closed-doors",
+      "name": "架子 · bookcaseClosedDoors",
+      "file": "models/kenney-bookcase-closed-doors.glb",
+      "dimensions_m": [
+        0.800000011920929,
+        1.6999999284744263,
+        0.5
+      ],
+      "sha256": "54681b6c9db1bf873ca48556cde4b682004988fa36ee53c37a75a8f3504acb73",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-bookcase-closed-wide",
+      "name": "架子 · bookcaseClosedWide",
+      "file": "models/kenney-bookcase-closed-wide.glb",
+      "dimensions_m": [
+        1.600000023841858,
+        1.5799999237060547,
+        0.5
+      ],
+      "sha256": "188baac1b630da66ad1a7d420a209e31686768100a9f4a6bdcff43ef87275c3f",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-bookcase-open",
+      "name": "架子 · bookcaseOpen",
+      "file": "models/kenney-bookcase-open.glb",
+      "dimensions_m": [
+        0.800000011920929,
+        1.7599998712539673,
+        0.5
+      ],
+      "sha256": "6bc49ebbf8d59ede04ad6047cded651a5b3c1a47cd93f657e4b0b311c0b19e91",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-bookcase-open-low",
+      "name": "架子 · bookcaseOpenLow",
+      "file": "models/kenney-bookcase-open-low.glb",
+      "dimensions_m": [
+        0.800000011920929,
+        0.800000011920929,
+        0.5
+      ],
+      "sha256": "8c9f30083a9c8149629712679589cce3489a21a6e18a2028da12768ffd18d542",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-books",
+      "name": "配件 · books",
+      "file": "models/kenney-books.glb",
+      "dimensions_m": [
+        0.30089518427848816,
+        0.20780451595783234,
+        0.1889999955892563
+      ],
+      "sha256": "57cdf7cf2438ce6b70e82b44ecb6dddde56162cbe95460bd1af25eb8691612ab",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-cabinet-bed",
+      "name": "收納櫃 · cabinetBed",
+      "file": "models/kenney-cabinet-bed.glb",
+      "dimensions_m": [
+        0.5319999642670155,
+        0.46640002727508545,
+        0.43000002577900887
+      ],
+      "sha256": "a1e8007a32977bbbab372ab68c8aac4c59dc660940163cb5e9bb610ec9a21f0f",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-cabinet-bed-drawer",
+      "name": "收納櫃 · cabinetBedDrawer",
+      "file": "models/kenney-cabinet-bed-drawer.glb",
+      "dimensions_m": [
+        0.5319999642670155,
+        0.5263999700546265,
+        0.4346000246730041
+      ],
+      "sha256": "a2de0601423acadf95b8603e443d82d1131e999e26e994640f9dbb8b590c49c6",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-cabinet-bed-drawer-table",
+      "name": "收納櫃 · cabinetBedDrawerTable",
+      "file": "models/kenney-cabinet-bed-drawer-table.glb",
+      "dimensions_m": [
+        0.5319999642670155,
+        0.5263999700546265,
+        0.4346000246730041
+      ],
+      "sha256": "3f155e0e2d837799bb46df814398161aa42d7bc43dc7f0ae948cb2ca7ef32554",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-cabinet-television",
+      "name": "電視櫃 · cabinetTelevision",
+      "file": "models/kenney-cabinet-television.glb",
+      "dimensions_m": [
+        1.600000023841858,
+        0.6200000047683716,
+        0.5
+      ],
+      "sha256": "9820bf138e6fe48964c012ef0805310426f4754d6cc3af33175288b5ac39c173",
+      "properties": {
+        "type": "tvstand",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-cabinet-television-doors",
+      "name": "電視櫃 · cabinetTelevisionDoors",
+      "file": "models/kenney-cabinet-television-doors.glb",
+      "dimensions_m": [
+        1.600000023841858,
+        0.6200000047683716,
+        0.5200000023841858
+      ],
+      "sha256": "014f31d2d88031c0bcbc8b3a91a4c047dfdca3fcf8f3662903d66a099c9b72be",
+      "properties": {
+        "type": "tvstand",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-cardboard-box-closed",
+      "name": "配件 · cardboardBoxClosed",
+      "file": "models/kenney-cardboard-box-closed.glb",
+      "dimensions_m": [
+        0.42499998211860657,
+        0.5619999766349792,
+        0.42499998211860673
+      ],
+      "sha256": "0d616f3b37b40cc9e63021efb21efe83b5f5341fc428f736412a70b919fa57dc",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-cardboard-box-open",
+      "name": "配件 · cardboardBoxOpen",
+      "file": "models/kenney-cardboard-box-open.glb",
+      "dimensions_m": [
+        0.7437499612569809,
+        0.5619999766349792,
+        0.42499998211860673
+      ],
+      "sha256": "44cc3c02e862e4aeb92d83f52fbe1879dbe002e3aa87fb084f8a11a3d6db7277",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-ceiling-fan",
+      "name": "配件 · ceilingFan",
+      "file": "models/kenney-ceiling-fan.glb",
+      "dimensions_m": [
+        0.9094715118408203,
+        0.2674359977245331,
+        1.050167202949524
+      ],
+      "sha256": "be249d0455ea2cdfae87929551d1a43a6ed382d9f72944b4de7de2aab9121e50",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-chair",
+      "name": "椅子 · chair",
+      "file": "models/kenney-chair.glb",
+      "dimensions_m": [
+        0.4000000059604645,
+        0.9399999976158142,
+        0.4000000059604645
+      ],
+      "sha256": "2744aecec1b124a6c8db376a288d5b7245609e79c7d047afa68c91a66480ba9d",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.510638299167507,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-chair-cushion",
+      "name": "椅子 · chairCushion",
+      "file": "models/kenney-chair-cushion.glb",
+      "dimensions_m": [
+        0.4000000059604645,
+        0.9200000166893005,
+        0.4000000059604645
+      ],
+      "sha256": "6ec13dbdaa23699349c7ff57e302c0457c39ab32648655218fed2b776b3689e5",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.5217391209701511,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-chair-desk",
+      "name": "椅子 · chairDesk",
+      "file": "models/kenney-chair-desk.glb",
+      "dimensions_m": [
+        0.6699000000953674,
+        1.2151999521255492,
+        0.6285980641841888
+      ],
+      "sha256": "cbfe99177aa34f31bfb8c6d0d3e2735356b26a2e8d5ceb4804bf2f90c60d6a67",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.38429889598263545,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-chair-modern-cushion",
+      "name": "椅子 · chairModernCushion",
+      "file": "models/kenney-chair-modern-cushion.glb",
+      "dimensions_m": [
+        0.4000000059604645,
+        0.9200000166893005,
+        0.4000000059604645
+      ],
+      "sha256": "77ad2169a3d25f80e1b3d56d6969b8d871289cee975431af62c1b50564121e2b",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.5217391209701511,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-chair-modern-frame-cushion",
+      "name": "椅子 · chairModernFrameCushion",
+      "file": "models/kenney-chair-modern-frame-cushion.glb",
+      "dimensions_m": [
+        0.4000000059604645,
+        0.9200000166893005,
+        0.4000000059604645
+      ],
+      "sha256": "9c161174497bdad963ea0196a7f382b8ffd31785279e6b6affb578530c76d101",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.5217391209701511,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-chair-rounded",
+      "name": "椅子 · chairRounded",
+      "file": "models/kenney-chair-rounded.glb",
+      "dimensions_m": [
+        0.4000000059604645,
+        0.9099999666213989,
+        0.4000000059604645
+      ],
+      "sha256": "dff53626bb261b4425b3abf61cec5456ef582225b90cce1bd83f2392adcdd31c",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.4835165012517631,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-coat-rack",
+      "name": "架子 · coatRack",
+      "file": "models/kenney-coat-rack.glb",
+      "dimensions_m": [
+        0.8959999680519104,
+        0.5600000023841858,
+        0.2687999904155731
+      ],
+      "sha256": "e898d811e1316a1deb6179b53bbdfd3418659663ebd5f21792bc72b3dc075142",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-coat-rack-standing",
+      "name": "架子 · coatRackStanding",
+      "file": "models/kenney-coat-rack-standing.glb",
+      "dimensions_m": [
+        0.5455999970436096,
+        1.5399999618530273,
+        0.5455999970436096
+      ],
+      "sha256": "d95d521cd27f01311d346333722930ba3dbc4d5a2cba4fa54100985b3507804c",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-computer-keyboard",
+      "name": "配件 · computerKeyboard",
+      "file": "models/kenney-computer-keyboard.glb",
+      "dimensions_m": [
+        0.5644000172615051,
+        0.055112000554800034,
+        0.236383989453315
+      ],
+      "sha256": "c1de20b18dc72882b4d826211b40a8a65954480e7bb2071b8782a320fe968b34",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-computer-mouse",
+      "name": "配件 · computerMouse",
+      "file": "models/kenney-computer-mouse.glb",
+      "dimensions_m": [
+        0.09939999878406525,
+        0.047143999487161636,
+        0.17020758986473083
+      ],
+      "sha256": "d72afc3456c980cacc6007143e854d6b460ee4ee38506dc7fb363a800147e1a2",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-computer-screen",
+      "name": "配件 · computerScreen",
+      "file": "models/kenney-computer-screen.glb",
+      "dimensions_m": [
+        0.7853760123252898,
+        0.5885704159736633,
+        0.20800799131393324
+      ],
+      "sha256": "5d7a1acdde868e00b020bb50929c4598a7c1f2be0b2279f8f1b0dddf1ccf3367",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-desk",
+      "name": "桌子 · desk",
+      "file": "models/kenney-desk.glb",
+      "dimensions_m": [
+        1.4689508862793446,
+        0.7688151001930237,
+        0.7845999889102173
+      ],
+      "sha256": "c6d29c01f3c64e12e335c6ce8a390f6426200f40500ac55837c959e7c3e3724d",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-desk-corner",
+      "name": "桌子 · deskCorner",
+      "file": "models/kenney-desk-corner.glb",
+      "dimensions_m": [
+        1.948951005935669,
+        0.7688151001930237,
+        1.948951005935669
+      ],
+      "sha256": "ce0a057db0db61bc16c3b4dbc493b10d9e49b7507069223566950555fb44e2ac",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-doorway",
+      "name": "配件 · doorway",
+      "file": "models/kenney-doorway.glb",
+      "dimensions_m": [
+        0.9719999432563782,
+        2.0190634727478027,
+        0.22679997980594635
+      ],
+      "sha256": "c93e0a7900920a4a20c8f426bbcbd9abf8fa6301f2669197316705c11ef8faa2",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-doorway-front",
+      "name": "配件 · doorwayFront",
+      "file": "models/kenney-doorway-front.glb",
+      "dimensions_m": [
+        0.9719999432563782,
+        2.0190634727478027,
+        0.22679997980594635
+      ],
+      "sha256": "20b4707d08f0045173ffafaa67e05af1462e796d1d2a575b76d1e77e48a12b06",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-doorway-open",
+      "name": "配件 · doorwayOpen",
+      "file": "models/kenney-doorway-open.glb",
+      "dimensions_m": [
+        0.9719999432563782,
+        2.0190634727478027,
+        0.17819999158382416
+      ],
+      "sha256": "89397c52e76ae1f82f3dbde6b1b7e788d45fd540a2081bd6da84520e0c1a9f14",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-dryer",
+      "name": "配件 · dryer",
+      "file": "models/kenney-dryer.glb",
+      "dimensions_m": [
+        0.7800000309944153,
+        0.9399999976158142,
+        0.7599999904632568
+      ],
+      "sha256": "a7abaf9347bedadeacca460bea7606bb60791e5d6b64d17f28a030b8752d48ce",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-floor-corner",
+      "name": "配件 · floorCorner",
+      "file": "models/kenney-floor-corner.glb",
+      "dimensions_m": [
+        1.100000023841858,
+        0.10000000149011613,
+        1.100000023841858
+      ],
+      "sha256": "c8d2373032b13ba027dc076daf34359d7ec22e4c17d96390446ea5bba109ac9d",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-floor-corner-round",
+      "name": "配件 · floorCornerRound",
+      "file": "models/kenney-floor-corner-round.glb",
+      "dimensions_m": [
+        1.100000023841858,
+        0.10000000149011612,
+        1.100000023841858
+      ],
+      "sha256": "167d70dab610152b72b623870a93660442be90c4837ade3383d153acfe69fb43",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-floor-full",
+      "name": "配件 · floorFull",
+      "file": "models/kenney-floor-full.glb",
+      "dimensions_m": [
+        2,
+        0.10000000149011612,
+        2
+      ],
+      "sha256": "d444946244a95e1cf04bfe8ff417839e83fb206ccadaf96730d4e65474b478ef",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-floor-half",
+      "name": "配件 · floorHalf",
+      "file": "models/kenney-floor-half.glb",
+      "dimensions_m": [
+        1,
+        0.10000000149011612,
+        2
+      ],
+      "sha256": "9088ac6dab030d921956879a4893226cdcdfd8a5e8135edd246a1cad3b71e1f6",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-hood-large",
+      "name": "配件 · hoodLarge",
+      "file": "models/kenney-hood-large.glb",
+      "dimensions_m": [
+        0.8600000143051176,
+        0.7390634417533875,
+        0.5698000192642212
+      ],
+      "sha256": "185718d98b28f8726f91cd094fe202012773c0da411ea0f7c3d3e6a2d50a7f07",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-hood-modern",
+      "name": "配件 · hoodModern",
+      "file": "models/kenney-hood-modern.glb",
+      "dimensions_m": [
+        0.8600000143051176,
+        0.7990634441375732,
+        0.5698000192642212
+      ],
+      "sha256": "048d8d325058f824c04ece54b658ab47a734c732dd1904405e50041d09ee9395",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-bar",
+      "name": "廚櫃 · kitchenBar",
+      "file": "models/kenney-kitchen-bar.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        0.8399999737739563,
+        0.41999998688697815
+      ],
+      "sha256": "2fecf826f7db5e464fa4b930ecb522ec60e1a3d49e38eb9f380df48a7159bf4c",
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-bar-end",
+      "name": "廚櫃 · kitchenBarEnd",
+      "file": "models/kenney-kitchen-bar-end.glb",
+      "dimensions_m": [
+        0.203125,
+        0.8399999737739563,
+        0.41999998688697815
+      ],
+      "sha256": "c30cc7fd9978d48c3ba7f73ddf7aa34dc1ab7b93c8ad6d48095aaa5ef8d396da",
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-blender",
+      "name": "配件 · kitchenBlender",
+      "file": "models/kenney-kitchen-blender.glb",
+      "dimensions_m": [
+        0.2716523256152868,
+        0.45503997929368495,
+        0.21823750436306
+      ],
+      "sha256": "aa9b7a43ef8fd5a13066c4c7493b212059a1268cdc776d45d9167900eb858667",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-cabinet",
+      "name": "廚櫃 · kitchenCabinet",
+      "file": "models/kenney-kitchen-cabinet.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        0.8999999761581421,
+        0.8999999761581421
+      ],
+      "sha256": "6d703c30bff31baf7890584654f7277418c6f545d670fedb1f4f06150d13a1eb",
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-cabinet-corner-inner",
+      "name": "廚櫃 · kitchenCabinetCornerInner",
+      "file": "models/kenney-kitchen-cabinet-corner-inner.glb",
+      "dimensions_m": [
+        0.9200000166893005,
+        0.8999999761581421,
+        0.9200000166893005
+      ],
+      "sha256": "54a002e1d0c508b4e4446277a3587d7359f1b1ed584e8dcb0d76526fd50fa90f",
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-cabinet-corner-round",
+      "name": "廚櫃 · kitchenCabinetCornerRound",
+      "file": "models/kenney-kitchen-cabinet-corner-round.glb",
+      "dimensions_m": [
+        0.8999999761581421,
+        0.8999999761581421,
+        0.8999999761581421
+      ],
+      "sha256": "77ccda60ee54030173501b11ff3f3fdaf525c39c719b80ba95939b921644c9a9",
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-cabinet-drawer",
+      "name": "廚櫃 · kitchenCabinetDrawer",
+      "file": "models/kenney-kitchen-cabinet-drawer.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        0.8999999761581421,
+        0.8999999761581421
+      ],
+      "sha256": "1d8f646bfc4da8ccb0415ada0e2d0f062ed16b69dcf6e4000fe151318c36fded",
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-cabinet-upper",
+      "name": "廚櫃 · kitchenCabinetUpper",
+      "file": "models/kenney-kitchen-cabinet-upper.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        0.7800000309944153,
+        0.43999998599290846
+      ],
+      "sha256": "6db4dc3afce8caab28e8512ef05fba79288113d12a419a5d54cc15704507273b",
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-cabinet-upper-corner",
+      "name": "廚櫃 · kitchenCabinetUpperCorner",
+      "file": "models/kenney-kitchen-cabinet-upper-corner.glb",
+      "dimensions_m": [
+        0.4300000071525574,
+        0.7800000309944153,
+        0.41999998688697815
+      ],
+      "sha256": "0d47e302c672246ac20b2f9c3df5853a4a53b812ff623cb0369f71b4fc727c7b",
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-cabinet-upper-double",
+      "name": "廚櫃 · kitchenCabinetUpperDouble",
+      "file": "models/kenney-kitchen-cabinet-upper-double.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        0.7800000309944153,
+        0.43999998599290846
+      ],
+      "sha256": "21cf69a03bee055f717b9e8977527f75063f42c48f2f54388be8af55c9ac8699",
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-cabinet-upper-low",
+      "name": "廚櫃 · kitchenCabinetUpperLow",
+      "file": "models/kenney-kitchen-cabinet-upper-low.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        0.39000001549720764,
+        0.43999998599290846
+      ],
+      "sha256": "81466ac552ae7e402ae989f384bfc8a506e97fb1eff35d9378de518d52436504",
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-coffee-machine",
+      "name": "配件 · kitchenCoffeeMachine",
+      "file": "models/kenney-kitchen-coffee-machine.glb",
+      "dimensions_m": [
+        0.3790800150632858,
+        0.3549780115485191,
+        0.4803341043591499
+      ],
+      "sha256": "1cf534a28035ee7f753148c7b45b02567fc6ac32f36fd81704b9d5affdcd1ee9",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-fridge",
+      "name": "配件 · kitchenFridge",
+      "file": "models/kenney-kitchen-fridge.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        1.840000033378601,
+        0.5838678076863288
+      ],
+      "sha256": "9d0c5ee47b0fd287026ab51b480f8d5bed0a7203fc180bf680fc7e090ec2fb9d",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-fridge-built-in",
+      "name": "配件 · kitchenFridgeBuiltIn",
+      "file": "models/kenney-kitchen-fridge-built-in.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        1.7374956607818604,
+        0.8999999764561653
+      ],
+      "sha256": "97c0894d0bdd310d58047df5fd7cc8078e161e5754cc69660cea90f2ba4c5b58",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-fridge-large",
+      "name": "配件 · kitchenFridgeLarge",
+      "file": "models/kenney-kitchen-fridge-large.glb",
+      "dimensions_m": [
+        1.0399999618530273,
+        1.840000033378601,
+        0.8110998132824898
+      ],
+      "sha256": "a9ea7415e073e5a0415c7f558f4519aea4189abebdd1d4394fc6b13cd5280e80",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-fridge-small",
+      "name": "配件 · kitchenFridgeSmall",
+      "file": "models/kenney-kitchen-fridge-small.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        1.2004926204681396,
+        0.5838678076863288
+      ],
+      "sha256": "83d24e596bc62c54a97e2e9f20f33c6b24dd7ae9b14e3bb8ab96998525d15175",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-microwave",
+      "name": "配件 · kitchenMicrowave",
+      "file": "models/kenney-kitchen-microwave.glb",
+      "dimensions_m": [
+        0.5799999833106995,
+        0.35999998450279236,
+        0.4599999673664568
+      ],
+      "sha256": "a2f824f5044f12c0d7b48ab1ecaccec1fc902194ad6a281c609ebbd57094f915",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-sink",
+      "name": "配件 · kitchenSink",
+      "file": "models/kenney-kitchen-sink.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        0.9799999594688416,
+        0.8999999761581421
+      ],
+      "sha256": "dc0ea8a99bdc9b227b1f06e605e0383ec69ea589804fb0c618f0755a14460d84",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-stove",
+      "name": "配件 · kitchenStove",
+      "file": "models/kenney-kitchen-stove.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        0.8999999761581421,
+        0.8999999761581421
+      ],
+      "sha256": "cfb1ab66e877aeec2fc664899163505f6a6edffb32e8dd890f8789ef6ca5fd37",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-kitchen-stove-electric",
+      "name": "配件 · kitchenStoveElectric",
+      "file": "models/kenney-kitchen-stove-electric.glb",
+      "dimensions_m": [
+        0.8600000143051147,
+        0.8999999761581421,
+        0.8999999761581421
+      ],
+      "sha256": "feeb96f85606d47db0801a057fd1439d63bb40894854ffefb700bd36296783e6",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-lamp-round-floor",
+      "name": "燈具 · lampRoundFloor",
+      "file": "models/kenney-lamp-round-floor.glb",
+      "dimensions_m": [
+        0.3040788322687149,
+        1.7200000286102295,
+        0.3511199988424778
+      ],
+      "sha256": "48e7761fde4ce24dce1e71aa759bbfa30eca7caf9bf655c56ca74a1730094299",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "omni",
+          "lumens": 450,
+          "range_m": 3,
+          "color_temperature_kelvin": 3000,
+          "position_ratio": [
+            0,
+            0.8,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "kenney-lamp-round-table",
+      "name": "燈具 · lampRoundTable",
+      "file": "models/kenney-lamp-round-table.glb",
+      "dimensions_m": [
+        0.3040788322687149,
+        0.6284999847412109,
+        0.3511199988424778
+      ],
+      "sha256": "88a5734b1d660fbf19db747240aae66e5da6414ee5dcb5b95618dca67e9252f5",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "omni",
+          "lumens": 450,
+          "range_m": 3,
+          "color_temperature_kelvin": 3000,
+          "position_ratio": [
+            0,
+            0.8,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "kenney-lamp-square-ceiling",
+      "name": "燈具 · lampSquareCeiling",
+      "file": "models/kenney-lamp-square-ceiling.glb",
+      "dimensions_m": [
+        0.24000000953674316,
+        0.46000000834465027,
+        0.24000000953674316
+      ],
+      "sha256": "9c4b3378bf3a5ca0347fdc68630351ea6af7feae677f50b5526763f5d48f6ecd",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "omni",
+          "lumens": 450,
+          "range_m": 3,
+          "color_temperature_kelvin": 3000,
+          "position_ratio": [
+            0,
+            0.8,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "kenney-lamp-square-floor",
+      "name": "燈具 · lampSquareFloor",
+      "file": "models/kenney-lamp-square-floor.glb",
+      "dimensions_m": [
+        0.24000000953674316,
+        1.7200000286102295,
+        0.24000000953674316
+      ],
+      "sha256": "67af91aa03937f0df83d9c4e26adda9b240b3ead5409b361572bb27c6da59d3f",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "omni",
+          "lumens": 450,
+          "range_m": 3,
+          "color_temperature_kelvin": 3000,
+          "position_ratio": [
+            0,
+            0.8,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "kenney-lamp-square-table",
+      "name": "燈具 · lampSquareTable",
+      "file": "models/kenney-lamp-square-table.glb",
+      "dimensions_m": [
+        0.24000000953674316,
+        0.5799999833106995,
+        0.24000000953674316
+      ],
+      "sha256": "26f251a7a90ec8a88c14f20a334a5f32e54326d631fae95009609f0542a78990",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "omni",
+          "lumens": 450,
+          "range_m": 3,
+          "color_temperature_kelvin": 3000,
+          "position_ratio": [
+            0,
+            0.8,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "kenney-lamp-wall",
+      "name": "燈具 · lampWall",
+      "file": "models/kenney-lamp-wall.glb",
+      "dimensions_m": [
+        0.4532707500457763,
+        0.1855999958515167,
+        0.30067200779914854
+      ],
+      "sha256": "42458c7fdc061686aa2c243835f84c4511e897c34586654d5ad7572a76e1441f",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "omni",
+          "lumens": 450,
+          "range_m": 3,
+          "color_temperature_kelvin": 3000,
+          "position_ratio": [
+            0,
+            0.8,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "kenney-laptop",
+      "name": "配件 · laptop",
+      "file": "models/kenney-laptop.glb",
+      "dimensions_m": [
+        0.528000020980835,
+        0.32361881017684935,
+        0.48013030529022216
+      ],
+      "sha256": "8b51450656f9847dd170d57b2f34b65212e8d1c3c91d12cdb944c66aba3e75b7",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-lounge-chair",
+      "name": "椅子 · loungeChair",
+      "file": "models/kenney-lounge-chair.glb",
+      "dimensions_m": [
+        0.9799999594688416,
+        0.9200000166893005,
+        0.8200000524520874
+      ],
+      "sha256": "fd1244b6ed67aecc2f65ab58c991fa97f7d20858f3cab261f57de635b02a3405",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.49999999092972813,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-lounge-chair-relax",
+      "name": "椅子 · loungeChairRelax",
+      "file": "models/kenney-lounge-chair-relax.glb",
+      "dimensions_m": [
+        0.9799999594688416,
+        1.2599999904632568,
+        1.349385380744934
+      ],
+      "sha256": "824905c2463ad849fd0babedd6667edf1a7a65c4388a3d247c054b2b12d40578",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.3650793678425938,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-lounge-design-chair",
+      "name": "椅子 · loungeDesignChair",
+      "file": "models/kenney-lounge-design-chair.glb",
+      "dimensions_m": [
+        1.4591906070709229,
+        0.800000011920929,
+        0.8200000524520874
+      ],
+      "sha256": "7be5d8e49ae4ce0d6b8e0116f0f4ae15612c76de2c90956bfc9ad40fe8f55a25",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.5749999914318324,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-lounge-design-sofa",
+      "name": "沙發 · loungeDesignSofa",
+      "file": "models/kenney-lounge-design-sofa.glb",
+      "dimensions_m": [
+        2.240000009536743,
+        0.800000011920929,
+        0.8200000524520874
+      ],
+      "sha256": "05a7217663b39d0c1755d997f6497f596a79e6035e9b58976bc4ab029694e935",
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_height_ratio": 0.5749999914318324,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.8,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-lounge-design-sofa-corner",
+      "name": "沙發 · loungeDesignSofaCorner",
+      "file": "models/kenney-lounge-design-sofa-corner.glb",
+      "dimensions_m": [
+        2.6996569633483887,
+        0.8000000208402326,
+        2.6996569633483887
+      ],
+      "sha256": "792f8efdb7abaca9c76998adf00ba0a5b19c2484c578a99d817ec19338e68d58",
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_height_ratio": 0.5749999961702125,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.8,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-lounge-sofa",
+      "name": "沙發 · loungeSofa",
+      "file": "models/kenney-lounge-sofa.glb",
+      "dimensions_m": [
+        1.959999918937683,
+        0.9200000166893005,
+        0.8200000524520874
+      ],
+      "sha256": "bbf495db252b07b9a590c1e95ae2d375fb417fe78bd090640bb94beca5dbc831",
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_height_ratio": 0.49999999092972813,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.8,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-lounge-sofa-corner",
+      "name": "沙發 · loungeSofaCorner",
+      "file": "models/kenney-lounge-sofa-corner.glb",
+      "dimensions_m": [
+        1.959999918937683,
+        0.9200000166893005,
+        1.959999918937683
+      ],
+      "sha256": "3cf7c8df27980a90c199704d88af667f15c7aa66d3ef767e4c6da80456a65424",
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_height_ratio": 0.49999999092972813,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.8,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-lounge-sofa-long",
+      "name": "沙發 · loungeSofaLong",
+      "file": "models/kenney-lounge-sofa-long.glb",
+      "dimensions_m": [
+        1.959999918937683,
+        0.9200000166893005,
+        1.6400001049041748
+      ],
+      "sha256": "6447379d0374a9c7a4960b835c78d3ffe350a8a895fe82a9f9f7a4137dffb332",
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_height_ratio": 0.49999999092972813,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.8,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-lounge-sofa-ottoman",
+      "name": "沙發 · loungeSofaOttoman",
+      "file": "models/kenney-lounge-sofa-ottoman.glb",
+      "dimensions_m": [
+        0.8796570897102356,
+        0.46000000834465027,
+        0.9000000506639481
+      ],
+      "sha256": "18042224d4919607f2c2bd7cada91c988f5cf27182e187e3c5adad3de797190c",
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_height_ratio": 0.9999999818594563,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.8,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-paneling",
+      "name": "配件 · paneling",
+      "file": "models/kenney-paneling.glb",
+      "dimensions_m": [
+        1,
+        1.189531683921814,
+        0.06000000238418579
+      ],
+      "sha256": "bfce8ef5174cb1f9e0919e73479fcc5b9213c0b7a5a0f71335cc2efa5d646bbb",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-pillow",
+      "name": "配件 · pillow",
+      "file": "models/kenney-pillow.glb",
+      "dimensions_m": [
+        0.46000000834465027,
+        0.44432586431503296,
+        0.17696717381477356
+      ],
+      "sha256": "29fac38955ac5a3c5edb244bc3b81e1cd6fbed1e8281af62a370b03534c434f7",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-pillow-blue",
+      "name": "配件 · pillowBlue",
+      "file": "models/kenney-pillow-blue.glb",
+      "dimensions_m": [
+        0.46000000834465027,
+        0.2570244073867798,
+        0.12677989900112152
+      ],
+      "sha256": "b92ab37eef79290c904d6c5ae7da5c4cf5e304eac5fd720176b2e9e3c712b43e",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-pillow-blue-long",
+      "name": "配件 · pillowBlueLong",
+      "file": "models/kenney-pillow-blue-long.glb",
+      "dimensions_m": [
+        1.033151090145111,
+        0.4443258643150337,
+        0.17696717381477356
+      ],
+      "sha256": "2c21f917a7330dad5ea3171bad01a2d152616d7b56ac4e4df63a40a73baacab9",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-pillow-long",
+      "name": "配件 · pillowLong",
+      "file": "models/kenney-pillow-long.glb",
+      "dimensions_m": [
+        0.7731510996818542,
+        0.4443258643150337,
+        0.17696717381477356
+      ],
+      "sha256": "497ed7862ff71ec31b454437d6328495edbb760cbaef75d6be60b3630faff5b1",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-plant-small1",
+      "name": "配件 · plantSmall1",
+      "file": "models/kenney-plant-small1.glb",
+      "dimensions_m": [
+        0.1893214583654355,
+        0.2800000011920929,
+        0.18932146186253468
+      ],
+      "sha256": "81c4a83325612ec792862b36e7557f49fe6834b1196f1c5be109b8bbd915a118",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-plant-small2",
+      "name": "配件 · plantSmall2",
+      "file": "models/kenney-plant-small2.glb",
+      "dimensions_m": [
+        0.1893214583654355,
+        0.2800000011920929,
+        0.18932146186253468
+      ],
+      "sha256": "25f8d236c17b3b62a642dd80d88f220ae1ec690cf7df644fbe652e46070a77a8",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-plant-small3",
+      "name": "配件 · plantSmall3",
+      "file": "models/kenney-plant-small3.glb",
+      "dimensions_m": [
+        0.19599999671088478,
+        0.28999999165534973,
+        0.1697409798718336
+      ],
+      "sha256": "026ef5bdae2fef954033b8dc147c4e9d2a4cd1baf3442ddfc7cad0159e4e98ee",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-potted-plant",
+      "name": "配件 · pottedPlant",
+      "file": "models/kenney-potted-plant.glb",
+      "dimensions_m": [
+        0.4241185486316681,
+        1.3080335879135132,
+        0.4829238951206207
+      ],
+      "sha256": "12540a697ab35d2e6446a7286138541e0bf38dbf015c872f53962f57db0338f0",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-radio",
+      "name": "配件 · radio",
+      "file": "models/kenney-radio.glb",
+      "dimensions_m": [
+        0.6299999952316284,
+        0.456382155418396,
+        0.19500000774860382
+      ],
+      "sha256": "ec2c5db8aed20bf9d5dd4251a75a91e5d9152cfe5bb54a82b2c4a07328e095fe",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-rug-doormat",
+      "name": "地毯 · rugDoormat",
+      "file": "models/kenney-rug-doormat.glb",
+      "dimensions_m": [
+        0.8586000204086304,
+        0.019999999552965164,
+        0.47401806712150574
+      ],
+      "sha256": "45dbffc05f824bcf66466cd221fe4fc013efc134f55e8b0d4db015095e9e455f",
+      "properties": {
+        "type": "rug",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-rug-rectangle",
+      "name": "地毯 · rugRectangle",
+      "file": "models/kenney-rug-rectangle.glb",
+      "dimensions_m": [
+        3.1399998664855957,
+        0.019999999552965164,
+        1.840000033378601
+      ],
+      "sha256": "e2a29a7a09169a61d30e91c7c09aadf91509ea112fe234f68889ed43b46e59da",
+      "properties": {
+        "type": "rug",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-rug-round",
+      "name": "地毯 · rugRound",
+      "file": "models/kenney-rug-round.glb",
+      "dimensions_m": [
+        1.840000033378601,
+        0.019999999552965164,
+        1.840000033378601
+      ],
+      "sha256": "5f9d17bbcf23cbdc6633ccd0d9b2f1b494109cbc90fbfff1c5b4141cc8bfe240",
+      "properties": {
+        "type": "rug",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-rug-rounded",
+      "name": "地毯 · rugRounded",
+      "file": "models/kenney-rug-rounded.glb",
+      "dimensions_m": [
+        3.1399998664855957,
+        0.019999999552965164,
+        1.840000033378601
+      ],
+      "sha256": "f3938bb8853ef804509b0aed69f8e4b2155fafa1647e0331b3bf181f81016dda",
+      "properties": {
+        "type": "rug",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-rug-square",
+      "name": "地毯 · rugSquare",
+      "file": "models/kenney-rug-square.glb",
+      "dimensions_m": [
+        1.8086518049240112,
+        0.019999999552965164,
+        1.840000033378601
+      ],
+      "sha256": "16811be690f43ed282a056cebc7ee5ab29d9c272f30903111a3aed1c5f9da22c",
+      "properties": {
+        "type": "rug",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-shower",
+      "name": "配件 · shower",
+      "file": "models/kenney-shower.glb",
+      "dimensions_m": [
+        1.1235840241445583,
+        2.1880664058208468,
+        1.1635840178387142
+      ],
+      "sha256": "31fb1e46cfa509453082821413ae5527f2cefb0417c59cc294b1129c3a09df31",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-shower-round",
+      "name": "配件 · showerRound",
+      "file": "models/kenney-shower-round.glb",
+      "dimensions_m": [
+        1.1235840320587174,
+        2.1880667209625244,
+        1.1235840320587158
+      ],
+      "sha256": "c665b1fb79acfc4146f651d0477b9de4b7b30185c425d418be7035ceeb4532fc",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-side-table",
+      "name": "桌子 · sideTable",
+      "file": "models/kenney-side-table.glb",
+      "dimensions_m": [
+        1.0689509101212025,
+        0.7688151001930237,
+        0.4399999864399433
+      ],
+      "sha256": "bbf1e435b16320b8c9451a78b90b899965bd33b22b8131ce0a4fb20b904e0cb3",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-side-table-drawers",
+      "name": "桌子 · sideTableDrawers",
+      "file": "models/kenney-side-table-drawers.glb",
+      "dimensions_m": [
+        1.0689509101212025,
+        0.7688151001930237,
+        0.4445999853339386
+      ],
+      "sha256": "5073011b6ed09f4c9fff472088d26151cc20315f0bc51a43b9d0108e8f37c5ae",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-speaker",
+      "name": "配件 · speaker",
+      "file": "models/kenney-speaker.glb",
+      "dimensions_m": [
+        0.29600000381469943,
+        1.2727999687194824,
+        0.29600000381469654
+      ],
+      "sha256": "8a276a217f9435aed475e9ef2df768d4a9acf8fe8692eaab962183e27adbd361",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-speaker-small",
+      "name": "配件 · speakerSmall",
+      "file": "models/kenney-speaker-small.glb",
+      "dimensions_m": [
+        0.29600000381469727,
+        0.5959593057632446,
+        0.26639997959136963
+      ],
+      "sha256": "676b1fb4a1963ab8cf9b5692f511c4409f18afe7c284a7abe5fffdc0351b8ed7",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-stairs",
+      "name": "配件 · stairs",
+      "file": "models/kenney-stairs.glb",
+      "dimensions_m": [
+        3.646869659423828,
+        2.6790633201599094,
+        1.5799999237060547
+      ],
+      "sha256": "ee05b97814b996dfd4a1d93b6dea125de171227f3bc2911cf50e8eab157afd25",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-stairs-corner",
+      "name": "配件 · stairsCorner",
+      "file": "models/kenney-stairs-corner.glb",
+      "dimensions_m": [
+        3.5473831593990326,
+        2.679063320159912,
+        2.8515889644622803
+      ],
+      "sha256": "87e23054a31e268f0d211d82f6aab8e8de687da363b72e9cb213967e356c036c",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-stairs-open",
+      "name": "配件 · stairsOpen",
+      "file": "models/kenney-stairs-open.glb",
+      "dimensions_m": [
+        3.646869659423828,
+        2.6790633201598997,
+        1.5799999237060547
+      ],
+      "sha256": "c5da8850b6bc04c18ef951d845ce0580abdc5b353690f08b54137dc72380666b",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-stairs-open-single",
+      "name": "配件 · stairsOpenSingle",
+      "file": "models/kenney-stairs-open-single.glb",
+      "dimensions_m": [
+        3.646869659423828,
+        2.6790633201598935,
+        1.5799999237060547
+      ],
+      "sha256": "a1f886130b90f93f6a92610ce4f2c2ebe1fe4473a0e147f987ec1f978b54bff0",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-stool-bar",
+      "name": "椅子 · stoolBar",
+      "file": "models/kenney-stool-bar.glb",
+      "dimensions_m": [
+        0.5308799743652344,
+        0.8700000047683716,
+        0.4597555696964264
+      ],
+      "sha256": "110bae5d764394481b66989576a96c954e32d04eaff6d34ec83ec6d4a37df9f0",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.908045972034597,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-stool-bar-square",
+      "name": "椅子 · stoolBarSquare",
+      "file": "models/kenney-stool-bar-square.glb",
+      "dimensions_m": [
+        0.30699997395277023,
+        0.809999942779541,
+        0.29524801671504974
+      ],
+      "sha256": "c2992f9c12c7dc18fd9b949ed6381fcc014331bf83d2038b0379815811aa1e2c",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 1,
+        "seat_back_ratio": -0.24,
+        "seat_width_ratio": 0.72,
+        "seat_depth_ratio": 0.74
+      }
+    },
+    {
+      "id": "kenney-table",
+      "name": "桌子 · table",
+      "file": "models/kenney-table.glb",
+      "dimensions_m": [
+        1.6829758882522583,
+        0.6534679532051086,
+        0.8947466611862183
+      ],
+      "sha256": "4731b0bd45c2103d38979286fa580e28269deda75bfefff9b5dc27c4f7f8c78b",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-table-cloth",
+      "name": "桌子 · tableCloth",
+      "file": "models/kenney-table-cloth.glb",
+      "dimensions_m": [
+        1.6829758882522583,
+        0.6534679532051086,
+        0.8947466611864745
+      ],
+      "sha256": "05b1dca19568c79d963032059a528e61a1fb0d59d00c6d5ec54538e053177b27",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-table-coffee",
+      "name": "桌子 · tableCoffee",
+      "file": "models/kenney-table-coffee.glb",
+      "dimensions_m": [
+        1.321992188692093,
+        0.460000008344651,
+        0.8000000268220901
+      ],
+      "sha256": "ed130cb6105f43e745fab9391d54715c12925d8881f86b1e6c5164cc57a005a4",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-table-coffee-glass",
+      "name": "桌子 · tableCoffeeGlass",
+      "file": "models/kenney-table-coffee-glass.glb",
+      "dimensions_m": [
+        1.321992188692093,
+        0.460000008344651,
+        0.8000000268220901
+      ],
+      "sha256": "a242edee4fc634d1fb9223ddaf537de8c59243c37a17fb85178205e08f4f9198",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-table-coffee-glass-square",
+      "name": "桌子 · tableCoffeeGlassSquare",
+      "file": "models/kenney-table-coffee-glass-square.glb",
+      "dimensions_m": [
+        0.8000000193715096,
+        0.460000008344651,
+        0.8000000268220901
+      ],
+      "sha256": "b99a37c38ccba051413c9f851273331a566bbc8795a6d1352d77f4b1b039c119",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-table-coffee-square",
+      "name": "桌子 · tableCoffeeSquare",
+      "file": "models/kenney-table-coffee-square.glb",
+      "dimensions_m": [
+        0.8000000193715096,
+        0.460000008344651,
+        0.8000000268220901
+      ],
+      "sha256": "2269b9f39064547622795c75224150da5e1084dabffb11c7948b93855e99726f",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-table-cross",
+      "name": "桌子 · tableCross",
+      "file": "models/kenney-table-cross.glb",
+      "dimensions_m": [
+        1.7042400741577148,
+        0.6948266673088074,
+        0.8947466468811035
+      ],
+      "sha256": "f71f80c36f578ab3eea77618ed35c5e42806ea29d04e4d877b909ca250d83398",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-table-cross-cloth",
+      "name": "桌子 · tableCrossCloth",
+      "file": "models/kenney-table-cross-cloth.glb",
+      "dimensions_m": [
+        1.7042400741577148,
+        0.6948266673088074,
+        0.8947466468811035
+      ],
+      "sha256": "dd5b1ac777876bf455a2856a7fffc4d06139e0c957462d9954cba9d61b953556",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-table-glass",
+      "name": "桌子 · tableGlass",
+      "file": "models/kenney-table-glass.glb",
+      "dimensions_m": [
+        1.6829758882522583,
+        0.6534679532051086,
+        0.8947466611862183
+      ],
+      "sha256": "10f9065f435f6b09e93ed1966b08def818797bdfe84f227c4d15ddf4d530ae4e",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-table-round",
+      "name": "桌子 · tableRound",
+      "file": "models/kenney-table-round.glb",
+      "dimensions_m": [
+        1.3856406211853027,
+        0.7334679216146469,
+        1.600000023841858
+      ],
+      "sha256": "64d89173fa46ead3c036e91efa1bf9550920a2bba928549b86ee29d35058602c",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-television-antenna",
+      "name": "配件 · televisionAntenna",
+      "file": "models/kenney-television-antenna.glb",
+      "dimensions_m": [
+        0.5290554761886597,
+        0.2054685652256012,
+        0.1599999964237213
+      ],
+      "sha256": "b4448560f9d5afaeb4065f1da993bef69014463f6a037fee7b857315d4abab84",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-television-modern",
+      "name": "配件 · televisionModern",
+      "file": "models/kenney-television-modern.glb",
+      "dimensions_m": [
+        1.3696000576019287,
+        0.909500002861023,
+        0.25679999589920044
+      ],
+      "sha256": "1e54a14d0faeedc0394e69dfea588eb7d503d025229f4c32bfe4c41453d951c6",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-television-vintage",
+      "name": "配件 · televisionVintage",
+      "file": "models/kenney-television-vintage.glb",
+      "dimensions_m": [
+        0.8200000524520874,
+        0.5399999618530273,
+        0.5399999618530273
+      ],
+      "sha256": "cab7ddccd7d1d08a0b4157d8630be7bd046b2256cd16d5b21a0afa50b6ead10a",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-toaster",
+      "name": "配件 · toaster",
+      "file": "models/kenney-toaster.glb",
+      "dimensions_m": [
+        0.37596747279167175,
+        0.25999999046325684,
+        0.20000000298023224
+      ],
+      "sha256": "8d257b3d984e703e610a14b5451ff1407956a3fef76c44307819aa6810cce162",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-toilet",
+      "name": "配件 · toilet",
+      "file": "models/kenney-toilet.glb",
+      "dimensions_m": [
+        0.6250999986104239,
+        0.9019300073385238,
+        0.9543534228807152
+      ],
+      "sha256": "8c0566fed0b69cc6d4c7cbebc6d8fbbf078b5d1f75a86732e9f6696cf53ce86e",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-toilet-square",
+      "name": "配件 · toiletSquare",
+      "file": "models/kenney-toilet-square.glb",
+      "dimensions_m": [
+        0.6072400212287903,
+        0.901930034160614,
+        0.7743534445762634
+      ],
+      "sha256": "a5a79c88702757646f4e252da2629c836313af808f9de1ec9004b0a0174117d3",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-trashcan",
+      "name": "配件 · trashcan",
+      "file": "models/kenney-trashcan.glb",
+      "dimensions_m": [
+        0.4153869622269098,
+        0.8557319391236465,
+        0.4682484901358667
+      ],
+      "sha256": "885e738bae449fc8550a790d1bade20936ebec1efb0e37ce7a4a2a6abe6e865e",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-wall",
+      "name": "配件 · wall",
+      "file": "models/kenney-wall.glb",
+      "dimensions_m": [
+        2,
+        2.5790634155273438,
+        0.10000000149011612
+      ],
+      "sha256": "c194d08c6f485d04a783b138399036c9af37e7968f3827b627f3759d395f753a",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-wall-corner",
+      "name": "配件 · wallCorner",
+      "file": "models/kenney-wall-corner.glb",
+      "dimensions_m": [
+        1.100000023841858,
+        2.5790634155273438,
+        1.100000023841858
+      ],
+      "sha256": "c33b65acb858f9105815c197334be0fc3c0c47ec547ec11b044177310ad2b1c1",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-wall-corner-rond",
+      "name": "配件 · wallCornerRond",
+      "file": "models/kenney-wall-corner-rond.glb",
+      "dimensions_m": [
+        1.100000023841858,
+        2.5790634155273438,
+        1.100000023841858
+      ],
+      "sha256": "b3674eff1d15e4006eadb2c4c6238dbb35491da86b997ddac43c4c17da3a5d5f",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-wall-doorway",
+      "name": "配件 · wallDoorway",
+      "file": "models/kenney-wall-doorway.glb",
+      "dimensions_m": [
+        2,
+        2.5790634155273438,
+        0.17819999903440475
+      ],
+      "sha256": "f28d6d7d39048435ca34166f44a64f08059d6bf72ba817b209edaf296b6c9579",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-wall-doorway-wide",
+      "name": "配件 · wallDoorwayWide",
+      "file": "models/kenney-wall-doorway-wide.glb",
+      "dimensions_m": [
+        2,
+        2.579063415527344,
+        0.17819999903440475
+      ],
+      "sha256": "ddc68d9e6ae7c7068f6942e4a1305c10957ecfcf46606bf1b8733003230c4fa3",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-wall-half",
+      "name": "配件 · wallHalf",
+      "file": "models/kenney-wall-half.glb",
+      "dimensions_m": [
+        1,
+        2.5790634155273438,
+        0.10000000149011612
+      ],
+      "sha256": "035957ce3059b52589987b04dd959c0d96ed271515d7dd342af8c8f691d57439",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-wall-window",
+      "name": "配件 · wallWindow",
+      "file": "models/kenney-wall-window.glb",
+      "dimensions_m": [
+        2,
+        2.5790634155273438,
+        0.17819999903440475
+      ],
+      "sha256": "c470e5cfb1707b773d06862edf1ef3bada912215de2cdac39160d7cd62f7b752",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-wall-window-slide",
+      "name": "配件 · wallWindowSlide",
+      "file": "models/kenney-wall-window-slide.glb",
+      "dimensions_m": [
+        2,
+        2.5790634155273438,
+        0.17819999903440475
+      ],
+      "sha256": "fa666d5b3bd60f19364b47087b9af1708d96245a8edea5676bafaac73d998a8b",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-washer",
+      "name": "配件 · washer",
+      "file": "models/kenney-washer.glb",
+      "dimensions_m": [
+        0.7800000309944153,
+        0.9399999976158142,
+        0.7799999925450447
+      ],
+      "sha256": "afc1e32eb339b1b6a9466d11391710e3fd3996ae359038f98b0ebd0ee0bedcc0",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    },
+    {
+      "id": "kenney-washer-dryer-stacked",
+      "name": "配件 · washerDryerStacked",
+      "file": "models/kenney-washer-dryer-stacked.glb",
+      "dimensions_m": [
+        0.7800000309944153,
+        1.8799999952316284,
+        0.7799999925450447
+      ],
+      "sha256": "a090bfacc9f265b2f807c6960b4737388448f63578ecb4e7db3a20e3a3ae4a0c",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      }
+    }
+  ]
+}

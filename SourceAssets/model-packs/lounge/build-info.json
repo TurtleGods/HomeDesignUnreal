@@ -1,0 +1,12 @@
+{
+  "dimensions_m": [
+    2.3,
+    0.77,
+    0.99
+  ],
+  "triangles": 52944,
+  "mesh_parts": 17,
+  "embedded_textures": 2,
+  "glb_bytes": 1743592,
+  "sha256": "2ed0ffa3d00aff23ff02539de03f39c822c6e2e7338595f8f83a3e43bdd5f65c"
+}

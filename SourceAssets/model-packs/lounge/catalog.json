@@ -1,0 +1,758 @@
+{
+  "format": "homeform-model-pack-v1",
+  "id": "homeform-lounge",
+  "version": "1.9.0",
+  "name": "居家家具套件",
+  "models": [
+    {
+      "id": "soft-sofa-charcoal-230",
+      "name": "深灰布面雙人沙發 230 cm",
+      "file": "models/soft-sofa-charcoal-230.glb",
+      "dimensions_m": [
+        2.3,
+        0.77,
+        0.99
+      ],
+      "sha256": "2ed0ffa3d00aff23ff02539de03f39c822c6e2e7338595f8f83a3e43bdd5f65c",
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_height_ratio": 0.564935064935065,
+        "seat_back_ratio": -0.22222222222222224,
+        "seat_width_ratio": 0.7652173913043478
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "corduroy-swivel-chair-orange-63",
+      "name": "橘色絨布後傾休閒椅 63 cm",
+      "file": "models/corduroy-swivel-chair-orange-63.glb",
+      "dimensions_m": [
+        0.63,
+        0.68,
+        0.75
+      ],
+      "sha256": "8dbdc9f8774cbaa8ddbb875b0ddff5bcbd0188a3bd9ca5a8400adf5db455b167",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.6323529411764706,
+        "seat_back_ratio": -0.12666666666666668,
+        "seat_width_ratio": 1,
+        "seat_depth_ratio": 0.6266666666666666,
+        "seat_tilt_degrees": 8,
+        "seat_reference_height_depth_ratio": 0.9066666666666667
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "striped-rug-black-white-240x170",
+      "name": "黑白錯位條紋地毯 240 × 170 cm",
+      "file": "models/striped-rug-black-white-240x170.glb",
+      "dimensions_m": [
+        1.7,
+        0.006,
+        2.4
+      ],
+      "sha256": "39b951b729e52f062e9eba20c9c93de37f1257adf641ef63b14ee392ceb52f6e",
+      "properties": {
+        "type": "rug",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "floor-lamp-blue-182",
+      "name": "藍色折臂落地燈 182 cm",
+      "file": "models/floor-lamp-blue-182.glb",
+      "dimensions_m": [
+        0.806,
+        1.82,
+        0.28
+      ],
+      "sha256": "3ab2f0e466b1a7184b4a8a9d2efb889d9b9cba82102d458a8ef61db1a5ae37df",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 500,
+          "range_m": 3,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 55,
+          "position_ratio": [
+            -0.40074441687344914,
+            0.8972527472527472,
+            0
+          ]
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "round-table-oak-black-105",
+      "name": "木紋黑腳圓桌 105 cm",
+      "file": "models/round-table-oak-black-105.glb",
+      "dimensions_m": [
+        1.05,
+        0.75,
+        1.05
+      ],
+      "sha256": "42ff5c636b558f043f2add97a699b2e6c7264645e78d60e094a3ef9dcfc167a4",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "shell-chair-oak-black-52",
+      "name": "木質椅殼黑腳餐椅 52 cm",
+      "file": "models/shell-chair-oak-black-52.glb",
+      "dimensions_m": [
+        0.52,
+        0.85,
+        0.5
+      ],
+      "sha256": "050b006d33155b943c6586428a76389f70a8bb51ed8815c392007f611bf18eb6",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.5176470588235295,
+        "seat_back_ratio": -0.34,
+        "seat_width_ratio": 0.8653846153846154,
+        "seat_depth_ratio": 0.79
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "tv-stand-white-open-160",
+      "name": "白色開放式電視櫃 160 cm",
+      "file": "models/tv-stand-white-open-160.glb",
+      "dimensions_m": [
+        1.6,
+        0.36,
+        0.35
+      ],
+      "sha256": "cfae304be8df95160cc495db5539ed070449e952695c0ed1418969e052ea7e1f",
+      "properties": {
+        "type": "tvstand",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "drawer-cabinet-white-wall-69",
+      "name": "白色上牆式三抽櫃 69 cm",
+      "file": "models/drawer-cabinet-white-wall-69.glb",
+      "dimensions_m": [
+        0.69,
+        0.78,
+        0.4
+      ],
+      "sha256": "d87ed1b125e519cd19389ceb54141d670ab14421ec11ea10103b97a7ab7e5fb5",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "storage-cabinet-white-doors-70",
+      "name": "白色雙門收納櫃 70 cm",
+      "file": "models/storage-cabinet-white-doors-70.glb",
+      "dimensions_m": [
+        0.7,
+        0.7,
+        0.35
+      ],
+      "sha256": "30614032ff51e9e631a5205416555e37a8ab92fa50e9ace099eb650e4e56626a",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "open-shelf-black-63",
+      "name": "黑色四層收納層架 63 cm",
+      "file": "models/open-shelf-black-63.glb",
+      "dimensions_m": [
+        0.63,
+        1.41,
+        0.35
+      ],
+      "sha256": "1fc0640c879f488788eb3b8f35dbd2a2f765d17a622e729a561c6b6276b5fffb",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "desk-white-two-drawers-142",
+      "name": "白色雙抽書桌 142 cm",
+      "file": "models/desk-white-two-drawers-142.glb",
+      "dimensions_m": [
+        1.42,
+        0.75,
+        0.5
+      ],
+      "sha256": "c64e259bcf49b68ac1dec23b7d3f391bd676deb8a0b429a69645b892c4c689ef",
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "wall-shelf-oak-black-101",
+      "name": "木紋黑架上牆層架 101 cm",
+      "file": "models/wall-shelf-oak-black-101.glb",
+      "dimensions_m": [
+        1.01,
+        0.21,
+        0.2
+      ],
+      "sha256": "3360a1a2e2ea73002c2d84c0c100e72138e7737fb2ddb5a61b59da12e7f4a2bc",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "office-chair-cognac-64",
+      "name": "金棕色皮面辦公椅 64 cm",
+      "file": "models/office-chair-cognac-64.glb",
+      "dimensions_m": [
+        0.64,
+        0.95,
+        0.64
+      ],
+      "sha256": "b9bfad6911dccb1e101720aa2743ea26b1f810e3b9e636c807fa5145ca54f69e",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.5894736842105263,
+        "seat_width_ratio": 0.796875,
+        "seat_depth_ratio": 0.65625,
+        "seat_back_ratio": -0.328125
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "rug-blue-black-striped-60x90",
+      "name": "藍黑條紋短毛地毯 60 × 90 cm",
+      "file": "models/rug-blue-black-striped-60x90.glb",
+      "dimensions_m": [
+        0.9,
+        0.008,
+        0.6
+      ],
+      "sha256": "5c20230ce357f79f6e963492f85eb3ea0378b7c6b5b9552b35a536f27371c705",
+      "properties": {
+        "type": "rug",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "paper-globe-pendant-45",
+      "name": "紙球吊燈 45 cm",
+      "file": "models/paper-globe-pendant-45.glb",
+      "dimensions_m": [
+        0.45,
+        0.85,
+        0.45
+      ],
+      "sha256": "1c4447db328fafcf6d8b66b40338f381ec5f0d71bc7f74a1bd283f4b595b1c66",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "omni",
+          "lumens": 600,
+          "range_m": 5,
+          "color_temperature_kelvin": 3000,
+          "position_ratio": [
+            0,
+            0.264706,
+            0
+          ]
+        },
+        "hanging": {
+          "shade_height_m": 0.45,
+          "shade_diameter_m": 0.45
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "metal-pendant-white-38",
+      "name": "白色金屬吊燈 38 cm",
+      "file": "models/metal-pendant-white-38.glb",
+      "dimensions_m": [
+        0.38,
+        0.79,
+        0.38
+      ],
+      "sha256": "2b0e6c2e98d910139413b641062bf8d57f8e0f5cc1b90811a584131c4c7df551",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 600,
+          "range_m": 5,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 78,
+          "position_ratio": [
+            0,
+            0.091392,
+            0
+          ]
+        },
+        "hanging": {
+          "shade_height_m": 0.19,
+          "shade_diameter_m": 0.38
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "pleated-drum-pendant-38",
+      "name": "褶紋圓筒吊燈 38 cm",
+      "file": "models/pleated-drum-pendant-38.glb",
+      "dimensions_m": [
+        0.38,
+        0.72,
+        0.38
+      ],
+      "sha256": "6e465cf5fc61530ec40fa65d80fea5f33cabfd187140ee05d2e56752a7d48001",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "omni",
+          "lumens": 600,
+          "range_m": 5,
+          "color_temperature_kelvin": 3000,
+          "position_ratio": [
+            0,
+            0.086806,
+            0
+          ]
+        },
+        "hanging": {
+          "shade_height_m": 0.22,
+          "shade_diameter_m": 0.38
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "chrome-neck-pendant-white-38",
+      "name": "鏡面燈頭白色吊燈 38 cm",
+      "file": "models/chrome-neck-pendant-white-38.glb",
+      "dimensions_m": [
+        0.38,
+        0.79,
+        0.38
+      ],
+      "sha256": "74c45b41eb314dc73d0868a1905e0fc0a28c8a1d30a423a34da740a3284accab",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 600,
+          "range_m": 5,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 80,
+          "position_ratio": [
+            0,
+            0.063291,
+            0
+          ]
+        },
+        "hanging": {
+          "shade_height_m": 0.19,
+          "shade_diameter_m": 0.38
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "bell-pendant-sage-28",
+      "name": "灰綠色鐘形吊燈 28 cm",
+      "file": "models/bell-pendant-sage-28.glb",
+      "dimensions_m": [
+        0.28,
+        0.89,
+        0.28
+      ],
+      "sha256": "f7d6ddad2f78c82789f72c982e4422833ce6fceff8dd4c481d4b0bb62ed8f94a",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 600,
+          "range_m": 5,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 55,
+          "position_ratio": [
+            0,
+            0.11236,
+            0
+          ]
+        },
+        "hanging": {
+          "shade_height_m": 0.29,
+          "shade_diameter_m": 0.28
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "pendant-dark-grey-22",
+      "name": "深灰色吊燈 22 cm",
+      "file": "models/pendant-dark-grey-22.glb",
+      "dimensions_m": [
+        0.22,
+        0.86,
+        0.22
+      ],
+      "sha256": "4b5085cea06682055bdbd94d43b8e2bb5f162740e800c222e5fda1ec8c19c3fe",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 600,
+          "range_m": 5,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 50,
+          "position_ratio": [
+            0,
+            0.104651,
+            0
+          ]
+        },
+        "hanging": {
+          "shade_height_m": 0.26,
+          "shade_diameter_m": 0.22
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "platform-bed-oak-152",
+      "name": "橡木色收納床 152 × 190 cm",
+      "file": "models/platform-bed-oak-152.glb",
+      "dimensions_m": [
+        1.63,
+        0.987912,
+        1.93
+      ],
+      "sha256": "da103a9d9c5dc567f0a60822c04959a0fa820b3a29040e843bec9d07e07b9214",
+      "properties": {
+        "type": "bed",
+        "can_sit": true,
+        "seat_height_ratio": 0.485873,
+        "seat_width_ratio": 0.907975,
+        "seat_back_ratio": 0.251295,
+        "seat_depth_ratio": 0.233161
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "headboard-panel-oak-230",
+      "name": "橡木色床頭壁板 230 cm",
+      "file": "models/headboard-panel-oak-230.glb",
+      "dimensions_m": [
+        2.3,
+        1.05,
+        0.08
+      ],
+      "sha256": "f776ded4cd07360d5885765c57cae87e87858b314e3586c7fa10c6918f54b88d",
+      "properties": {
+        "type": "bed",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "omni",
+          "lumens": 300,
+          "range_m": 2.5,
+          "color_temperature_kelvin": 3000,
+          "position_ratio": [
+            0,
+            0.98,
+            -0.1875
+          ]
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "wardrobe-white-oak-268",
+      "name": "白色橡木系統衣櫃 268 cm",
+      "file": "models/wardrobe-white-oak-268.glb",
+      "dimensions_m": [
+        2.68,
+        2.6,
+        0.601
+      ],
+      "sha256": "34c8756ceb143d4f13ed1779a20de30bb030fb1db04a289c0131682a2af2205b",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "espresso-machine-steel-23",
+      "name": "不鏽鋼義式咖啡機 23 cm",
+      "file": "models/espresso-machine-steel-23.glb",
+      "dimensions_m": [
+        0.228,
+        0.294,
+        0.27
+      ],
+      "sha256": "e7f29745d1c0195b9928cd7fefe3ff2843e7d859661886af2e29679b5be4fbe1",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "rests_on_surfaces": true,
+        "category": "kitchen"
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "light-channel-up-wall-100",
+      "name": "向上出光單邊燈槽 100 cm",
+      "file": "models/light-channel-up-wall-100.glb",
+      "dimensions_m": [
+        1,
+        0.04,
+        0.04
+      ],
+      "sha256": "e3f4a92715b897404ec063c4a00f397f31c6e851ac83da3a81af30402b36c05f",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "ceiling_offset_m": 0.15,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 800,
+          "range_m": 2.5,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 50,
+          "line": true,
+          "aim": [
+            0,
+            1,
+            -0.6
+          ],
+          "offset_m": [
+            0,
+            -0.03,
+            0.12
+          ],
+          "position_ratio": [
+            0,
+            0.1625,
+            0
+          ]
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "light-channel-up-curved-100",
+      "name": "向上洗牆弧形燈槽 100 cm",
+      "file": "models/light-channel-up-curved-100.glb",
+      "dimensions_m": [
+        1,
+        0.11,
+        0.05022
+      ],
+      "sha256": "348834ecb8a3af2d2961a232d4e71bf2b0fd01ae932c5e5e526098d84fc45287",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "ceiling_offset_m": 0.25,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 800,
+          "range_m": 2.5,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 50,
+          "line": true,
+          "aim": [
+            0,
+            1,
+            -0.7
+          ],
+          "offset_m": [
+            0,
+            -0.03,
+            0.14
+          ],
+          "position_ratio": [
+            0,
+            0.695455,
+            0.121669
+          ]
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "light-channel-down-corner-100",
+      "name": "向下洗牆角線燈槽 100 cm",
+      "file": "models/light-channel-down-corner-100.glb",
+      "dimensions_m": [
+        1,
+        0.063814,
+        0.110201
+      ],
+      "sha256": "7d4d132093ea983aec7faa24aedcb13fcdc97f57f1082eb7ec9285ea8bdf3000",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "ceiling_offset_m": 0,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 800,
+          "range_m": 2.5,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 60,
+          "line": true,
+          "aim": [
+            0,
+            -1,
+            -0.55
+          ],
+          "offset_m": [
+            0,
+            -0.03,
+            0.2
+          ],
+          "position_ratio": [
+            0,
+            0.929478,
+            0.035384
+          ]
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "light-channel-up-corner-100",
+      "name": "向上出光角線燈槽 100 cm",
+      "file": "models/light-channel-up-corner-100.glb",
+      "dimensions_m": [
+        1,
+        0.1101,
+        0.063828
+      ],
+      "sha256": "e4c31616b3073ccea72a91c23aba5498649719eebbe7dcaddcf5716d097b92ff",
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "ceiling_offset_m": 0,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 800,
+          "range_m": 2.5,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 55,
+          "line": true,
+          "aim": [
+            0,
+            1,
+            0.5
+          ],
+          "offset_m": [
+            0,
+            -0.12,
+            0.1
+          ],
+          "position_ratio": [
+            0,
+            0.049955,
+            -0.249328
+          ]
+        }
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "microwave-black-47",
+      "name": "黑色微波爐 47 cm",
+      "file": "models/microwave-black-47.glb",
+      "dimensions_m": [
+        0.466,
+        0.295,
+        0.393
+      ],
+      "sha256": "3743575e49a76d57d1440a0501243fbdcb6dd940b7016229d4a153a08ecbe055",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "rests_on_surfaces": true,
+        "category": "kitchen"
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "kettle-white-23",
+      "name": "白色電熱水壺 23 cm",
+      "file": "models/kettle-white-23.glb",
+      "dimensions_m": [
+        0.225705,
+        0.275,
+        0.171
+      ],
+      "sha256": "785436b3e367f2bde458221a479a1f9c9830cf0554a72797a8596ff4e388f31c",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "rests_on_surfaces": true,
+        "category": "kitchen"
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "oven-black-46",
+      "name": "黑色烤箱 46 cm",
+      "file": "models/oven-black-46.glb",
+      "dimensions_m": [
+        0.456,
+        0.331,
+        0.44
+      ],
+      "sha256": "ad40288fe66e76f0c36d2cd88af651a457fedc594b2aef8ba08bb2b8651a0c37",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "rests_on_surfaces": true,
+        "category": "kitchen"
+      },
+      "accuracy": "visual approximation"
+    }
+  ]
+}

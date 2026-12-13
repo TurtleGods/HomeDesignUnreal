@@ -1,0 +1,40 @@
+{
+  "format": "homeform-model-pack-v1",
+  "id": "homeform-air-conditioning",
+  "version": "1.0.0",
+  "name": "白色壁掛冷氣套件",
+  "models": [
+    {
+      "id": "wall-ac-white-840",
+      "name": "白色壁掛冷氣 5坪用 84 cm",
+      "file": "models/wall-ac-white-840.glb",
+      "dimensions_m": [
+        0.84,
+        0.315,
+        0.27
+      ],
+      "sha256": "26bcf960a36a758bff208cc8319710bc3865da1b369385f118b7cbb8c0ed6858",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      },
+      "accuracy": "Independently authored visual approximation; external dimensions are specified, internal construction and hidden surfaces are inferred."
+    },
+    {
+      "id": "wall-ac-white-735",
+      "name": "白色壁掛冷氣 4坪用 73.5 cm",
+      "file": "models/wall-ac-white-735.glb",
+      "dimensions_m": [
+        0.735,
+        0.315,
+        0.27
+      ],
+      "sha256": "1974104de9d408fff3c4703b323198767088a39ac42e965780b117995727da27",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      },
+      "accuracy": "Independently authored visual approximation; external dimensions are specified, internal construction and hidden surfaces are inferred."
+    }
+  ]
+}
