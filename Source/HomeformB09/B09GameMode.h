@@ -5,6 +5,8 @@
 #include "GameFramework/HUD.h"
 #include "B09GameMode.generated.h"
 
+class AHomeDesignItem;
+
 UCLASS()
 class HOMEFORMB09_API AB09Walker : public ACharacter
 {
@@ -34,6 +36,12 @@ private:
     bool bSmokeAdvance = false;
     int32 SmokeStep = 0;
     float SmokeElapsed = 0;
+    bool bModelSmoke = false, bModelAdvance = false;
+    int32 ModelStep = 0;
+    float ModelElapsed = 0;
+    UPROPERTY() TArray<TObjectPtr<AHomeDesignItem>> ModelFurniture;
+    void StartModelSmoke();
+    void TickModelSmoke(float DeltaSeconds);
 };
 
 UCLASS()

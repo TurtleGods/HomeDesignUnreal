@@ -1,0 +1,67 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Dom/JsonObject.h"
+
+// Keep the original JSON objects, including unknown fields and asset references.
+// Rendering, input and UI must mutate through this document to enforce locks.
+class FHomeformDocument
+{
+public:
+    TSharedPtr<FJsonObject> Root;
+    FString Status;
+    FString SelectedId;
+    bool Load(const FString& Filename);
+    bool LoadJson(const FString& Json);
+    bool Save(const FString& Filename);
+    FString Serialize() const;
+    const TArray<TSharedPtr<FJsonValue>>& Items() const;
+    TSharedPtr<FJsonObject> Find(const FString& Id) const;
+    static bool IsStructure(const TSharedPtr<FJsonObject>& Item);
+    bool IsLocked(const TSharedPtr<FJsonObject>& Item) const;
+    bool StructuresLocked() const;
+    bool SetStructuresLocked(bool bLocked);
+    bool SetItemLocked(const FString& Id, bool bLocked);
+    bool SetNumber(const FString& Id, const FString& Field, double Value);
+    bool SetString(const FString& Id, const FString& Field, const FString& Value);
+    bool SetBoolean(const FString& Id, const FString& Field, bool Value);
+    bool SetPosition(const FString& Id, const FVector& WorldPosition);
+    FString Add(const TSharedPtr<FJsonObject>& Item);
+    bool Remove(const FString& Id);
+    FString Duplicate(const FString& Id);
+    void BeginChange();
+    bool CommitChange();
+    bool Undo();
+    bool Redo();
+    bool IsDirty() const;
+    bool CanUndo() const { return !UndoStates.IsEmpty(); }
+    bool CanRedo() const { return !RedoStates.IsEmpty(); }
+    static double Number(const TSharedPtr<FJsonObject>& Object, const FString& Field, double Default = 0);
+    static FString String(const TSharedPtr<FJsonObject>& Object, const FString& Field, const FString& Default = TEXT(""));
+    static bool Boolean(const TSharedPtr<FJsonObject>& Object, const FString& Field, bool Default = false);
+    static TSharedPtr<FJsonObject> Clone(const TSharedPtr<FJsonObject>& Object);
+private:
+    TArray<FString> UndoStates;
+    TArray<FString> RedoStates;
+    FString PendingChange;
+    FString SavedState;
+    bool Validate(const TSharedPtr<FJsonObject>& Object);
+    bool Restore(const FString& Json);
+    bool Editable(const FString& Id, TSharedPtr<FJsonObject>& Out);
+};
+
+struct FHomeformCatalogEntry
+{
+    FString Id, Name, MeshPath, Filename, Pack, Version, SHA1;
+    FVector Size = FVector(100);
+    TSharedPtr<FJsonObject> Properties;
+};
+
+class FHomeformCatalog
+{
+public:
+    TArray<FHomeformCatalogEntry> Entries;
+    bool Load(const FString& Filename, FString& Error);
+    const FHomeformCatalogEntry* Find(const FString& Id) const;
+    const FHomeformCatalogEntry* Resolve(const TSharedPtr<FJsonObject>& Item, const FString& AssetDirectory) const;
+};

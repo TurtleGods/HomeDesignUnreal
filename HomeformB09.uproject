@@ -1,10 +1,13 @@
 {
   "FileVersion": 3,
+  "DisableEnginePluginsByDefault": true,
   "EngineAssociation": "5.9",
   "Category": "Games",
   "Description": "B09F14 room and Lumen indirect lighting prototype",
   "Modules": [{"Name": "HomeformB09", "Type": "Runtime", "LoadingPhase": "Default"}],
   "Plugins": [
+    {"Name": "Cascade", "Enabled": true},
+    {"Name": "ACLPlugin", "Enabled": true},
     {"Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"]},
     {"Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": ["Editor"]}
   ]

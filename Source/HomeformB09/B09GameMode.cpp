@@ -19,6 +19,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "HomeDesignItem.h"
 
 AB09Walker::AB09Walker()
 {
@@ -44,11 +45,14 @@ void AB09Walker::BeginPlay()
     ApplyLighting();
     bSmoke = FParse::Param(FCommandLine::Get(), TEXT("B09Smoke"));
     if (bSmoke && Controller) Controller->SetControlRotation(FRotator(5, -125, 0));
+    bModelSmoke = FParse::Param(FCommandLine::Get(), TEXT("HomeformModelSmoke"));
+    if (bModelSmoke) StartModelSmoke();
 }
 
 void AB09Walker::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (bModelSmoke) TickModelSmoke(DeltaSeconds);
     if (!bSmoke) return;
     if (bSmokeAdvance)
     {
@@ -79,6 +83,94 @@ void AB09Walker::Tick(float DeltaSeconds)
     else
     {
         UE_LOG(LogTemp, Display, TEXT("B09_SMOKE_COMPLETE"));
+        if (auto* PC = Cast<APlayerController>(Controller)) PC->ConsoleCommand(TEXT("quit"));
+    }
+}
+
+void AB09Walker::StartModelSmoke()
+{
+    FHomeformCatalog Catalog;
+    FString Error;
+    if (!Catalog.Load(FPaths::ProjectContentDir() / TEXT("Homeform/Data/catalog.json"), Error))
+    {
+        UE_LOG(LogTemp, Error, TEXT("HOMEFORM_MODEL_SMOKE_FAILED: %s"), *Error);
+        FPlatformMisc::RequestExitWithStatus(false, 1); return;
+    }
+    const TCHAR* Keys[] = { TEXT("homeform-lounge/soft-sofa-charcoal-230"), TEXT("homeform-lounge/corduroy-swivel-chair-orange-63"),
+                            TEXT("homeform-lounge/round-table-oak-black-105"), TEXT("homeform-lounge/floor-lamp-blue-182") };
+    const FVector Locations[] = { FVector(-160, 210, 0), FVector(-310, 330, 0), FVector(-160, 330, 0), FVector(-310, 210, 0) };
+    for (int32 Index = 0; Index < 4; ++Index)
+    {
+        const auto* Entry = Catalog.Find(Keys[Index]);
+        if (!Entry) { UE_LOG(LogTemp, Error, TEXT("HOMEFORM_MODEL_SMOKE_FAILED: missing %s"), Keys[Index]); FPlatformMisc::RequestExitWithStatus(false, 1); return; }
+        auto Data = MakeShared<FJsonObject>();
+        Data->SetStringField(TEXT("Id"), FString::FromInt(Index));
+        Data->SetStringField(TEXT("Kind"), TEXT("model"));
+        Data->SetStringField(TEXT("ModelId"), Entry->Id);
+        Data->SetStringField(TEXT("Name"), Entry->Name);
+        Data->SetObjectField(TEXT("Properties"), FHomeformDocument::Clone(Entry->Properties));
+        Data->SetNumberField(TEXT("Width"), Entry->Size.X / 100); Data->SetNumberField(TEXT("Depth"), Entry->Size.Y / 100); Data->SetNumberField(TEXT("Height"), Entry->Size.Z / 100);
+        Data->SetNumberField(TEXT("X"), Locations[Index].X / 100); Data->SetNumberField(TEXT("Z"), Locations[Index].Y / 100);
+        Data->SetNumberField(TEXT("Rotation"), Index == 1 ? PI / 2 : 0);
+        auto* Item = GetWorld()->SpawnActor<AHomeDesignItem>();
+        Item->BuildModel(Data, Entry);
+        ModelFurniture.Add(Item);
+        if (Item->bMissingModel) { UE_LOG(LogTemp, Error, TEXT("HOMEFORM_MODEL_SMOKE_FAILED: unresolved mesh")); FPlatformMisc::RequestExitWithStatus(false, 1); return; }
+    }
+    if (Controller) Controller->SetControlRotation(FRotator(-12, -110, 0));
+    UE_LOG(LogTemp, Display, TEXT("HOMEFORM_MODEL_SMOKE_STARTED catalog=%d actors=%d"), Catalog.Entries.Num(), ModelFurniture.Num());
+}
+
+void AB09Walker::TickModelSmoke(float DeltaSeconds)
+{
+    if (ModelFurniture.Num() != 4) return;
+    if (bModelAdvance)
+    {
+        bModelAdvance = false;
+        if (ModelStep == 1)
+        {
+            auto* Chair = ModelFurniture[1].Get();
+            Chair->Data->SetNumberField(TEXT("X"), -2.4);
+            Chair->Data->SetNumberField(TEXT("Z"), 3.6);
+            Chair->ApplyTransform();
+            ensureAlwaysMsgf(Chair->GetActorLocation().Equals(FVector(-240, 360, 0), .01), TEXT("Moved furniture must match project coordinates"));
+            FHitResult Collision;
+            FCollisionQueryParams Query; Query.bTraceComplex = true; Query.AddIgnoredActor(this);
+            const bool bHitChair = GetWorld()->LineTraceSingleByChannel(Collision, FVector(-240, 360, 200), FVector(-240, 360, -10), ECC_Visibility, Query);
+            ensureAlwaysMsgf(bHitChair && Collision.GetActor() == Chair, TEXT("Furniture collision must follow its new position"));
+            ModelFurniture[3]->ApplyLightState(false);
+        }
+        else if (ModelStep == 2)
+        {
+            auto* Sofa = ModelFurniture[0].Get();
+            ensureAlwaysMsgf(Sofa->CanSit(), TEXT("Original sofa must retain its seat metadata"));
+            const FVector Seat = Sofa->SeatPosition();
+            GetCharacterMovement()->SetMovementMode(MOVE_None);
+            GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            SetActorLocation(Seat + FVector(0, 0, 70 - 72));
+            if (Controller) Controller->SetControlRotation(Sofa->Facing().Rotation());
+        }
+        else if (ModelStep == 3)
+        {
+            ResetView(); GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+            GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        }
+    }
+    ModelElapsed += DeltaSeconds;
+    if (ModelElapsed < (ModelStep == 0 ? 20.f : 10.f)) return;
+    ModelElapsed = 0;
+    if (ModelStep < 3)
+    {
+        const TCHAR* Names[] = { TEXT("models-original"), TEXT("models-moved"), TEXT("models-seated") };
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (FString(Names[ModelStep]) + TEXT(".png")), false, false);
+        UE_LOG(LogTemp, Display, TEXT("HOMEFORM_MODEL_CAPTURE %s"), Names[ModelStep]);
+        ++ModelStep; bModelAdvance = true;
+    }
+    else
+    {
+        ensureAlwaysMsgf(GetActorLocation().Z > 80 && GetActorLocation().Z < 100, TEXT("Standing must restore walking collision"));
+        UE_LOG(LogTemp, Display, TEXT("HOMEFORM_MODEL_SMOKE_COMPLETE"));
+        bModelSmoke = false;
         if (auto* PC = Cast<APlayerController>(Controller)) PC->ConsoleCommand(TEXT("quit"));
     }
 }

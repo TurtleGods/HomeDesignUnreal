@@ -21,7 +21,7 @@ def architecture(data):
         if min(w, d, h) <= .001:
             return
         boxes.append(dict(label=label, position=[x * 100, y * 100, z * 100],
-                          size=[w * 100, d * 100, h * 100], yaw=yaw, material=material))
+                          size=[w * 100, d * 100, h * 100], yaw=yaw, material=material, source_id=item["Id"]))
 
     for item in data["Items"]:
         kind = item["Kind"]
@@ -200,7 +200,7 @@ def build():
         return actor
 
     for b in boxes:
-        block(b["label"], b["position"], b["size"], b["material"], b["yaw"])
+        block(b["label"], b["position"], b["size"], b["material"], b["yaw"], tag="HomeformArchitecture")
 
     # Four inward-set troughs in the living/dining room. Sources sit above opaque
     # shelves, face upward, and are hidden from the occupied room below.

@@ -1,5 +1,7 @@
 # Homeform B09F14 — Unreal / Lumen 原型
 
+此為獨立的 Unreal 居家設計遊戲 repository，目前是移植中的基礎版本。已帶入 174 個原模型與 PBR 材質，並加入專案資料、結構鎖定、復原及動態家具元件；正式佈置介面與使用者觸發的座位互動尚未完成。進度與已知限制請見 [MIGRATION.md](MIGRATION.md) 與 [DEVELOPMENT.md](DEVELOPMENT.md)。
+
 獨立於 Godot 的 Unreal Engine 5.9 專案。沿用`SourceAssets/Projects/B9.homeform.json`（B09F14 CAD 轉換）的牆線、四支柱、門窗、地板與 330 cm 樓高。保留暖灰白牆、米灰地板的配色；沒有移植家具編輯器。
 
 ## 啟動

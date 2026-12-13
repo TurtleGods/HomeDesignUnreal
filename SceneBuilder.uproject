@@ -1,8 +1,11 @@
 {
   "FileVersion": 3,
+  "DisableEnginePluginsByDefault": true,
   "EngineAssociation": "5.9",
   "Description": "Editor-only scene builder; use HomeformB09.uproject to play",
   "Plugins": [
+    {"Name": "Cascade", "Enabled": true},
+    {"Name": "ACLPlugin", "Enabled": true},
     {"Name": "PythonScriptPlugin", "Enabled": true},
     {"Name": "EditorScriptingUtilities", "Enabled": true}
   ]
