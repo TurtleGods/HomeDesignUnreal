@@ -1,6 +1,7 @@
 // Automated check of the design flow: run with -HomeformDesignSmoke.
 // Optional -HomeformPackZip=<file> also installs a pack from a ZIP archive.
 #include "B09GameMode.h"
+#include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
@@ -191,8 +192,10 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         Check(!ConfirmPlacementAt(FVector(2500, 2500, 0)) && IsPlacing(), TEXT("a person cannot be set down off the floor"));
         Check(ConfirmPlacementAt(FVector(-100, 250, 0)), TEXT("a person can be set down on free floor"));
         SmokePerson = SelectedId();
+        SetSelectedValue(TEXT("Height"), 187);
         ToggleWalk();
         Check(View == EHomeView::Walk && WalkPersonId == SmokePerson && !bDesign, TEXT("the view switches to the person's eyes"));
+        Check(FMath::IsNearlyEqual(FindComponentByClass<UCameraComponent>()->GetRelativeLocation().Z, 88.0, .01), TEXT("187 cm standing eyes scale by ten percent"));
         Check(GetActorLocation().Z > 80 && GetActorLocation().Z < 100 && FVector::Dist2D(GetActorLocation(), FVector(-100, 250, 0)) < 2, TEXT("the walker stands where the person was placed"));
         const auto* Body = World->FindActor(SmokePerson);
         Check(Body && Body->IsHidden(), TEXT("the person's own body is not drawn"));
@@ -212,6 +215,8 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         ToggleLightsOnly();
         Check(LightsOnly() && WalkFillIntensity() == 0, TEXT("lights only removes the fill light"));
         Check(Sit(World->FindActor(SmokeSofa)) && bSeated && GetCharacterMovement()->MovementMode == MOVE_None, TEXT("the player can sit on the sofa"));
+        if (const auto* Seat = World->FindActor(SmokeSofa))
+            Check(FMath::IsNearlyEqual(FindComponentByClass<UCameraComponent>()->GetComponentLocation().Z, Seat->SeatHeight() + 77.0, .5), TEXT("187 cm seated eyes scale above the sofa"));
         Capture(TEXT("design-04-seated"));
         break;
     }

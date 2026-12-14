@@ -1,6 +1,7 @@
 // Walking on AB09Walker as a person placed in the plan: stepping into their
 // view, click-to-walk path finding, sitting, and stepping back out.
 #include "B09GameMode.h"
+#include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/World.h"
@@ -163,6 +164,8 @@ bool AB09Walker::EnterWalk(const FString& PersonId)
     // Rotation zero faces the plan's -Z, which is Unreal's -Y.
     if (Controller) Controller->SetControlRotation(FRotator(0, -90 - FMath::RadiansToDegrees(FHomeformDocument::Number(Item, TEXT("Rotation"))), 0));
     WalkPersonId = PersonId;
+    // Keep the collision capsule fixed. At 170 cm the eyes are 88 + 72 cm above its base.
+    FindComponentByClass<UCameraComponent>()->SetRelativeLocation(FVector(0, 0, 160 * WalkScale() - GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
     WalkPath.Reset();
     SetView(EHomeView::Walk);
     Notice.Reset();
@@ -181,6 +184,7 @@ void AB09Walker::LeaveWalk()
     // The person stays where the walk ended.
     const FString Id = WalkPersonId;
     WalkPersonId.Reset();
+    FindComponentByClass<UCameraComponent>()->SetRelativeLocation(FVector(0, 0, 72));
     World->SetWalker(TEXT(""));
     const FVector Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.4);
     auto& Document = World->Document;
@@ -269,8 +273,8 @@ bool AB09Walker::Sit(AHomeDesignItem* Item)
     GetCharacterMovement()->StopMovementImmediately();
     GetCharacterMovement()->SetMovementMode(MOVE_None);
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    // The camera sits 72 cm above the capsule centre; seated eyes are 70 cm above the seat.
-    SetActorLocation(Item->SeatPosition() + FVector(0, 0, 70 - 72), false, nullptr, ETeleportType::TeleportPhysics);
+    const double CameraZ = FindComponentByClass<UCameraComponent>()->GetRelativeLocation().Z;
+    SetActorLocation(SeatedEyes(Item) - FVector(0, 0, CameraZ), false, nullptr, ETeleportType::TeleportPhysics);
     if (Controller) Controller->SetControlRotation(Item->Facing().Rotation());
     bSeated = true;
     Notice.Reset();

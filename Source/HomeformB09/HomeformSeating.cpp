@@ -3,6 +3,7 @@
 // Lengths here are metres in plan space (X across, Z down the plan, Y up), as the project file stores them.
 #include "B09GameMode.h"
 #include "HomeformWorld.h"
+#include "HomeDesignItem.h"
 
 namespace
 {
@@ -118,6 +119,22 @@ bool AHomeformWorld::SeatedPose(const TSharedPtr<FJsonObject>& Person, FTransfor
     // The prepared mesh is centred on its bounds, 23.155 cm ahead of the figure's own origin.
     Out = FTransform(Lean, Origin + Lean.RotateVector(FVector(0, 23.155 * Scale, 0)), FVector(Scale));
     return true;
+}
+
+double AB09Walker::WalkScale() const
+{
+    if (!World || WalkPersonId.IsEmpty()) return 1.0;
+    return D::Number(World->Document.Find(WalkPersonId), TEXT("Height"), 1.70) / 1.70;
+}
+
+FVector AB09Walker::SeatedEyes(const AHomeDesignItem* Seat) const
+{
+    const double Scale = WalkScale();
+    const FSeat Shape = Measure(Seat->Data, World->PropertiesOf(Seat->Data), Scale);
+    const double Eyes = .70 * Scale;
+    const double Forward = Shape.HipLine(Scale) + HipsBack * Scale - Eyes * FMath::Sin(Shape.Tilt);
+    const double Height = Shape.HipHeight(Scale) + Eyes * FMath::Cos(Shape.Tilt);
+    return Seat->GetActorTransform().TransformPosition(FVector(0, Forward * 100, Height * 100));
 }
 
 bool AB09Walker::SelectedSeated() const { return World && World->SeatOf(SelectedItem()).IsValid(); }

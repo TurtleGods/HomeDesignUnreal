@@ -133,6 +133,8 @@ public:
     void CancelPlacement();
 
     // Walking as a person placed in the plan.
+    double WalkScale() const;
+    FVector SeatedEyes(const AHomeDesignItem* Seat) const;
     FString WalkPersonId;
     bool EnterWalk(const FString& PersonId);
     void SitOrStand();
