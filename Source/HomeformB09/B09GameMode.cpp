@@ -3,6 +3,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/LightComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
@@ -40,6 +41,18 @@ AB09Walker::AB09Walker()
     Camera->SetRelativeLocation(FVector(0, 0, 72));
     Camera->bUsePawnControlRotation = true;
     Camera->FieldOfView = 80.f;
+    // Stands in for the daylight and ambient light of an editing session: it travels with
+    // the eyes, casts no shadow and barely falls off, so every room is evenly readable.
+    WalkFill = CreateDefaultSubobject<UPointLightComponent>(TEXT("WalkFill"));
+    WalkFill->SetupAttachment(Camera);
+    WalkFill->bUseInverseSquaredFalloff = false;
+    WalkFill->LightFalloffExponent = .35f;
+    WalkFill->AttenuationRadius = 3000.f;
+    WalkFill->CastShadows = false;
+    WalkFill->Intensity = 0.f;
+    // The level is graded for warm lamps (4500 K reads as white), so the fill matches it.
+    WalkFill->bUseTemperature = true;
+    WalkFill->Temperature = 4500.f;
 }
 
 void AB09Walker::BeginPlay()
@@ -57,7 +70,13 @@ void AB09Walker::BeginPlay()
     if (bSmoke && Controller) Controller->SetControlRotation(FRotator(5, -125, 0));
     bModelSmoke = FParse::Param(FCommandLine::Get(), TEXT("HomeformModelSmoke"));
     bDesignSmoke = FParse::Param(FCommandLine::Get(), TEXT("HomeformDesignSmoke"));
+    bPackagedSmoke = FParse::Param(FCommandLine::Get(), TEXT("HomeformPackagedSmoke"));
     World = GetWorld()->SpawnActor<AHomeformWorld>();
+    if (bPackagedSmoke)
+    {
+        World->PackRootOverride = FHomeformUpdates::UserRoot() / TEXT(".homeform-check/model-packs");
+        IFileManager::Get().DeleteDirectory(*World->PackRootOverride, false, true);
+    }
     if (bDesignSmoke)
     {
         // The check installs and removes packs in a scratch folder, never in the user's own.
@@ -66,8 +85,11 @@ void AB09Walker::BeginPlay()
     }
     FString Error;
     // Automated runs always start from the shipped project, never from a user's save.
-    if (World->Initialize(!bSmoke && !bModelSmoke && !bDesignSmoke, Error))
+    if (World->Initialize(!bSmoke && !bModelSmoke && !bDesignSmoke && !bPackagedSmoke, Error))
     {
+        // An updater that has just installed this version is waiting to hear that it starts.
+        FHomeformUpdates::AcknowledgeStartup();
+        Notice = FHomeformUpdates::TakeLastResult();
         UE_LOG(LogTemp, Display, TEXT("HOMEFORM_WORLD_READY items=%d baked=%d/%d runtime=%d"), World->Document.Items().Num(), World->BakedBound(), World->BakedTotal(), World->RuntimeActors());
     }
     else
@@ -80,6 +102,14 @@ void AB09Walker::BeginPlay()
     {
         Panel = SNew(SHomeformPanel, this);
         GEngine->GameViewport->AddViewportWidgetContent(Panel.ToSharedRef(), 10);
+        // Closing the window with unsaved work asks first.
+        if (!bSmoke && !bModelSmoke && !bDesignSmoke)
+            GEngine->GameViewport->OnWindowCloseRequested().BindWeakLambda(this, [this]()
+            {
+                if (bQuitConfirmed || !World || !World->Document.Root || !World->Document.IsDirty()) return true;
+                PendingProject = TEXT("quit");
+                return false;
+            });
     }
     if (bModelSmoke) StartModelSmoke();
 }
@@ -97,6 +127,7 @@ void AB09Walker::Tick(float DeltaSeconds)
     TickStart();
     if (bDesign) TickDesign(DeltaSeconds); else TickWalk();
     if (bDesignSmoke) TickDesignSmoke(DeltaSeconds);
+    if (bPackagedSmoke) TickPackagedSmoke(DeltaSeconds);
     if (bModelSmoke) TickModelSmoke(DeltaSeconds);
     if (!bSmoke) return;
     if (bSmokeAdvance)
@@ -257,9 +288,12 @@ void AB09Walker::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::U, IE_Pressed, this, &AB09Walker::ToggleStructureLock);
     Input->BindKey(EKeys::F, IE_Pressed, this, &AB09Walker::ToggleSelectedLight);
     Input->BindKey(EKeys::M, IE_Pressed, this, &AB09Walker::ToggleMasterLights);
+    Input->BindKey(EKeys::B, IE_Pressed, this, &AB09Walker::ToggleLightsOnly);
     Input->BindKey(FInputChord(EKeys::Z, false, true, false, false), IE_Pressed, this, &AB09Walker::UndoEdit);
     Input->BindKey(FInputChord(EKeys::Y, false, true, false, false), IE_Pressed, this, &AB09Walker::RedoEdit);
     Input->BindKey(FInputChord(EKeys::S, false, true, false, false), IE_Pressed, this, &AB09Walker::SaveProject);
+    Input->BindKey(FInputChord(EKeys::S, true, true, false, false), IE_Pressed, this, &AB09Walker::SaveProject);
+    Input->BindKey(FInputChord(EKeys::O, false, true, false, false), IE_Pressed, this, &AB09Walker::OpenKey);
     Input->BindKey(FInputChord(EKeys::D, false, true, false, false), IE_Pressed, this, &AB09Walker::DuplicateSelected);
 }
 
@@ -315,7 +349,9 @@ void AB09Walker::ApplyLighting()
     }
     // A soft working light for the cut-away view only; it never lights the walk-through.
     if (DesignFill) DesignFill->GetLightComponent()->SetIntensity(bDesign ? (bDay ? 160.f : 12.f) : 0.f);
-    if (World) World->SetWorkspace(bDesign, WorkspaceGlow());
+    if (WalkFill) WalkFill->SetIntensity(bDesign || LightsOnly() ? 0.f : (bDay ? 130.f : 4.f));
+    // Outside the windows an ordinary walk shows the same pale surroundings as the drawing.
+    if (World) World->SetWorkspace(bDesign || !LightsOnly(), WorkspaceGlow(), bDesign);
     if (Preview) Preview->SetGlow(WorkspaceGlow());
     for (TActorIterator<ALight> It(GetWorld()); It; ++It)
     {

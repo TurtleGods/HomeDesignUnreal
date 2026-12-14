@@ -180,6 +180,61 @@ bool FHomeformDocument::SetRootBoolean(const FString& Field, bool Value)
     if (!Root || Boolean(Root, Field, !Value) == Value) return false;
     BeginChange(); Root->SetBoolField(Field, Value); return CommitChange();
 }
+bool FHomeformDocument::Edit(const FString& Id, TFunctionRef<void(const TSharedPtr<FJsonObject>&)> Change)
+{
+    TSharedPtr<FJsonObject> Target = Root;
+    if (!Root || (!Id.IsEmpty() && !Editable(Id, Target))) return false;
+    BeginChange(); Change(Target); return CommitChange();
+}
+TSharedPtr<FJsonObject> FHomeformDocument::Child(const TSharedPtr<FJsonObject>& Parent, const FString& Name, bool bCreate)
+{
+    const TSharedPtr<FJsonObject>* Found;
+    if (!Parent) return nullptr;
+    if (Parent->TryGetObjectField(Name, Found)) return *Found;
+    if (!bCreate) return nullptr;
+    const auto Made = MakeShared<FJsonObject>();
+    Parent->SetObjectField(Name, Made);
+    return Made;
+}
+bool FHomeformDocument::SetRootString(const FString& Field, const FString& Value)
+{
+    if (!Root || String(Root, Field) == Value) return false;
+    BeginChange(); Root->SetStringField(Field, Value); return CommitChange();
+}
+TSharedPtr<FJsonObject> FHomeformDocument::Room() const
+{
+    const TSharedPtr<FJsonObject>* Found;
+    return Root && Root->TryGetObjectField(TEXT("Room"), Found) ? *Found : nullptr;
+}
+bool FHomeformDocument::SetRoomNumber(const FString& Field, double Value)
+{
+    const auto Target = Room();
+    if (!Target || !FMath::IsFinite(Value) || FMath::IsNearlyEqual(Number(Target, Field, -1e9), Value, 1e-5)) return false;
+    BeginChange(); Target->SetNumberField(Field, Value); return CommitChange();
+}
+bool FHomeformDocument::SetRoomString(const FString& Field, const FString& Value)
+{
+    const auto Target = Room();
+    if (!Target || String(Target, Field) == Value) return false;
+    BeginChange(); Target->SetStringField(Field, Value); return CommitChange();
+}
+bool FHomeformDocument::SetRoomHeight(double Metres)
+{
+    const auto Target = Room();
+    if (!Target || !FMath::IsFinite(Metres) || Metres < 1.8 || Metres > 8) return false;
+    const double Old = Number(Target, TEXT("Height"), 2.8);
+    if (FMath::IsNearlyEqual(Old, Metres, 1e-5)) return false;
+    BeginChange();
+    Target->SetNumberField(TEXT("Height"), Metres);
+    for (const auto& Value : Items())
+    {
+        const auto Item = Value->AsObject();
+        const FString Kind = String(Item, TEXT("Kind"));
+        const bool bWall = Kind == TEXT("wall") || Kind == TEXT("column") || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor");
+        if (bWall && FMath::Abs(Number(Item, TEXT("Height")) - Old) < .005 && FMath::Abs(Number(Item, TEXT("Y"))) < .005) Item->SetNumberField(TEXT("Height"), Metres);
+    }
+    return CommitChange();
+}
 bool FHomeformDocument::SetPosition(const FString& Id, const FVector& Position)
 {
     TSharedPtr<FJsonObject> Item; if (!Editable(Id, Item) || Position.ContainsNaN() || Position.GetAbsMax() > 1000000) return false;
@@ -234,7 +289,7 @@ bool FHomeformDocument::Redo()
 }
 bool FHomeformDocument::IsDirty() const { return Serialize() != SavedState; }
 
-bool FHomeformCatalog::Load(const FString& Filename, FString& Error)
+bool FHomeformCatalog::Load(const FString& Filename, FString& Error, bool bAppend)
 {
     FString Json; if (!FFileHelper::LoadFileToString(Json, *Filename)) { Error = TEXT("無法讀取模型目錄。"); return false; }
     const auto Object = ReadObject(Json);
@@ -257,7 +312,13 @@ bool FHomeformCatalog::Load(const FString& Filename, FString& Error)
             Entry.Size = FVector((*Dimensions)[0]->AsNumber(), (*Dimensions)[2]->AsNumber(), (*Dimensions)[1]->AsNumber()) * 100;
         if (!Entry.Id.IsEmpty() && Entry.Size.GetMin() > 0) Parsed.Add(Entry);
     }
-    Entries = MoveTemp(Parsed); return true;
+    if (!bAppend) { Entries = MoveTemp(Parsed); return true; }
+    for (const FHomeformCatalogEntry& Entry : Parsed)
+    {
+        Entries.RemoveAll([&Entry](const FHomeformCatalogEntry& Other) { return Other.Id == Entry.Id; });
+        Entries.Add(Entry);
+    }
+    return true;
 }
 const FHomeformCatalogEntry* FHomeformCatalog::Find(const FString& Id) const
 { return Entries.FindByPredicate([&Id](const auto& Entry) { return Entry.Id == Id; }); }

@@ -26,6 +26,16 @@ public:
     bool SetString(const FString& Id, const FString& Field, const FString& Value);
     bool SetBoolean(const FString& Id, const FString& Field, bool Value);
     bool SetRootBoolean(const FString& Field, bool Value);
+    // One undo step around any change to an item (locks apply) or, with an empty Id, to the project itself.
+    bool Edit(const FString& Id, TFunctionRef<void(const TSharedPtr<FJsonObject>&)> Change);
+    // The object stored under Name in Parent; made when missing if bCreate.
+    static TSharedPtr<FJsonObject> Child(const TSharedPtr<FJsonObject>& Parent, const FString& Name, bool bCreate = false);
+    bool SetRootString(const FString& Field, const FString& Value);
+    TSharedPtr<FJsonObject> Room() const;
+    bool SetRoomNumber(const FString& Field, double Value);
+    bool SetRoomString(const FString& Field, const FString& Value);
+    // Full-height walls and columns follow the ceiling.
+    bool SetRoomHeight(double Metres);
     bool SetPosition(const FString& Id, const FVector& WorldPosition);
     FString Add(const TSharedPtr<FJsonObject>& Item);
     bool Remove(const FString& Id);
@@ -52,6 +62,15 @@ private:
     bool Editable(const FString& Id, TSharedPtr<FJsonObject>& Out);
 };
 
+// A textured finish from a material pack, laid out in real distances.
+struct FHomeformSurface
+{
+    FString Key, Name, Color, Normal, Roughness;
+    float DefaultSize = 1, NormalDepth = .3f, RoughnessScale = 1;
+    bool bMirror = false;
+    FLinearColor Region = FLinearColor(0, 0, 1, 1);
+};
+
 struct FHomeformCatalogEntry
 {
     // MeshPath is a prepared asset; GlbPath is the installed pack file used when there is none.
@@ -67,7 +86,8 @@ class FHomeformCatalog
 {
 public:
     TArray<FHomeformCatalogEntry> Entries;
-    bool Load(const FString& Filename, FString& Error);
+    // bAppend adds to (and replaces within) what is already listed.
+    bool Load(const FString& Filename, FString& Error, bool bAppend = false);
     const FHomeformCatalogEntry* Find(const FString& Id) const;
     const FHomeformCatalogEntry* Resolve(const TSharedPtr<FJsonObject>& Item, const FString& AssetDirectory) const;
 };

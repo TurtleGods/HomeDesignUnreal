@@ -17,7 +17,8 @@
       "material": "Floor",
       "source_id": "1cf1ebd865744816981277804ef7d264",
       "mesh": "/Game/B09/Geometry/SM_B09Block_271000_300000_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 左上臥室地板 ceiling",
@@ -35,7 +36,8 @@
       "material": "Ceiling",
       "source_id": "1cf1ebd865744816981277804ef7d264",
       "mesh": "/Game/B09/Geometry/SM_B09Block_275000_304000_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 左上臥室凹入區",
@@ -53,7 +55,8 @@
       "material": "Floor",
       "source_id": "400c8dc8b56f4b2a9ecbfecbaf7b63c0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_157000_88000_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 左上臥室凹入區 ceiling",
@@ -71,7 +74,8 @@
       "material": "Ceiling",
       "source_id": "400c8dc8b56f4b2a9ecbfecbaf7b63c0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_161000_92000_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 左上臥室下方凹入區",
@@ -89,7 +93,8 @@
       "material": "Floor",
       "source_id": "1c402a999ee6497c85a862d2ab206fd4",
       "mesh": "/Game/B09/Geometry/SM_B09Block_35000_87500_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 左上臥室下方凹入區 ceiling",
@@ -107,7 +112,8 @@
       "material": "Ceiling",
       "source_id": "1c402a999ee6497c85a862d2ab206fd4",
       "mesh": "/Game/B09/Geometry/SM_B09Block_39000_91500_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 上方浴室地板",
@@ -125,7 +131,8 @@
       "material": "Floor",
       "source_id": "4bcb1992a4eb46e2a96df03348931b9c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_145000_252000_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 上方浴室地板 ceiling",
@@ -143,7 +150,8 @@
       "material": "Ceiling",
       "source_id": "4bcb1992a4eb46e2a96df03348931b9c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_149000_256000_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 臥室前廳",
@@ -161,7 +169,8 @@
       "material": "Floor",
       "source_id": "3329905f53c544689e8c16ec2c0939ff",
       "mesh": "/Game/B09/Geometry/SM_B09Block_122000_102000_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 臥室前廳 ceiling",
@@ -179,7 +188,8 @@
       "material": "Ceiling",
       "source_id": "3329905f53c544689e8c16ec2c0939ff",
       "mesh": "/Game/B09/Geometry/SM_B09Block_126000_106000_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 右上臥室地板",
@@ -197,7 +207,8 @@
       "material": "Floor",
       "source_id": "acfc9733ee3a4feb8fa4a1b04817e2b5",
       "mesh": "/Game/B09/Geometry/SM_B09Block_227000_314500_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 右上臥室地板 ceiling",
@@ -215,7 +226,8 @@
       "material": "Ceiling",
       "source_id": "acfc9733ee3a4feb8fa4a1b04817e2b5",
       "mesh": "/Game/B09/Geometry/SM_B09Block_231000_318500_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 左中臥室地板",
@@ -233,7 +245,8 @@
       "material": "Floor",
       "source_id": "784843196db041cda62c02b9557c04bc",
       "mesh": "/Game/B09/Geometry/SM_B09Block_306000_200000_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 左中臥室地板 ceiling",
@@ -251,7 +264,8 @@
       "material": "Ceiling",
       "source_id": "784843196db041cda62c02b9557c04bc",
       "mesh": "/Game/B09/Geometry/SM_B09Block_310000_204000_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 走道地板",
@@ -269,7 +283,8 @@
       "material": "Floor",
       "source_id": "87cc0522ca7b4610a803b8375376ac37",
       "mesh": "/Game/B09/Geometry/SM_B09Block_124000_241500_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 走道地板 ceiling",
@@ -287,7 +302,8 @@
       "material": "Ceiling",
       "source_id": "87cc0522ca7b4610a803b8375376ac37",
       "mesh": "/Game/B09/Geometry/SM_B09Block_128000_245500_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 下方浴室地板",
@@ -305,7 +321,8 @@
       "material": "Floor",
       "source_id": "36459c4547fa4702a7ab936afc0ec72e",
       "mesh": "/Game/B09/Geometry/SM_B09Block_200000_215000_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 下方浴室地板 ceiling",
@@ -323,7 +340,8 @@
       "material": "Ceiling",
       "source_id": "36459c4547fa4702a7ab936afc0ec72e",
       "mesh": "/Game/B09/Geometry/SM_B09Block_204000_219000_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 客餐廳地板",
@@ -341,7 +359,8 @@
       "material": "Floor",
       "source_id": "4a3de540fe1a405191d16ab4d0cddccd",
       "mesh": "/Game/B09/Geometry/SM_B09Block_418000_294500_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 客餐廳地板 ceiling",
@@ -359,7 +378,8 @@
       "material": "Ceiling",
       "source_id": "4a3de540fe1a405191d16ab4d0cddccd",
       "mesh": "/Game/B09/Geometry/SM_B09Block_422000_298500_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 客廳東側過渡帶",
@@ -377,7 +397,8 @@
       "material": "Floor",
       "source_id": "f7fa5c6dd0c744309e9d18babae08336",
       "mesh": "/Game/B09/Geometry/SM_B09Block_212000_265000_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 客廳東側過渡帶 ceiling",
@@ -395,7 +416,8 @@
       "material": "Ceiling",
       "source_id": "f7fa5c6dd0c744309e9d18babae08336",
       "mesh": "/Game/B09/Geometry/SM_B09Block_216000_269000_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 玄關地板",
@@ -413,7 +435,8 @@
       "material": "Floor",
       "source_id": "6b407ff4e1684d14b71dde8a5b3340b1",
       "mesh": "/Game/B09/Geometry/SM_B09Block_240000_190000_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 玄關地板 ceiling",
@@ -431,7 +454,8 @@
       "material": "Ceiling",
       "source_id": "6b407ff4e1684d14b71dde8a5b3340b1",
       "mesh": "/Game/B09/Geometry/SM_B09Block_244000_194000_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 廚房地板",
@@ -449,7 +473,8 @@
       "material": "Floor",
       "source_id": "21823d1457d547dfa21cd7a5a6a16ccc",
       "mesh": "/Game/B09/Geometry/SM_B09Block_240000_255000_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 廚房地板 ceiling",
@@ -467,7 +492,8 @@
       "material": "Ceiling",
       "source_id": "21823d1457d547dfa21cd7a5a6a16ccc",
       "mesh": "/Game/B09/Geometry/SM_B09Block_244000_259000_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 左陽台地板",
@@ -485,7 +511,8 @@
       "material": "Outdoor",
       "source_id": "3d832dd1fb394a45afd239ef1761cbd3",
       "mesh": "/Game/B09/Geometry/SM_B09Block_110000_215000_12000",
-      "material_path": "/Game/B09/Materials/M_Outdoor"
+      "material_path": "/Game/B09/Materials/M_Outdoor",
+      "color": "#929d96"
     },
     {
       "label": "B9 右陽台地板",
@@ -503,7 +530,8 @@
       "material": "Outdoor",
       "source_id": "434137bfc8d04eb5afc968082790797c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_150500_283000_12000",
-      "material_path": "/Game/B09/Materials/M_Outdoor"
+      "material_path": "/Game/B09/Materials/M_Outdoor",
+      "color": "#929d96"
     },
     {
       "label": "B9 客廳拉門門檻",
@@ -521,7 +549,8 @@
       "material": "Floor",
       "source_id": "9530c82c770444dc8e91e344f0aa718f",
       "mesh": "/Game/B09/Geometry/SM_B09Block_15000_215000_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 客廳拉門門檻 ceiling",
@@ -539,7 +568,8 @@
       "material": "Ceiling",
       "source_id": "9530c82c770444dc8e91e344f0aa718f",
       "mesh": "/Game/B09/Geometry/SM_B09Block_19000_219000_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 工作陽台門檻",
@@ -557,7 +587,8 @@
       "material": "Floor",
       "source_id": "e6b05a202448477ba8e7da7939cf78e3",
       "mesh": "/Game/B09/Geometry/SM_B09Block_90000_15000_12000",
-      "material_path": "/Game/B09/Materials/M_Floor"
+      "material_path": "/Game/B09/Materials/M_Floor",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 工作陽台門檻 ceiling",
@@ -575,7 +606,8 @@
       "material": "Ceiling",
       "source_id": "e6b05a202448477ba8e7da7939cf78e3",
       "mesh": "/Game/B09/Geometry/SM_B09Block_94000_19000_20000",
-      "material_path": "/Game/B09/Materials/M_Ceiling"
+      "material_path": "/Game/B09/Materials/M_Ceiling",
+      "color": "#aa9f92"
     },
     {
       "label": "B9 左上北牆",
@@ -593,7 +625,8 @@
       "material": "Wall",
       "source_id": "c962a92eeb784f1a868cda6f05d85901",
       "mesh": "/Game/B09/Geometry/SM_B09Block_283000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上西側牆垛",
@@ -611,7 +644,8 @@
       "material": "Wall",
       "source_id": "7301396e87184110b1332cf1e5515175",
       "mesh": "/Game/B09/Geometry/SM_B09Block_70000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上西窗 180 cm jamb L",
@@ -629,7 +663,8 @@
       "material": "Wall",
       "source_id": "6a3625d0367345bead31eb9bd2a63323",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上西窗 180 cm jamb R",
@@ -647,7 +682,8 @@
       "material": "Wall",
       "source_id": "6a3625d0367345bead31eb9bd2a63323",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上西窗 180 cm sill",
@@ -665,7 +701,8 @@
       "material": "Wall",
       "source_id": "6a3625d0367345bead31eb9bd2a63323",
       "mesh": "/Game/B09/Geometry/SM_B09Block_180000_15000_56000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上西窗 180 cm lintel",
@@ -683,7 +720,8 @@
       "material": "Wall",
       "source_id": "6a3625d0367345bead31eb9bd2a63323",
       "mesh": "/Game/B09/Geometry/SM_B09Block_180000_15000_108000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上西窗 180 cm frame bottom",
@@ -701,7 +739,8 @@
       "material": "Frame",
       "source_id": "6a3625d0367345bead31eb9bd2a63323",
       "mesh": "/Game/B09/Geometry/SM_B09Block_180000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上西窗 180 cm frame top",
@@ -719,7 +758,8 @@
       "material": "Frame",
       "source_id": "6a3625d0367345bead31eb9bd2a63323",
       "mesh": "/Game/B09/Geometry/SM_B09Block_180000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上西窗 180 cm frame -1",
@@ -737,7 +777,8 @@
       "material": "Frame",
       "source_id": "6a3625d0367345bead31eb9bd2a63323",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上西窗 180 cm frame 1",
@@ -755,7 +796,8 @@
       "material": "Frame",
       "source_id": "6a3625d0367345bead31eb9bd2a63323",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上西側下牆垛",
@@ -773,7 +815,8 @@
       "material": "Wall",
       "source_id": "292bb600bbb843e09e35125a22dad03c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_85000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上南隔間牆",
@@ -791,7 +834,8 @@
       "material": "Wall",
       "source_id": "9ad69b70104242a8b68441789a08b7ae",
       "mesh": "/Game/B09/Geometry/SM_B09Block_312000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室西牆",
@@ -809,7 +853,8 @@
       "material": "Wall",
       "source_id": "37de4f6dbd00423786d77c4853761e27",
       "mesh": "/Game/B09/Geometry/SM_B09Block_253500_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室凹入牆",
@@ -827,7 +872,8 @@
       "material": "Wall",
       "source_id": "01b09bb922504d76b5a2033ade37af57",
       "mesh": "/Game/B09/Geometry/SM_B09Block_67500_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室門 85 cm jamb L",
@@ -845,7 +891,8 @@
       "material": "Wall",
       "source_id": "c69dd03ed12c478199e4435c7adfb1c0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室門 85 cm jamb R",
@@ -863,7 +910,8 @@
       "material": "Wall",
       "source_id": "c69dd03ed12c478199e4435c7adfb1c0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室門 85 cm lintel",
@@ -881,7 +929,8 @@
       "material": "Wall",
       "source_id": "c69dd03ed12c478199e4435c7adfb1c0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_85000_12000_100000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室北牆垛",
@@ -899,7 +948,8 @@
       "material": "Wall",
       "source_id": "e2010258a61f4665a199358f3fadfa05",
       "mesh": "/Game/B09/Geometry/SM_B09Block_72500_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室北窗 80 cm jamb L",
@@ -917,7 +967,8 @@
       "material": "Wall",
       "source_id": "8e4ee7ace71549d7bd4f59cc900c902c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室北窗 80 cm jamb R",
@@ -935,7 +986,8 @@
       "material": "Wall",
       "source_id": "8e4ee7ace71549d7bd4f59cc900c902c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室北窗 80 cm sill",
@@ -953,7 +1005,8 @@
       "material": "Wall",
       "source_id": "8e4ee7ace71549d7bd4f59cc900c902c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_80000_15000_56000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室北窗 80 cm lintel",
@@ -971,7 +1024,8 @@
       "material": "Wall",
       "source_id": "8e4ee7ace71549d7bd4f59cc900c902c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_80000_15000_108000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室北窗 80 cm frame bottom",
@@ -989,7 +1043,8 @@
       "material": "Frame",
       "source_id": "8e4ee7ace71549d7bd4f59cc900c902c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_80000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室北窗 80 cm frame top",
@@ -1007,7 +1062,8 @@
       "material": "Frame",
       "source_id": "8e4ee7ace71549d7bd4f59cc900c902c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_80000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室北窗 80 cm frame -1",
@@ -1025,7 +1081,8 @@
       "material": "Frame",
       "source_id": "8e4ee7ace71549d7bd4f59cc900c902c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室北窗 80 cm frame 1",
@@ -1043,7 +1100,8 @@
       "material": "Frame",
       "source_id": "8e4ee7ace71549d7bd4f59cc900c902c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 上方浴室東牆",
@@ -1061,7 +1119,8 @@
       "material": "Wall",
       "source_id": "b5c3cf22f189423b9b009d2a5427ffc3",
       "mesh": "/Game/B09/Geometry/SM_B09Block_135000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 浴室與右上臥室隔間",
@@ -1079,7 +1138,8 @@
       "material": "Wall",
       "source_id": "011fc7f93e27403b9ab02e5d96e3dde3",
       "mesh": "/Game/B09/Geometry/SM_B09Block_218500_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上入口轉角牆",
@@ -1097,7 +1157,8 @@
       "material": "Wall",
       "source_id": "1d588aa78bf045fabdf8651328cde0ad",
       "mesh": "/Game/B09/Geometry/SM_B09Block_87500_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上入口牆垛",
@@ -1115,7 +1176,8 @@
       "material": "Wall",
       "source_id": "9737724042fc49bf803c9a661735e83c",
       "mesh": "/Game/B09/Geometry/SM_B09Block_16000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上臥室門 90 cm jamb L",
@@ -1133,7 +1195,8 @@
       "material": "Wall",
       "source_id": "19a6782136c94329bd5c66a11e6f49e5",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上臥室門 90 cm jamb R",
@@ -1151,7 +1214,8 @@
       "material": "Wall",
       "source_id": "19a6782136c94329bd5c66a11e6f49e5",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左上臥室門 90 cm lintel",
@@ -1169,7 +1233,8 @@
       "material": "Wall",
       "source_id": "19a6782136c94329bd5c66a11e6f49e5",
       "mesh": "/Game/B09/Geometry/SM_B09Block_90000_12000_100000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上西門 90 cm jamb L",
@@ -1187,7 +1252,8 @@
       "material": "Wall",
       "source_id": "98ff226ea69046b5a06e2cea966446f2",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上西門 90 cm jamb R",
@@ -1205,7 +1271,8 @@
       "material": "Wall",
       "source_id": "98ff226ea69046b5a06e2cea966446f2",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上西門 90 cm lintel",
@@ -1223,7 +1290,8 @@
       "material": "Wall",
       "source_id": "98ff226ea69046b5a06e2cea966446f2",
       "mesh": "/Game/B09/Geometry/SM_B09Block_90000_12000_100000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上北牆垛西",
@@ -1241,7 +1309,8 @@
       "material": "Wall",
       "source_id": "d5a44b389c0d48b2bf02e15403951bdc",
       "mesh": "/Game/B09/Geometry/SM_B09Block_31000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上北窗 140 cm jamb L",
@@ -1259,7 +1328,8 @@
       "material": "Wall",
       "source_id": "aa893b667c0d4a429b24ac765e6b32e1",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上北窗 140 cm jamb R",
@@ -1277,7 +1347,8 @@
       "material": "Wall",
       "source_id": "aa893b667c0d4a429b24ac765e6b32e1",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上北窗 140 cm sill",
@@ -1295,7 +1366,8 @@
       "material": "Wall",
       "source_id": "aa893b667c0d4a429b24ac765e6b32e1",
       "mesh": "/Game/B09/Geometry/SM_B09Block_140000_15000_56000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上北窗 140 cm lintel",
@@ -1313,7 +1385,8 @@
       "material": "Wall",
       "source_id": "aa893b667c0d4a429b24ac765e6b32e1",
       "mesh": "/Game/B09/Geometry/SM_B09Block_140000_15000_108000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上北窗 140 cm frame bottom",
@@ -1331,7 +1404,8 @@
       "material": "Frame",
       "source_id": "aa893b667c0d4a429b24ac765e6b32e1",
       "mesh": "/Game/B09/Geometry/SM_B09Block_140000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上北窗 140 cm frame top",
@@ -1349,7 +1423,8 @@
       "material": "Frame",
       "source_id": "aa893b667c0d4a429b24ac765e6b32e1",
       "mesh": "/Game/B09/Geometry/SM_B09Block_140000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上北窗 140 cm frame -1",
@@ -1367,7 +1442,8 @@
       "material": "Frame",
       "source_id": "aa893b667c0d4a429b24ac765e6b32e1",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上北窗 140 cm frame 1",
@@ -1385,7 +1461,8 @@
       "material": "Frame",
       "source_id": "aa893b667c0d4a429b24ac765e6b32e1",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上北牆垛東",
@@ -1403,7 +1480,8 @@
       "material": "Wall",
       "source_id": "e48e208855f54b96811bbbcc44966e0f",
       "mesh": "/Game/B09/Geometry/SM_B09Block_46000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上東牆 328 cm",
@@ -1421,7 +1499,8 @@
       "material": "Wall",
       "source_id": "c6a7ec5ab810477fa2fb4ed4c017e2b0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_328000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 右上臥室南牆",
@@ -1439,7 +1518,8 @@
       "material": "Wall",
       "source_id": "e01ba69b1f2f456a8452ca0bcb02b528",
       "mesh": "/Game/B09/Geometry/SM_B09Block_215000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中西窗 140 cm jamb L",
@@ -1457,7 +1537,8 @@
       "material": "Wall",
       "source_id": "766d0daca59f47f1ba152ff2272ee507",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中西窗 140 cm jamb R",
@@ -1475,7 +1556,8 @@
       "material": "Wall",
       "source_id": "766d0daca59f47f1ba152ff2272ee507",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中西窗 140 cm sill",
@@ -1493,7 +1575,8 @@
       "material": "Wall",
       "source_id": "766d0daca59f47f1ba152ff2272ee507",
       "mesh": "/Game/B09/Geometry/SM_B09Block_140000_15000_56000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中西窗 140 cm lintel",
@@ -1511,7 +1594,8 @@
       "material": "Wall",
       "source_id": "766d0daca59f47f1ba152ff2272ee507",
       "mesh": "/Game/B09/Geometry/SM_B09Block_140000_15000_108000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中西窗 140 cm frame bottom",
@@ -1529,7 +1613,8 @@
       "material": "Frame",
       "source_id": "766d0daca59f47f1ba152ff2272ee507",
       "mesh": "/Game/B09/Geometry/SM_B09Block_140000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中西窗 140 cm frame top",
@@ -1547,7 +1632,8 @@
       "material": "Frame",
       "source_id": "766d0daca59f47f1ba152ff2272ee507",
       "mesh": "/Game/B09/Geometry/SM_B09Block_140000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中西窗 140 cm frame -1",
@@ -1565,7 +1651,8 @@
       "material": "Frame",
       "source_id": "766d0daca59f47f1ba152ff2272ee507",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中西窗 140 cm frame 1",
@@ -1583,7 +1670,8 @@
       "material": "Frame",
       "source_id": "766d0daca59f47f1ba152ff2272ee507",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中西側下牆垛",
@@ -1601,7 +1689,8 @@
       "material": "Wall",
       "source_id": "8069dd90fe684a52ae9cc9efd25215a7",
       "mesh": "/Game/B09/Geometry/SM_B09Block_85000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中南牆",
@@ -1619,7 +1708,8 @@
       "material": "Wall",
       "source_id": "3050f6b85f874b32adbc97e4c26c4120",
       "mesh": "/Game/B09/Geometry/SM_B09Block_312000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中東牆上段",
@@ -1637,7 +1727,8 @@
       "material": "Wall",
       "source_id": "2bf0899e3872448d9362e9542dc566eb",
       "mesh": "/Game/B09/Geometry/SM_B09Block_60000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中東門 90 cm jamb L",
@@ -1655,7 +1746,8 @@
       "material": "Wall",
       "source_id": "fd9de7c184314ed1bf492edf5c4ef0d0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中東門 90 cm jamb R",
@@ -1673,7 +1765,8 @@
       "material": "Wall",
       "source_id": "fd9de7c184314ed1bf492edf5c4ef0d0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中東門 90 cm lintel",
@@ -1691,7 +1784,8 @@
       "material": "Wall",
       "source_id": "fd9de7c184314ed1bf492edf5c4ef0d0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_90000_12000_100000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 左中東牆下段",
@@ -1709,7 +1803,8 @@
       "material": "Wall",
       "source_id": "dc3b9596c42a4c289bce6aa8a78a0edd",
       "mesh": "/Game/B09/Geometry/SM_B09Block_56000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室西牆上段",
@@ -1727,7 +1822,8 @@
       "material": "Wall",
       "source_id": "ced040ef6c6a40d6af3430fabb17d994",
       "mesh": "/Game/B09/Geometry/SM_B09Block_60000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室西門 85 cm jamb L",
@@ -1745,7 +1841,8 @@
       "material": "Wall",
       "source_id": "7da75161fe5149c1b546b0ab05256b6a",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室西門 85 cm jamb R",
@@ -1763,7 +1860,8 @@
       "material": "Wall",
       "source_id": "7da75161fe5149c1b546b0ab05256b6a",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室西門 85 cm lintel",
@@ -1781,7 +1879,8 @@
       "material": "Wall",
       "source_id": "7da75161fe5149c1b546b0ab05256b6a",
       "mesh": "/Game/B09/Geometry/SM_B09Block_85000_12000_100000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室西牆下段",
@@ -1799,7 +1898,8 @@
       "material": "Wall",
       "source_id": "9751bbc82b7346369710937529ba9680",
       "mesh": "/Game/B09/Geometry/SM_B09Block_76000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室南牆",
@@ -1817,7 +1917,8 @@
       "material": "Wall",
       "source_id": "f9739abb921b43c0af6f10ed96df82e2",
       "mesh": "/Game/B09/Geometry/SM_B09Block_212000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室東牆",
@@ -1835,7 +1936,8 @@
       "material": "Wall",
       "source_id": "37b045109bad4ee5bbe313aeb54cd311",
       "mesh": "/Game/B09/Geometry/SM_B09Block_154500_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室東窗 50 cm jamb L",
@@ -1853,7 +1955,8 @@
       "material": "Wall",
       "source_id": "f15dd332e0164bf1845449eaf950a328",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室東窗 50 cm jamb R",
@@ -1871,7 +1974,8 @@
       "material": "Wall",
       "source_id": "f15dd332e0164bf1845449eaf950a328",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室東窗 50 cm sill",
@@ -1889,7 +1993,8 @@
       "material": "Wall",
       "source_id": "f15dd332e0164bf1845449eaf950a328",
       "mesh": "/Game/B09/Geometry/SM_B09Block_50000_15000_56000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室東窗 50 cm lintel",
@@ -1907,7 +2012,8 @@
       "material": "Wall",
       "source_id": "f15dd332e0164bf1845449eaf950a328",
       "mesh": "/Game/B09/Geometry/SM_B09Block_50000_15000_108000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室東窗 50 cm frame bottom",
@@ -1925,7 +2031,8 @@
       "material": "Frame",
       "source_id": "f15dd332e0164bf1845449eaf950a328",
       "mesh": "/Game/B09/Geometry/SM_B09Block_50000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室東窗 50 cm frame top",
@@ -1943,7 +2050,8 @@
       "material": "Frame",
       "source_id": "f15dd332e0164bf1845449eaf950a328",
       "mesh": "/Game/B09/Geometry/SM_B09Block_50000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室東窗 50 cm frame -1",
@@ -1961,7 +2069,8 @@
       "material": "Frame",
       "source_id": "f15dd332e0164bf1845449eaf950a328",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 下方浴室東窗 50 cm frame 1",
@@ -1979,7 +2088,8 @@
       "material": "Frame",
       "source_id": "f15dd332e0164bf1845449eaf950a328",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 客廳西側玻璃拉門 215 cm jamb L",
@@ -1997,7 +2107,8 @@
       "material": "Wall",
       "source_id": "4a4ecb27e17043ccade5e4d5027ceae0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 客廳西側玻璃拉門 215 cm jamb R",
@@ -2015,7 +2126,8 @@
       "material": "Wall",
       "source_id": "4a4ecb27e17043ccade5e4d5027ceae0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 客廳西側玻璃拉門 215 cm lintel",
@@ -2033,7 +2145,8 @@
       "material": "Wall",
       "source_id": "4a4ecb27e17043ccade5e4d5027ceae0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_215000_15000_110000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 客廳西側玻璃拉門 215 cm frame bottom",
@@ -2051,7 +2164,8 @@
       "material": "Frame",
       "source_id": "4a4ecb27e17043ccade5e4d5027ceae0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_215000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 客廳西側玻璃拉門 215 cm frame top",
@@ -2069,7 +2183,8 @@
       "material": "Frame",
       "source_id": "4a4ecb27e17043ccade5e4d5027ceae0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_215000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 客廳西側玻璃拉門 215 cm frame -1",
@@ -2087,7 +2202,8 @@
       "material": "Frame",
       "source_id": "4a4ecb27e17043ccade5e4d5027ceae0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_220000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 客廳西側玻璃拉門 215 cm frame 1",
@@ -2105,7 +2221,8 @@
       "material": "Frame",
       "source_id": "4a4ecb27e17043ccade5e4d5027ceae0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_220000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 客廳西側下牆",
@@ -2123,7 +2240,8 @@
       "material": "Wall",
       "source_id": "af413f21d3da439a915c98e93108fc0e",
       "mesh": "/Game/B09/Geometry/SM_B09Block_52500_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 客廳南牆",
@@ -2141,7 +2259,8 @@
       "material": "Wall",
       "source_id": "7993efad687d4c449269b38afdf4faf0",
       "mesh": "/Game/B09/Geometry/SM_B09Block_662500_18000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 玄關南牆西",
@@ -2159,7 +2278,8 @@
       "material": "Wall",
       "source_id": "51f012ab8bf34aba94df81aa5355e0f2",
       "mesh": "/Game/B09/Geometry/SM_B09Block_55000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 大門 120 cm jamb L",
@@ -2177,7 +2297,8 @@
       "material": "Wall",
       "source_id": "de729f552596485db8280cd5921c3af2",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 大門 120 cm jamb R",
@@ -2195,7 +2316,8 @@
       "material": "Wall",
       "source_id": "de729f552596485db8280cd5921c3af2",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 大門 120 cm lintel",
@@ -2213,7 +2335,8 @@
       "material": "Wall",
       "source_id": "de729f552596485db8280cd5921c3af2",
       "mesh": "/Game/B09/Geometry/SM_B09Block_120000_15000_100000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 玄關南牆東",
@@ -2231,7 +2354,8 @@
       "material": "Wall",
       "source_id": "3c0ac43d63634968adc8616a6876e9a3",
       "mesh": "/Game/B09/Geometry/SM_B09Block_47500_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 廚房北牆西",
@@ -2249,7 +2373,8 @@
       "material": "Wall",
       "source_id": "b4f7096e585140019fce3595c08e74b4",
       "mesh": "/Game/B09/Geometry/SM_B09Block_74500_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 陽台廚房門 90 cm jamb L",
@@ -2267,7 +2392,8 @@
       "material": "Wall",
       "source_id": "b4307137cca0491ca7762a842f53456b",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 陽台廚房門 90 cm jamb R",
@@ -2285,7 +2411,8 @@
       "material": "Wall",
       "source_id": "b4307137cca0491ca7762a842f53456b",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 陽台廚房門 90 cm lintel",
@@ -2303,7 +2430,8 @@
       "material": "Wall",
       "source_id": "b4307137cca0491ca7762a842f53456b",
       "mesh": "/Game/B09/Geometry/SM_B09Block_90000_15000_100000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 廚房北牆東",
@@ -2321,7 +2449,8 @@
       "material": "Wall",
       "source_id": "c1ad8467bf8f4e01b3c224199df83047",
       "mesh": "/Game/B09/Geometry/SM_B09Block_77000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 廚房東牆",
@@ -2339,7 +2468,8 @@
       "material": "Wall",
       "source_id": "c64a43dbb2224e3c92e5f18738421093",
       "mesh": "/Game/B09/Geometry/SM_B09Block_292000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 廚房南牆",
@@ -2357,7 +2487,8 @@
       "material": "Wall",
       "source_id": "ff30cd30655f493ea0b4b2c92b5d4742",
       "mesh": "/Game/B09/Geometry/SM_B09Block_234000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 廚房入口 90 cm jamb L",
@@ -2375,7 +2506,8 @@
       "material": "Wall",
       "source_id": "5611d1bcc646458eb7616040aac91edf",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 廚房入口 90 cm jamb R",
@@ -2393,7 +2525,8 @@
       "material": "Wall",
       "source_id": "5611d1bcc646458eb7616040aac91edf",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_12000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 廚房入口 90 cm lintel",
@@ -2411,7 +2544,8 @@
       "material": "Wall",
       "source_id": "5611d1bcc646458eb7616040aac91edf",
       "mesh": "/Game/B09/Geometry/SM_B09Block_90000_12000_100000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 玄關東窗 120 cm jamb L",
@@ -2429,7 +2563,8 @@
       "material": "Wall",
       "source_id": "fc1277c7f15b40e8807ac021be77544d",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 玄關東窗 120 cm jamb R",
@@ -2447,7 +2582,8 @@
       "material": "Wall",
       "source_id": "fc1277c7f15b40e8807ac021be77544d",
       "mesh": "/Game/B09/Geometry/SM_B09Block_1000_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 玄關東窗 120 cm sill",
@@ -2465,7 +2601,8 @@
       "material": "Wall",
       "source_id": "fc1277c7f15b40e8807ac021be77544d",
       "mesh": "/Game/B09/Geometry/SM_B09Block_120000_15000_56000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 玄關東窗 120 cm lintel",
@@ -2483,7 +2620,8 @@
       "material": "Wall",
       "source_id": "fc1277c7f15b40e8807ac021be77544d",
       "mesh": "/Game/B09/Geometry/SM_B09Block_120000_15000_108000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 玄關東窗 120 cm frame bottom",
@@ -2501,7 +2639,8 @@
       "material": "Frame",
       "source_id": "fc1277c7f15b40e8807ac021be77544d",
       "mesh": "/Game/B09/Geometry/SM_B09Block_120000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 玄關東窗 120 cm frame top",
@@ -2519,7 +2658,8 @@
       "material": "Frame",
       "source_id": "fc1277c7f15b40e8807ac021be77544d",
       "mesh": "/Game/B09/Geometry/SM_B09Block_120000_4500_2500",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 玄關東窗 120 cm frame -1",
@@ -2537,7 +2677,8 @@
       "material": "Frame",
       "source_id": "fc1277c7f15b40e8807ac021be77544d",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 玄關東窗 120 cm frame 1",
@@ -2555,7 +2696,8 @@
       "material": "Frame",
       "source_id": "fc1277c7f15b40e8807ac021be77544d",
       "mesh": "/Game/B09/Geometry/SM_B09Block_2500_4500_166000",
-      "material_path": "/Game/B09/Materials/M_Frame"
+      "material_path": "/Game/B09/Materials/M_Frame",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 玄關東側下牆",
@@ -2573,7 +2715,8 @@
       "material": "Wall",
       "source_id": "adb602cd550b48f89e2da0d287fd7a56",
       "mesh": "/Game/B09/Geometry/SM_B09Block_52500_15000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#d7d1c8"
     },
     {
       "label": "B9 西北柱 120 x 80 cm",
@@ -2591,7 +2734,8 @@
       "material": "Wall",
       "source_id": "e08d9c07a7bb41d5b5033cbb6cecbf94",
       "mesh": "/Game/B09/Geometry/SM_B09Block_120000_80000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#8d9186"
     },
     {
       "label": "B9 東北柱 80 x 120 cm",
@@ -2609,7 +2753,8 @@
       "material": "Wall",
       "source_id": "ff9ff23d3b1b4a3a8582af0c6104a9f4",
       "mesh": "/Game/B09/Geometry/SM_B09Block_80000_120000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#8d9186"
     },
     {
       "label": "B9 西南柱 120 x 80 cm",
@@ -2627,7 +2772,8 @@
       "material": "Wall",
       "source_id": "8eef0e3498854536b77c05a5e2f0af4d",
       "mesh": "/Game/B09/Geometry/SM_B09Block_120000_80000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#8d9186"
     },
     {
       "label": "B9 玄關柱 120 x 80 cm",
@@ -2645,7 +2791,8 @@
       "material": "Wall",
       "source_id": "a8342cf325834f79b30f48c2f74664f9",
       "mesh": "/Game/B09/Geometry/SM_B09Block_120000_80000_330000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#8d9186"
     },
     {
       "label": "B9 左陽台女兒牆",
@@ -2663,7 +2810,8 @@
       "material": "Wall",
       "source_id": "d9531a7dbcc740ac9663242ed325d052",
       "mesh": "/Game/B09/Geometry/SM_B09Block_15000_245000_110000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#929d96"
     },
     {
       "label": "B9 左陽台南側牆",
@@ -2681,7 +2829,8 @@
       "material": "Wall",
       "source_id": "dc7784e1d13e4f3f804107c6dfcc4bac",
       "mesh": "/Game/B09/Geometry/SM_B09Block_110000_15000_110000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#929d96"
     },
     {
       "label": "B9 右陽台女兒牆",
@@ -2699,7 +2848,8 @@
       "material": "Wall",
       "source_id": "67fc564e3a5b4a4da7b2da9098bb39ad",
       "mesh": "/Game/B09/Geometry/SM_B09Block_15000_283000_110000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#929d96"
     },
     {
       "label": "B9 右陽台北側牆",
@@ -2717,7 +2867,8 @@
       "material": "Wall",
       "source_id": "f963219812f84987b83a15e430096a08",
       "mesh": "/Game/B09/Geometry/SM_B09Block_150000_15000_110000",
-      "material_path": "/Game/B09/Materials/M_Wall"
+      "material_path": "/Game/B09/Materials/M_Wall",
+      "color": "#929d96"
     },
     {
       "label": "B9 廚房檯面",
@@ -2735,7 +2886,8 @@
       "material": "Cabinet",
       "source_id": "a653e18a44b9499ba5764c73f5d1110f",
       "mesh": "/Game/B09/Geometry/SM_B09Block_60000_255000_90000",
-      "material_path": "/Game/B09/Materials/M_Cabinet"
+      "material_path": "/Game/B09/Materials/M_Cabinet",
+      "color": "#d5d0c4"
     }
   ]
 }

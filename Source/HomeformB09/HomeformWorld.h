@@ -20,6 +20,8 @@ struct FHomeformBox
 // Keeps the level in step with the project document. Structure that still
 // matches the pre-built B09 geometry keeps its distance-field meshes; anything
 // else is rebuilt as movable runtime geometry.
+struct FHomeformPart;
+
 UCLASS()
 class HOMEFORMB09_API AHomeformWorld : public AActor
 {
@@ -39,7 +41,18 @@ public:
 
     bool Initialize(bool bPreferUserSave, FString& Error);
     bool LoadProject(const FString& Filename);
+    // Kind is empty (a plain rectangular room), b9 or b03f07.
+    bool NewProject(const FString& Kind);
     bool Save();
+    bool SaveAs(const FString& Filename);
+    FString ProjectName() const { return FHomeformDocument::String(Document.Root, TEXT("Name"), TEXT("我的家")); }
+    // A plain room draws its own floor, back and left walls and ceiling from the Room record.
+    bool HasShell() const;
+    // Finishes that can be laid on floors and walls, by key "pack@version/material".
+    TArray<FHomeformSurface> Surfaces;
+    const FHomeformSurface* FindSurface(const FString& Key) const { return Surfaces.FindByPredicate([&Key](const FHomeformSurface& S) { return S.Key == Key; }); }
+    static bool HasSurface(const TSharedPtr<FJsonObject>& Item);
+    static const TCHAR* ShellId() { return TEXT("__room"); }
     void Sync();
     void SyncItem(const FString& Id);
     void ApplyLights();
@@ -50,6 +63,12 @@ public:
     TArray<FHomeformPack> BundledPacks() const;
     const FHomeformCatalogEntry* FindModel(const FString& Id) const;
     const FHomeformCatalogEntry* ResolveModel(const TSharedPtr<FJsonObject>& Item) const;
+    // A piece's furniture properties: its own once edited, otherwise its catalogue model's.
+    TSharedPtr<FJsonObject> PropertiesOf(const TSharedPtr<FJsonObject>& Item) const;
+    bool CanSitOn(const TSharedPtr<FJsonObject>& Item) const;
+    // The seat a person is sitting on, and where the seated figure goes in the person's own frame.
+    TSharedPtr<FJsonObject> SeatOf(const TSharedPtr<FJsonObject>& Person) const;
+    bool SeatedPose(const TSharedPtr<FJsonObject>& Person, FTransform& Out) const;
     int32 CountUsing(const FString& PackId) const;
     UStaticMesh* RuntimeMesh(const FHomeformCatalogEntry& Entry);
 
@@ -58,10 +77,10 @@ public:
     TSharedPtr<FJsonObject> NewBuiltinItem(const FString& Kind, const FString& Name) const;
     FString AddItem(const TSharedPtr<FJsonObject>& Item);
     FString Place(const FHomeformCatalogEntry& Entry, const FVector& Location);
-    void BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonObject>& Item);
+    void BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonObject>& Item, bool bExtrasOnly = false);
 
     // The light working surface around the plan, shown in the design views only.
-    void SetWorkspace(bool bVisible, float Glow);
+    void SetWorkspace(bool bVisible, float Glow, bool bFromAbove = true);
     // The person whose eyes the camera is using is not drawn.
     void SetWalker(const FString& PersonId);
     bool FloorBounds(FBox2D& Out) const;
@@ -70,6 +89,7 @@ public:
     AHomeDesignItem* FindActor(const FString& Id) const;
     FString IdOf(const AActor* Actor) const;
     bool Corners(const FString& Id, TArray<FVector>& Out) const;
+    bool LightsOnly() const { return FHomeformDocument::Boolean(Document.Root, TEXT("LightsOnly"), false); }
     bool MasterLights() const { return FHomeformDocument::Boolean(Document.Root, TEXT("RoomLightsEnabled"), true); }
     int32 BakedTotal() const { return Baked.Num(); }
     int32 BakedBound() const;
@@ -79,11 +99,15 @@ public:
 
     static bool IsBoxy(const TSharedPtr<FJsonObject>& Item);
     static void BoxesOf(const TSharedPtr<FJsonObject>& Item, double RoomHeight, TArray<FHomeformBox>& Out);
+    // Parts that are never pre-built: a window's fixed-glass bar and a sliding door's two panels.
+    static void ExtrasOf(const TSharedPtr<FJsonObject>& Item, TArray<FHomeformBox>& Out);
+    // True while the pre-built blocks stand in for this piece's walls.
+    bool UsesBaked(const FString& Id) const { return BakedOnly.Contains(Id); }
 
 private:
     struct FBaked
     {
-        FString SourceId, Material, MeshName;
+        FString SourceId, Material, MeshName, Color;
         FVector Position = FVector::ZeroVector, Size = FVector::ZeroVector;
         double Yaw = 0;
         TWeakObjectPtr<AActor> Actor;
@@ -103,6 +127,14 @@ private:
     void SetBakedActive(const FString& Id, bool bActive);
     bool MatchesBaked(const TSharedPtr<FJsonObject>& Item, const TArray<FHomeformBox>& Boxes) const;
     void SyncObject(const TSharedPtr<FJsonObject>& Item);
+    void SyncShell();
+    void SyncSeated();
+    TSet<FString> MountedPaks;
+    TMap<FString, TPair<FString, FVector2D>> SeatStamp;
+    TSet<FString> BakedOnly;
+    void LoadSurfaces(const FString& Filename);
+    void Dress(FHomeformPart& Part, const TSharedPtr<FJsonObject>& Style) const;
+    void Opened();
     void Forget(const FString& Id);
     void BuildWorkspace();
     mutable TArray<FHomeformPack> Bundled;

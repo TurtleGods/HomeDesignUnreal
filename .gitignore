@@ -12,4 +12,5 @@ __pycache__/
 .vscode/
 *.log
 Build/*/FileOpenOrder/
-
+# Copied from SourceAssets/model-packs while packaging.
+Content/Homeform/Packs/

@@ -10,10 +10,17 @@ class UStaticMesh;
 
 struct FHomeformPart
 {
+    // Structure: Tint and Roughness, or the maps of Surface repeated every Repeat centimetres.
+    bool bSurface = false;
+    float Roughness = .8f, SurfaceRotation = 0;
+    const FHomeformSurface* Surface = nullptr;
+    FVector2D Repeat = FVector2D(100, 100);
     FString MeshPath;
     FString MaterialPath;
     FTransform LocalTransform;
     bool bCeiling = false;
+    // Clear glass: seen and walked into, but it neither shades nor bounces light.
+    bool bGlass = false;
     // Set for geometry that has no prepared asset: a mesh built at run time, or a plain tinted shape.
     UStaticMesh* Mesh = nullptr;
     bool bTint = false;
@@ -42,6 +49,8 @@ public:
     void SetSelected(bool bSelected);
     bool CanSit() const;
     bool HasLight() const { return !Sources.IsEmpty(); }
+    // Where the light really comes from, which is rarely the middle of the fitting.
+    bool LightPosition(FVector& Out) const;
     float SeatHeight() const;
     FVector SeatPosition() const;
     FVector Facing() const;
@@ -54,6 +63,8 @@ private:
     UPROPERTY() TArray<TObjectPtr<ULightComponent>> Sources;
     TSharedPtr<FJsonObject> Properties;
     float Lumens = 500;
+    // Height the light position is measured against; a pendant measures against its shade, not its cord.
+    double SourceHeight = 0;
     void ClearGeometry();
     void AddPart(const FHomeformPart& Part, const FVector& Scale);
     void CreateFixture();

@@ -142,10 +142,8 @@ def prepare(model, catalog, folder):
         version = u.EditorAssetLibrary.get_metadata_tag(mesh, "HomeformPipelineVersion")
         if stamp and (stamp != model["sha256"] or version != "1"):
             return prepare(model, catalog, folder + "/r_" + model["sha256"][:12] + "_p1")
-        if not stamp:
-            u.EditorAssetLibrary.set_metadata_tag(mesh, "HomeformSourceHash", model["sha256"])
-            u.EditorAssetLibrary.set_metadata_tag(mesh, "HomeformPipelineVersion", "1")
-            u.EditorAssetLibrary.save_loaded_asset(mesh)
+        # A mesh whose stamp cannot be read is taken as current and left untouched: stamping and saving it here
+        # rewrote every prepared model on each run.
         return mesh
     conversion = Glb(path).export(ROOT / "Saved" / "ModelSources" / model["id"], model["dimensions_m"])
     materials = [material(data, conversion, index, folder) for index, data in enumerate(conversion["materials"])]
@@ -204,8 +202,10 @@ def build():
             u.log("HOMEFORM_MODEL_READY %d %s" % (len(entries), key))
     data = ROOT / "Content" / "Homeform" / "Data"
     data.mkdir(parents=True, exist_ok=True)
-    (data / "catalog.json").write_text(json.dumps(dict(version=1, models=entries), ensure_ascii=False, indent=2), encoding="utf-8")
-    shutil.copy2(ROOT / "SourceAssets" / "Projects" / "B9.homeform.json", data / "B9.homeform.json")
+    (data / "catalog.json").write_text(json.dumps(dict(version=1, models=entries), ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
+    # Scripts/prepare_runtime.py writes the runtime copy of the sample project; only fill it in when missing.
+    if not (data / "B9.homeform.json").exists():
+        shutil.copy2(ROOT / "SourceAssets" / "Projects" / "B9.homeform.json", data / "B9.homeform.json")
     u.log("HOMEFORM_CATALOG_OK %d models" % len(entries))
 
 

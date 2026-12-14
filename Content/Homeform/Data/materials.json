@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "materials": [
+    {
+      "Name": "白色粉刷牆面",
+      "DefaultSize": 1.0,
+      "NormalDepth": 0.25,
+      "RoughnessScale": 1.0,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-surfaces@1.0.0/white-plaster",
+      "Pack": "白牆與無縫瓷面",
+      "Color": "/Game/Homeform/Surfaces/homeform_surfaces_1_0_0/T_Plaster001_Color.T_Plaster001_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_surfaces_1_0_0/T_Plaster001_NormalGL.T_Plaster001_NormalGL",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_surfaces_1_0_0/T_Plaster001_Roughness.T_Plaster001_Roughness"
+    },
+    {
+      "Name": "白色瓷磚・無縫連續面",
+      "DefaultSize": 0.6,
+      "NormalDepth": 0.12,
+      "RoughnessScale": 0.65,
+      "MirrorRepeat": true,
+      "SampleRegion": [
+        0.0078125,
+        0.0078125,
+        0.109375,
+        0.109375
+      ],
+      "Key": "homeform-surfaces@1.0.0/white-porcelain",
+      "Pack": "白牆與無縫瓷面",
+      "Color": "/Game/Homeform/Surfaces/homeform_surfaces_1_0_0/T_Tiles107_Color.T_Tiles107_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_surfaces_1_0_0/T_Tiles107_NormalGL.T_Tiles107_NormalGL",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_surfaces_1_0_0/T_Tiles107_Roughness.T_Tiles107_Roughness"
+    }
+  ]
+}

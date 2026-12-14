@@ -142,6 +142,9 @@ bool AB09Walker::EnterWalk(const FString& PersonId)
 {
     const auto Item = World ? World->Document.Find(PersonId) : nullptr;
     if (!Item || FHomeformDocument::String(Item, TEXT("Kind")) != TEXT("person") || View == EHomeView::Walk) return false;
+    // Someone seated gets up to walk, and is seated again as the walk begins.
+    const FString SeatId = World->SeatOf(Item) ? FHomeformDocument::String(Item, TEXT("SeatId")) : FString();
+    if (!SeatId.IsEmpty()) StandPerson(PersonId);
     const FVector Position = AHomeDesignItem::PositionOf(Item);
     double Floor = 0;
     // The person's own body must not count as an obstacle.
@@ -163,11 +166,14 @@ bool AB09Walker::EnterWalk(const FString& PersonId)
     WalkPath.Reset();
     SetView(EHomeView::Walk);
     Notice.Reset();
+    if (!SeatId.IsEmpty()) Sit(World->FindActor(SeatId));
     return true;
 }
 
 void AB09Walker::LeaveWalk()
 {
+    // Leaving the walk while seated leaves the person on that seat.
+    const FString SeatId = bSeated && SitTarget.IsValid() && SitTarget->Data ? FHomeformDocument::String(SitTarget->Data, TEXT("Id")) : FString();
     if (bSeated) Stand();
     WalkPath.Reset();
     GetCharacterMovement()->StopMovementImmediately();
@@ -183,6 +189,7 @@ void AB09Walker::LeaveWalk()
     Document.SetNumber(Id, TEXT("Rotation"), FMath::UnwindRadians(FMath::DegreesToRadians(-(GetControlRotation().Yaw + 90))));
     Document.CommitChange();
     Changed();
+    if (!SeatId.IsEmpty()) SitPerson(Id, SeatId);
 }
 
 void AB09Walker::TickWalk()

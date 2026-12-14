@@ -1,6 +1,7 @@
 // Home design on AB09Walker: selection, editing, the plan and 3D views, and
 // setting new pieces down with the pointer. Walking is in HomeformWalk.cpp.
 #include "B09GameMode.h"
+#include "Components/PointLightComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -49,7 +50,7 @@ FString AB09Walker::StatusText() const
     if (View == EHomeView::Orbit) return TEXT("左鍵拖曳物件 · 中鍵平移 · 右鍵環繞 · 滾輪縮放 · Home 回到房間 · Tab 切換平面圖");
     if (WalkPersonId.IsEmpty()) return bSeated ? TEXT("按 X 起身") : TEXT("WASD 走動 · 滑鼠 視角 · X 坐下／起身");
     if (bSeated) return TEXT("X 起身 · 右鍵拖曳轉動視角 · Esc 結束");
-    return TEXT("WASD／方向鍵行走 · X 坐下／起身 · 點地板移動 · 右鍵拖曳轉動視角 · Esc 結束");
+    return TEXT("WASD／方向鍵行走 · X 坐下／起身 · 點地板移動 · 右鍵拖曳轉動視角 · B 補光 · Esc 結束");
 }
 void AB09Walker::Changed() { if (World) World->Sync(); }
 
@@ -63,33 +64,12 @@ void AB09Walker::Select(const FString& Id)
 }
 void AB09Walker::ClearSelection() { if (bDesign) Select(TEXT("")); }
 
-double AB09Walker::SelectedValue(const FString& Field) const
-{
-    const auto Item = SelectedItem();
-    if (!Item) return 0;
-    const double Value = FHomeformDocument::Number(Item, Field, Field == TEXT("ColorTemperatureKelvin") ? 3000 : 0);
-    if (Field == TEXT("Rotation")) return FMath::RadiansToDegrees(Value);
-    if (Field == TEXT("Brightness")) return Value * 800;
-    if (Field == TEXT("ColorTemperatureKelvin")) return Value;
-    return Value * 100;
-}
-void AB09Walker::SetSelectedValue(const FString& Field, double Value)
-{
-    if (!World || !SelectedItem()) return;
-    double Stored = Value / 100;
-    if (Field == TEXT("Rotation")) Stored = FMath::UnwindRadians(FMath::DegreesToRadians(Value));
-    else if (Field == TEXT("Brightness")) Stored = FMath::Clamp(Value, 0.0, 8000.0) / 800;
-    else if (Field == TEXT("ColorTemperatureKelvin")) Stored = FMath::Clamp(Value, 1800.0, 6500.0);
-    if (World->Document.SetNumber(SelectedId(), Field, Stored)) { Changed(); Notice = TEXT("已更新。"); }
-    else Notice = World->Document.Status;
-}
-
 // ---- Views ----
 
 float AB09Walker::WorkspaceGlow() const
 {
     // The design camera's exposure is fixed, so the workspace colour is scaled to cancel it.
-    return 1.1f * FMath::Pow(2.f, bDay ? 7.f : 2.f);
+    return 1.1f * FMath::Pow(2.f, (bDay ? 7.f : 2.f) - (bDesign ? 0.f : 1.f));
 }
 
 void AB09Walker::TickStart()
@@ -246,6 +226,7 @@ void AB09Walker::TickDesign(float DeltaSeconds)
     UpdateDesignCamera();
     FVector Point;
     if (IsPlacing() && bHaveMouse && CursorOnPlane(0, Point)) UpdatePlacement(Point);
+    if (bResizing && bHaveMouse) TickResize();
     if (bDragging && bHaveMouse)
     {
         if (!bDragMoving && (Mouse - PressMouse).Size() > 4) bDragMoving = true;
@@ -257,7 +238,8 @@ void AB09Walker::TickDesign(float DeltaSeconds)
             if (World->Document.SetPosition(Id, Point))
             {
                 // Pre-built structure has no movable actor until its first edit.
-                if (auto* Actor = World->FindActor(Id)) Actor->ApplyTransform(); else World->SyncItem(Id);
+                auto* Actor = World->FindActor(Id);
+                if (Actor && !World->UsesBaked(Id)) Actor->ApplyTransform(); else World->SyncItem(Id);
             }
         }
     }
@@ -284,10 +266,9 @@ void AB09Walker::PrimaryPressed()
         if (CursorOnPlane(0, Point)) ConfirmPlacementAt(Point);
         return;
     }
+    if (BeginResize(FVector2D(X, Y))) return;
     if (!CursorRay(Origin, Direction)) return;
-    FString Id;
-    if (GetWorld()->LineTraceSingleByChannel(Hit, Origin, Origin + Direction * 100000, ECC_Visibility, Query)) Id = World->IdOf(Hit.GetActor());
-    Select(Id);
+    Select(PickAt(Origin, Direction));
     const auto Item = SelectedItem();
     FVector Point;
     if (!Item || World->Document.IsLocked(Item)) return;
@@ -300,6 +281,7 @@ void AB09Walker::PrimaryPressed()
 }
 void AB09Walker::PrimaryReleased()
 {
+    if (bResizing) { EndResize(); return; }
     if (!bDragging || !World) return;
     bDragging = false;
     if (World->Document.CommitChange()) { Changed(); Notice = TEXT("已移動。Ctrl+Z 可復原。"); }
@@ -361,19 +343,21 @@ void AB09Walker::UndoEdit()
     if (IsPlacing()) { CancelPlacement(); return; }
     if (!bDesign || !World) return;
     bDragging = false;
-    if (World->Document.Undo()) { Changed(); Notice = World->Document.Status; } else Notice = TEXT("沒有可復原的步驟。");
+    if (World->Document.Undo()) { Changed(); ApplyLighting(); Notice = World->Document.Status; } else Notice = TEXT("沒有可復原的步驟。");
 }
 void AB09Walker::RedoEdit()
 {
     if (!bDesign || !World) return;
-    if (World->Document.Redo()) { Changed(); Notice = World->Document.Status; } else Notice = TEXT("沒有可重做的步驟。");
+    if (World->Document.Redo()) { Changed(); ApplyLighting(); Notice = World->Document.Status; } else Notice = TEXT("沒有可重做的步驟。");
 }
 void AB09Walker::SaveProject()
 {
     if (!bDesign || !World || !World->Document.Root) return;
-    World->Save();
-    Notice = World->Document.Status;
+    // Ctrl+Shift+S always asks for a name.
+    const auto* PC = Cast<APlayerController>(Controller);
+    if (PC && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift))) SaveProjectAs(); else SaveProjectNow();
 }
+void AB09Walker::OpenKey() { RequestProject(TEXT("open")); }
 void AB09Walker::ToggleItemLock()
 {
     const auto Item = SelectedItem();
@@ -394,6 +378,16 @@ void AB09Walker::ToggleSelectedLight()
     if (!Item || !SelectedHasLight()) return;
     const bool bOn = !FHomeformDocument::Boolean(Item, TEXT("LightEnabled"), true);
     if (World->Document.SetBoolean(SelectedId(), TEXT("LightEnabled"), bOn)) { World->ApplyLights(); Notice = bOn ? TEXT("已開燈。") : TEXT("已關燈。"); }
+}
+bool AB09Walker::LightsOnly() const { return World && World->LightsOnly(); }
+float AB09Walker::WalkFillIntensity() const { return WalkFill ? WalkFill->Intensity : 0.f; }
+void AB09Walker::ToggleLightsOnly()
+{
+    if (!World || !World->Document.Root) return;
+    const bool bOnly = !World->LightsOnly();
+    if (World->Document.SetRootBoolean(TEXT("LightsOnly"), bOnly))
+        Notice = bOnly ? TEXT("僅燈光照明：只有開著的燈具會照亮房間。") : TEXT("一般照明：加入環境補光，方便佈置。");
+    ApplyLighting();
 }
 void AB09Walker::ToggleMasterLights()
 {
@@ -567,6 +561,9 @@ void AB09Walker::BrowsePack()
     Dialog.lpstrTitle = TEXT("選擇模型套件");
     Dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
     if (GetOpenFileNameW(&Dialog)) InspectPack(FString(File).Replace(TEXT("\\"), TEXT("/")));
+#elif PLATFORM_MAC
+    const FString Chosen = FHomeformUpdates::MacChooseFile(false, TEXT("選擇模型套件（ZIP 或 catalog.json）"), FString());
+    if (!Chosen.IsEmpty()) InspectPack(Chosen);
 #else
     Notice = TEXT("這個平台尚未提供檔案選擇視窗。");
 #endif

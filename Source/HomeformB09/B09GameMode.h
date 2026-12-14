@@ -4,18 +4,52 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/HUD.h"
 #include "HomeformPacks.h"
+#include "HomeformUpdates.h"
 #include "B09GameMode.generated.h"
 
 class AHomeDesignItem;
 class AHomeformWorld;
 class ACameraActor;
 class ADirectionalLight;
+class UPointLightComponent;
 class FJsonObject;
 class SWidget;
 
 // Plan is the orthographic drawing seen from above, Orbit the perspective model,
 // Walk the view from a person standing in the rooms.
 enum class EHomeView : uint8 { Plan, Orbit, Walk };
+
+// Pieces listed under the room they stand in.
+struct FHomeRoomGroup
+{
+    FString Id, Name;
+    TArray<TSharedPtr<FJsonObject>> Items;
+};
+// An arrow at the edge of the selected floor or wall; dragging it moves that edge only.
+struct FHomeHandle
+{
+    FVector2D Screen, Edge, Along;
+    int32 Axis = 0, Sign = 1;
+};
+// What is being resized: a piece (Id) or, with an empty Id, the plain room's floor. Axis 0 width, 1 depth, 2 height.
+struct FHomeResize
+{
+    FString Id;
+    FVector Centre = FVector::ZeroVector, Size = FVector::ZeroVector, Position = FVector::ZeroVector;
+    double Yaw = 0, Start = 0;
+    bool bWall = false;
+    int32 Axis = 0, Sign = 1;
+};
+
+// The gap from the selected piece to the nearest wall on one side of the plan, in centimetres.
+struct FHomeClearance
+{
+    int32 Side = 0;
+    double Distance = 0;
+    FVector2D Direction = FVector2D::ZeroVector;
+    FVector From = FVector::ZeroVector, To = FVector::ZeroVector;
+    FString Wall;
+};
 
 UCLASS()
 class HOMEFORMB09_API AB09Walker : public ACharacter
@@ -40,6 +74,44 @@ public:
     bool SelectedHasLight() const;
     double SelectedValue(const FString& Field) const;
     void SetSelectedValue(const FString& Field, double Value);
+    // Fields are paths such as "Surface.Width" or "Room.FloorColor"; see HomeformEdit.cpp.
+    FString SelectedText(const FString& Field) const;
+    void SetSelectedText(const FString& Field, const FString& Value);
+    bool SelectedFlag(const FString& Field, bool bDefault = false) const;
+    void SetSelectedFlag(const FString& Field, bool bValue);
+    TSharedPtr<FJsonObject> SelectedProperties() const;
+    // Online updates from the project's GitHub releases.
+    TArray<FHomeUpdate> Updates;
+    bool bUpdatesOpen = false, bUpdateBusy = false;
+    FString UpdateStatus;
+    float UpdateProgress = -1;
+    int32 UpdateSerial = 0;
+    void OpenUpdates();
+    void CloseUpdates();
+    void CheckUpdates();
+    void InstallUpdate(int32 Index);
+    void CancelUpdate();
+    void FailUpdate(const FString& Why);
+    void ApplyUpdate(const FHomeUpdate& Update, const FString& File);
+    // A person in the plan sits on the nearest seat within reach (or the named one) and stands up again in front of it.
+    bool SitPerson(const FString& PersonId, const FString& OnSeat = FString());
+    bool StandPerson(const FString& PersonId);
+    bool SelectedSeated() const;
+    void ToggleSelectedSeat();
+    FString SurfaceLabel(const FString& Owner) const;
+    void CycleSurface(const FString& Owner);
+    void CycleFurnitureType();
+    static FString FurnitureTypeName(const FString& Type);
+    void Clearances(TArray<FHomeClearance>& Out) const;
+    void ObjectGroups(TArray<FHomeRoomGroup>& Out) const;
+    void SelectAndFocus(const FString& Id);
+    void LightItems(TArray<TSharedPtr<FJsonObject>>& Out) const;
+    void ToggleLight(const FString& Id);
+    bool LightMarker(FVector2D& Screen, FString& Text) const;
+    void ResizeHandles(TArray<FHomeHandle>& Out) const;
+    bool BeginResize(const FVector2D& Mouse);
+    void EndResize();
+    bool bResizing = false;
     void Select(const FString& Id);
     void ToggleDesign();
 
@@ -86,10 +158,28 @@ public:
     void UndoEdit();
     void RedoEdit();
     void SaveProject();
+    // Projects. Action is new:empty, new:b9, new:b03f07, open, quit or a file to load;
+    // with unsaved work it waits in PendingProject until the user answers.
+    FString PendingProject;
+    void RequestProject(const FString& Action);
+    void ConfirmProject(bool bSave);
+    void CancelProject() { PendingProject.Reset(); }
+    void SaveProjectAs();
+    double RoomValue(const FString& Field) const;
+    void SetRoomValue(const FString& Field, double Centimetres);
+    void SetProjectName(const FString& Name);
+    void AddRoomOpening(const FString& Wall, bool bWindow);
+    void RemoveRoomOpening(int32 Index);
+    bool ScreenOf(const FVector& Point, FVector2D& Out) const;
+    void PlanLabels(TArray<TPair<FVector2D, FString>>& Out) const;
     void ToggleItemLock();
     void ToggleStructureLock();
     void ToggleSelectedLight();
     void ToggleMasterLights();
+    // Lights only: nothing but the placed lamps lights the walk. Otherwise a soft fill keeps rooms readable.
+    bool LightsOnly() const;
+    void ToggleLightsOnly();
+    float WalkFillIntensity() const;
     bool Sit(AHomeDesignItem* Item);
     bool Stand();
 private:
@@ -119,6 +209,7 @@ private:
 
     UPROPERTY() TObjectPtr<ACameraActor> DesignCamera;
     UPROPERTY() TObjectPtr<ADirectionalLight> DesignFill;
+    UPROPERTY() TObjectPtr<UPointLightComponent> WalkFill;
     TSharedPtr<SWidget> Panel;
     FString Notice;
     FVector Focus = FVector(-156, 300, 0);
@@ -135,6 +226,20 @@ private:
     void BeginPlacement(const TSharedPtr<FJsonObject>& Item);
     bool UpdatePlacement(const FVector& Location);
     void LeaveWalk();
+    TSharedPtr<FJsonObject> FieldOwner(const FString& Path, FString& Leaf) const;
+    bool EditField(const FString& Path, TFunctionRef<void(FJsonObject&, const FString&)> Change);
+    double ShadeHeight() const;
+    FHomeResize Resizing;
+    bool ResizeTarget(FHomeResize& Out) const;
+    static FVector ResizeAxis(const FHomeResize& Target, int32 Axis);
+    bool ResizeParameter(const FVector& Centre, const FVector& Axis, double& Out) const;
+    void TickResize();
+    FString PickAt(const FVector& Origin, const FVector& Direction) const;
+    bool bQuitConfirmed = false;
+    void RunProject(const FString& Action);
+    void ProjectOpened();
+    bool SaveProjectNow();
+    void OpenKey();
     void Cancel();
     void PanPressed();
     void PanReleased();
@@ -144,6 +249,16 @@ private:
     bool CursorRay(FVector& Origin, FVector& Direction) const;
     bool FloorUnder(const FVector2D& Point, double Near, double& OutZ) const;
     bool CanStandAt(const FVector2D& Point, double Near, double* OutZ = nullptr) const;
+    void RequestUpdatePage(int32 Page);
+    void ListUpdates();
+    void DownloadUpdate(const FHomeUpdate& Update, const FString& Expected);
+    TSharedPtr<class IHttpRequest, ESPMode::ThreadSafe> UpdateRequest;
+    TArray<TSharedPtr<FJsonValue>> UpdatePages;
+    // -HomeformPackagedSmoke: a short self-check for the packaged application.
+    bool bPackagedSmoke = false;
+    int32 PackagedStep = 0;
+    float PackagedClock = 0;
+    void TickPackagedSmoke(float DeltaSeconds);
     bool FindPath(const FVector& From, const FVector& To, TArray<FVector>& Out) const;
     float WorkspaceGlow() const;
     FVector2D LastMouse = FVector2D::ZeroVector, PressMouse = FVector2D::ZeroVector;

@@ -16,6 +16,8 @@ public:
     SLATE_END_ARGS()
     void Construct(const FArguments& Arguments, AB09Walker* InOwner);
     virtual void Tick(const FGeometry& Geometry, const double Time, const float DeltaTime) override;
+    virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Elements,
+        int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override;
 private:
     TWeakObjectPtr<AB09Walker> Owner;
     TSharedPtr<SVerticalBox> Catalog;
@@ -23,10 +25,23 @@ private:
     // Sections the user opened or closed by hand; the rest follow their size.
     TMap<FString, bool> Opened;
     int32 SeenRevision = -1;
-    bool bStale = true;
+    bool bStale = true, bNewMenu = false;
     void Rebuild();
+    // The left panel shows the catalogue (0), the pieces by room (1) or the light switches (2).
+    int32 LeftTab = 0;
+    FString ListKey;
+    FString ListState(const AB09Walker& Walker) const;
+    void BuildObjects(AB09Walker& Walker);
+    void BuildLights(AB09Walker& Walker);
     void Filter(const FText& Text);
     TSharedRef<SWidget> Field(const FString& Label, const FString& Name, const FString& Unit);
+    // The right-hand panel shows the fields that suit what is selected; it is rebuilt when that changes.
+    TSharedPtr<SVerticalBox> Inspector;
+    FString InspectorKey;
+    static FString InspectorState(const AB09Walker& Walker);
+    void RebuildInspector();
+    TSharedRef<SWidget> TextRow(const FString& Label, const FString& Name, const FString& Hint = FString());
+    TSharedRef<SWidget> FlagRow(const FString& Label, const FString& Name, bool bDefault = false);
     TSharedRef<SWidget> Button(const FString& Label, TFunction<void(AB09Walker&)> Action);
     TSharedRef<SWidget> Button(TFunction<FString(AB09Walker&)> Label, TFunction<void(AB09Walker&)> Action);
     TSharedRef<SWidget> Tile(const FString& Label, const FString& Tip, TFunction<void(AB09Walker&)> Action);

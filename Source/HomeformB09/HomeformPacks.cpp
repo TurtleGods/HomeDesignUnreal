@@ -67,7 +67,7 @@ bool IsSafePath(const FString& Value)
 bool IsAllowedFile(const FString& Name)
 {
     const FString Extension = FPaths::GetExtension(Name).ToLower();
-    for (const TCHAR* Allowed : { TEXT("json"), TEXT("glb"), TEXT("png"), TEXT("jpg"), TEXT("jpeg"), TEXT("webp"), TEXT("txt"), TEXT("md") })
+    for (const TCHAR* Allowed : { TEXT("json"), TEXT("glb"), TEXT("png"), TEXT("jpg"), TEXT("jpeg"), TEXT("webp"), TEXT("txt"), TEXT("md"), TEXT("pak") })
         if (Extension == Allowed) return true;
     return false;
 }
@@ -262,7 +262,8 @@ bool FHomeformPackStore::Install(const FString& Path, FHomeformPack& Out, FStrin
         for (const FZipEntry& Entry : Entries)
         {
             if (Entry.Name.EndsWith(TEXT("/"))) continue;
-            if (!Entry.Name.StartsWith(Prefix, ESearchCase::CaseSensitive)) { Error = TEXT("套件內含清單資料夾以外的檔案。"); return false; }
+            // (StartsWith is false for an empty prefix, which is a catalogue at the top of the ZIP.)
+            if (!Prefix.IsEmpty() && !Entry.Name.StartsWith(Prefix, ESearchCase::CaseSensitive)) { Error = TEXT("套件內含清單資料夾以外的檔案。"); return false; }
             TArray<uint8> Bytes;
             if (!ReadZipEntry(Zip, Entry, Bytes)) { Error = TEXT("套件檔案不完整：") + Entry.Name; return false; }
             Files.Add(Entry.Name.RightChop(Prefix.Len()), MoveTemp(Bytes));
@@ -282,7 +283,8 @@ bool FHomeformPackStore::Install(const FString& Path, FHomeformPack& Out, FStrin
             if (!FFileHelper::LoadFileToArray(Glb, *(Folder / Model.File))) { Error = TEXT("套件缺少模型：") + Model.File; return false; }
             Files.Add(Model.File, MoveTemp(Glb));
         }
-        for (const TCHAR* Note : { TEXT("README.md"), TEXT("LICENSE.txt"), TEXT("RELEASE-NOTES.md") })
+        // prepared.pak and prepared.json carry the pack's models already converted for the packaged application.
+        for (const TCHAR* Note : { TEXT("README.md"), TEXT("LICENSE.txt"), TEXT("RELEASE-NOTES.md"), TEXT("prepared.pak"), TEXT("prepared.json") })
         {
             TArray<uint8> Text;
             if (FFileHelper::LoadFileToArray(Text, *(Folder / Note), FILEREAD_Silent)) Files.Add(Note, MoveTemp(Text));

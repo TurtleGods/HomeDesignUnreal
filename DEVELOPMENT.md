@@ -93,3 +93,42 @@
 - 平面圖／3D 會把 `r.AllowOcclusionQueries` 設為 0（否則俯視時地面偶爾被剔除成黑色），離開時還原。
 - 格線用一般網格元件；改用 Instanced 元件時 `M_Flat` 的動態材質畫不出來。
 - 編譯後立刻啟動編輯器曾出現一次引擎啟動階段的 `Code not found for generated code (package /Script/AIModule)`，重跑即正常。
+
+## 2026-12-14 第三次接續紀錄：補齊 Godot 版的功能差異
+
+範圍與逐項狀態見 `FEATURE-INVENTORY.md`，操作說明見 `README.md`。這裡只記維護時需要知道的事。
+
+檔案分工（都在 `Source/HomeformB09`，`AB09Walker` 的成員函式依主題分檔）：
+
+- `HomeformProject.cpp`：新增／開啟／儲存／另存、未儲存提醒、房間外殼的開口、平面圖備註。
+- `HomeformEdit.cpp`：右側欄位的讀寫。欄位是路徑字串（`Width`、`Surface.Width`、`Properties.seat_tilt_degrees`、`Room.Openings.0.Center`），單位換算、範圍限制與幾個虛擬欄位（`Cord`、`ShadeDiameter`、`Mount`、`SeatHeight`、`SeatWidth`、`Clear0..3`）都在這裡。
+- `HomeformInspector.cpp`：右側面板的內容。面板在「選取了什麼、有哪些區塊」改變時才重建，欄位值本身用 lambda 即時讀取。
+- `HomeformAssist.cpp`：物件清單分組、燈源清單、光源位置標示、拖曳箭頭、凍結時的點擊穿透。
+- `HomeformSeating.cpp`：座位幾何、坐下／站起來、坐著的人跟著座位移動。
+- `HomeformUpdates.*`：版本清單篩選、網址與校驗檢查、SHA-256、更新器腳本（不依賴遊戲類別，可單元測試）。`HomeformUpdateFlow.cpp`：更新視窗的 HTTP 流程與打包版自我檢查。
+
+資料與資產：
+
+- 專案檔（`FHomeformDocument`）是唯一的資料來源；`AHomeformWorld::Sync` 把它對到 Actor。非 B9 的專案全部走執行時方塊。
+- `BoxesOf` 仍須與 `Scripts/build_scene.py` 的 `architecture()` 一致。窗的固定玻璃橫桿與拉門門片在 `ExtrasOf`，**不**預建在地圖裡：結構沿用預建區塊時，另外為這些部件建一個 Actor（`UsesBaked`）。
+- `architecture.json` 每個區塊多了 `color`；物件顏色或材質與預建不同時改用執行時方塊。
+- 材質：`Scripts/import_materials.py` 把 `SourceAssets/material-packs` 的 ZIP 匯入成貼圖並寫 `Content/Homeform/Data/materials.json`；`M_Surface` 依物件本身的尺寸計算貼圖座標（不是世界座標），所以移動物件時紋理跟著走。程式執行時不能安裝材質包。
+- 人物：`Scripts/import_person.py` 匯入 `SourceAssets/Characters` 的站姿與坐姿（沿用模型套件的轉檔流程，頭髮、眉毛、睫毛改為鏤空材質）。
+- 吊燈：加長吊線時模型維持等比例，另外補一段圓柱吊線與吸頂盤；縮短到比模型原本還短時仍是整體壓扁。
+
+打包版：
+
+- `Config/DefaultGame.ini` 設 `bUseIoStore=False`：內容以一般 pak 的散裝封包發佈，之後發佈的套件才能用同樣方式掛載（`prepared.pak`）。
+- 使用者的檔案放在 `FHomeformUpdates::UserRoot()`：打包後是程式所在資料夾，開發時是 `Saved`。
+- `Scripts/package.ps1` 打包前把 `SourceAssets/model-packs` 複製到 `Content/Homeform/Packs`（已列入 `.gitignore`），打包後刪除。
+- 啟動參數：`-HomeformPackagedSmoke`（打包版自我檢查，可加 `-HomeformPackZip=` 測套件 ZIP、`-HomeformUpdateZip=` 直接把一個 ZIP 交給更新器）、`-HomeformUpdateFeed=<json>`（用存好的版本清單開更新視窗，不連網）、`-HomeformUpdateReady=`／`-HomeformProject=`（更新器重新啟動時使用）。後三個測試用參數在 Shipping 版不存在。
+
+注意事項：
+
+- 更新器腳本內嵌在 `HomeformUpdates.cpp` 的字串裡。Mac 那段在 `#if PLATFORM_MAC` 內，Windows 編譯器仍會掃過它：裡面不能出現 `/*`。
+- 更新器是從程式的 `Binaries\Win64` 啟動的：腳本開頭必須把 PowerShell 的位置**和**行程的工作目錄（`[Environment]::CurrentDirectory`）都移走，否則 `Binaries` 換不掉。
+- 測更新器要用完整打包的結果；只把重新編譯的 `Binaries\Win64\HomeformB09.exe` 複製進打包資料夾會缺相依檔而無法啟動。
+- `FString::StartsWith` 對空字串回傳 false；`catalog.json` 在 ZIP 最上層的套件曾因此被拒絕。
+- `Scripts/import_catalog.py` 現在不會重存已經轉好的模型，也不再覆寫 `Content/Homeform/Data/B9.homeform.json`（該檔由 `prepare_runtime.py` 產生）。
+
+已在打包版實測（2026-12-14）：自我檢查 0 項失敗；一個不在主程式裡的測試套件 ZIP 安裝後，`prepared.pak` 掛載成功、模型可載入；更新器在副本上完成換檔並重啟，使用者的 `Projects`、`model-packs` 保留，舊版留在 `.homeform-backup-…`；換檔失敗時還原成舊版並重新啟動（這是被上面第一點的錯誤意外測到的）。沒測過的：從 GitHub 實際下載、GitHub Actions 流程、所有 macOS 程式。

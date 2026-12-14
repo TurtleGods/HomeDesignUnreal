@@ -38,10 +38,7 @@ if ($BuildScene -or !(Test-Path -LiteralPath $mapFile)) {
     if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $mapFile)) { throw 'Scene generation failed. See Saved\Logs\HomeformB09.log.' }
 }
 if ($Package) {
-    $packageArguments = @('BuildCookRun', "-project=$projectFile", '-noP4', '-platform=Win64', '-clientconfig=Development', '-build', '-cook', '-stage', '-pak', '-archive', "-archivedirectory=$PSScriptRoot\Saved\Packaged")
-    if ($verifiedIsolation) { $packageArguments += '-ubtargs=-NoHotReloadFromIDE' }
-    & (Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat') @packageArguments
-    if ($LASTEXITCODE -ne 0) { throw 'Packaging failed.' }
+    & (Join-Path $PSScriptRoot 'Scripts\package.ps1') -EngineRoot $EngineRoot
 } else {
     $launchArgs = @(('"' + $projectFile + '"'), '/Game/B09/Maps/B09F14')
     if (!$EditorOnly) { $launchArgs += @('-game', '-windowed', '-ResX=1440', '-ResY=900') }

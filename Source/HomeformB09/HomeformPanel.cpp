@@ -1,6 +1,11 @@
 #include "HomeformPanel.h"
 #include "B09GameMode.h"
 #include "HomeformWorld.h"
+#include "HomeformPanelStyle.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/DrawElements.h"
+#include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
@@ -14,17 +19,6 @@
 
 namespace
 {
-FSlateFontInfo PanelFont(int32 Size = 11) { return FCoreStyle::GetDefaultFontStyle("Regular", Size); }
-const FLinearColor PanelInk(.93f, .93f, .9f);
-const FLinearColor PanelMuted(.66f, .7f, .74f);
-const FLinearColor PanelBack(.025f, .035f, .045f, .92f);
-const FLinearColor PanelAccent(.94f, .85f, .66f);
-
-TSharedRef<SWidget> Caption(const FString& Text)
-{ return SNew(STextBlock).Text(FText::FromString(Text)).Font(PanelFont(13)).ColorAndOpacity(PanelAccent); }
-TSharedRef<SWidget> Note(const FString& Text)
-{ return SNew(STextBlock).Text(FText::FromString(Text)).Font(PanelFont(10)).ColorAndOpacity(PanelMuted).AutoWrapText(true); }
-
 struct FPiece { const TCHAR* Kind; const TCHAR* Name; };
 
 // The same sections the original application sorts its catalogue into.
@@ -85,7 +79,7 @@ TSharedRef<SWidget> SHomeformPanel::Field(const FString& Label, const FString& N
                 .Text_Lambda([this, Name]()
                 {
                     auto* Walker = Owner.Get();
-                    return Walker && Walker->SelectedItem() ? FText::FromString(FString::Printf(TEXT("%.1f"), Walker->SelectedValue(Name))) : FText::GetEmpty();
+                    return Walker ? FText::FromString(FString::Printf(TEXT("%.1f"), Walker->SelectedValue(Name))) : FText::GetEmpty();
                 })
                 .OnTextCommitted_Lambda([this, Name](const FText& Text, ETextCommit::Type Commit)
                 {
@@ -101,6 +95,161 @@ TSharedRef<SWidget> SHomeformPanel::Field(const FString& Label, const FString& N
         [ SNew(SBox).WidthOverride(26) [ SNew(STextBlock).Text(FText::FromString(Unit)).Font(PanelFont(10)).ColorAndOpacity(PanelMuted) ] ];
 }
 
+// Room notes are drawn under the panels, straight onto the plan.
+int32 SHomeformPanel::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Elements,
+    int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const
+{
+    if (const auto* Walker = Owner.Get())
+    {
+        TArray<TPair<FVector2D, FString>> Labels;
+        Walker->PlanLabels(Labels);
+        const FSlateFontInfo Font = PanelFont(11);
+        const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+        const float Scale = FMath::Max(.01f, Geometry.Scale);
+        const FSlateBrush* White = FCoreStyle::Get().GetBrush("GenericWhiteBox");
+        auto Local = [Scale](const FVector2D& Screen) { return FVector2f(static_cast<float>(Screen.X) / Scale, static_cast<float>(Screen.Y) / Scale); };
+        auto Line = [&](const FVector2f& From, const FVector2f& To, const FLinearColor& Colour, float Thickness)
+        { FSlateDrawElement::MakeLines(Elements, Layer, Geometry.ToPaintGeometry(), TArray<FVector2f>{ From, To }, ESlateDrawEffect::None, Colour, true, Thickness); };
+        auto Badge = [&](const FVector2f& Centre, const FString& Text, const FLinearColor& Ink, const FLinearColor& Paper)
+        {
+            const FVector2f Size(Measure->Measure(Text, Font));
+            const FVector2f Corner = Centre - Size / 2 - FVector2f(5, 3);
+            FSlateDrawElement::MakeBox(Elements, Layer, Geometry.ToPaintGeometry(Size + FVector2f(10, 6), FSlateLayoutTransform(Corner)), White, ESlateDrawEffect::None, Paper);
+            FSlateDrawElement::MakeText(Elements, Layer, Geometry.ToPaintGeometry(Size, FSlateLayoutTransform(Corner + FVector2f(5, 3))), Text, Font, ESlateDrawEffect::None, Ink);
+        };
+        if (Walker->bDesign)
+        {
+            // Gaps to the walls around the selected or newly placed piece.
+            TArray<FHomeClearance> Gaps;
+            Walker->Clearances(Gaps);
+            for (const FHomeClearance& Gap : Gaps)
+            {
+                FVector2D From, To;
+                if (!Walker->ScreenOf(Gap.From, From) || !Walker->ScreenOf(Gap.To, To)) continue;
+                const bool bOverlap = Gap.Distance < 0;
+                const FLinearColor Ink = bOverlap ? FLinearColor(.75f, .12f, .08f) : FLinearColor(.1f, .32f, .5f);
+                Line(Local(From), Local(To), Ink, 1.5f);
+                Badge((Local(From) + Local(To)) / 2, bOverlap ? FString::Printf(TEXT("重疊 %.1f cm"), -Gap.Distance) : FString::Printf(TEXT("%.1f cm"), Gap.Distance), Ink, FLinearColor(1, 1, 1, .92f));
+            }
+            // Arrows that pull one edge of a floor or wall.
+            TArray<FHomeHandle> Handles;
+            Walker->ResizeHandles(Handles);
+            for (const FHomeHandle& Handle : Handles)
+            {
+                const FVector2f Tip = Local(Handle.Screen), Along(Handle.Along), Across(-Along.Y, Along.X);
+                const FLinearColor Ink(.86f, .45f, .08f);
+                Line(Local(Handle.Edge), Tip, Ink, 2.f);
+                Line(Tip, Tip - Along * 9 + Across * 6, Ink, 2.f);
+                Line(Tip, Tip - Along * 9 - Across * 6, Ink, 2.f);
+                FSlateDrawElement::MakeBox(Elements, Layer, Geometry.ToPaintGeometry(FVector2f(8, 8), FSlateLayoutTransform(Tip - FVector2f(4, 4))), White, ESlateDrawEffect::None, Ink);
+            }
+            FVector2D Source; FString Text;
+            if (Walker->LightMarker(Source, Text))
+            {
+                const FVector2f Point = Local(Source);
+                const FLinearColor Ink(.71f, .47f, .11f);
+                Line(Point - FVector2f(6, 0), Point + FVector2f(6, 0), Ink, 1.5f);
+                Line(Point - FVector2f(0, 6), Point + FVector2f(0, 6), Ink, 1.5f);
+                Line(Point + FVector2f(5, -5), Point + FVector2f(28, -30), Ink, 1.5f);
+                const FVector2f Size(Measure->Measure(Text, Font));
+                Badge(Point + FVector2f(28 + Size.X / 2 + 5, -30), Text, Ink, FLinearColor(1, .97f, .86f));
+            }
+        }
+        for (const auto& Label : Labels)
+        {
+            const FVector2f Size(Measure->Measure(Label.Value, Font));
+            const FVector2f Position(static_cast<float>(Label.Key.X) / Scale - Size.X / 2, static_cast<float>(Label.Key.Y) / Scale - Size.Y / 2);
+            FSlateDrawElement::MakeText(Elements, Layer, Geometry.ToPaintGeometry(Size, FSlateLayoutTransform(Position)), Label.Value, Font, ESlateDrawEffect::None, FLinearColor(.05f, .06f, .055f));
+        }
+    }
+    return SCompoundWidget::OnPaint(Args, Geometry, Culling, Elements, Layer + 1, Style, bParentEnabled);
+}
+
+FString SHomeformPanel::ListState(const AB09Walker& Walker) const
+{
+    FString State = FString::FromInt(LeftTab) + Walker.SelectedId();
+    for (const auto& Value : Walker.World->Document.Items())
+    {
+        const auto Item = Value->AsObject();
+        State += FHomeformDocument::String(Item, TEXT("Id")).Left(6) + FHomeformDocument::String(Item, TEXT("Name")) + FHomeformDocument::String(Item, TEXT("LightSwitchName"))
+            + (FHomeformDocument::Boolean(Item, TEXT("LightEnabled"), true) ? TEXT("1") : TEXT("0")) + (Walker.World->Document.IsLocked(Item) ? TEXT("L") : TEXT("-"));
+        if (LeftTab == 1) State += FString::Printf(TEXT("%.2f,%.2f"), FHomeformDocument::Number(Item, TEXT("X")), FHomeformDocument::Number(Item, TEXT("Z")));
+    }
+    return State + (Walker.World->MasterLights() ? TEXT("M") : TEXT("m")) + (Walker.LightsOnly() ? TEXT("O") : TEXT("o"));
+}
+
+// Every piece under the room it stands in. A click selects it and brings the view to it;
+// frozen structure, which the pointer looks through, can always be picked here.
+void SHomeformPanel::BuildObjects(AB09Walker& Walker)
+{
+    TArray<FHomeRoomGroup> Groups;
+    Walker.ObjectGroups(Groups);
+    const FString Selected = Walker.SelectedId();
+    for (const FHomeRoomGroup& Group : Groups)
+    {
+        TArray<TSharedPtr<FJsonObject>> Shown;
+        for (const auto& Item : Group.Items) if (Query.IsEmpty() || FHomeformDocument::String(Item, TEXT("Name")).Contains(Query)) Shown.Add(Item);
+        if (Shown.IsEmpty()) continue;
+        const FString Title = TEXT("房間：") + Group.Name;
+        const bool* Chosen = Opened.Find(Title);
+        const bool bHoldsSelection = Shown.ContainsByPredicate([&Selected](const TSharedPtr<FJsonObject>& Item) { return FHomeformDocument::String(Item, TEXT("Id")) == Selected; });
+        const bool bOpen = !Query.IsEmpty() || (Chosen ? *Chosen : Shown.Num() <= 8 || bHoldsSelection);
+        Catalog->AddSlot().AutoHeight().Padding(0, 4, 0, 2)
+        [
+            SNew(SButton).IsFocusable(false).HAlign(HAlign_Left)
+            .OnClicked_Lambda([this, Title, bOpen]() { Opened.Add(Title, !bOpen); bStale = true; return FReply::Handled(); })
+            [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelAccent).Text(FText::FromString(FString::Printf(TEXT("%s  %s · %d"), bOpen ? TEXT("－") : TEXT("＋"), *Group.Name, Shown.Num()))) ]
+        ];
+        if (!bOpen) continue;
+        for (const auto& Item : Shown)
+        {
+            const FString Id = FHomeformDocument::String(Item, TEXT("Id"));
+            const FString Label = FString(Id == Selected ? TEXT("● ") : TEXT("")) + FHomeformDocument::String(Item, TEXT("Name"), TEXT("未命名")) + (Walker.World->Document.IsLocked(Item) ? TEXT("（凍結）") : TEXT(""));
+            Catalog->AddSlot().AutoHeight().Padding(10, 1, 0, 1)
+            [
+                SNew(SButton).IsFocusable(false).HAlign(HAlign_Left)
+                .OnClicked_Lambda([this, Id]() { if (auto* Target = Owner.Get()) Target->SelectAndFocus(Id); return FReply::Handled(); })
+                [ SNew(STextBlock).Font(PanelFont(10)).Text(FText::FromString(Label)) ]
+            ];
+        }
+    }
+    Catalog->AddSlot().AutoHeight().Padding(0, 8, 0, 8) [ Note(TEXT("物件依所在的地板區域分組。點名稱即可選取，並把畫面移到該物件。")) ];
+}
+
+// One switch per lamp, with the master switch and the walk lighting mode above them.
+void SHomeformPanel::BuildLights(AB09Walker& Walker)
+{
+    Catalog->AddSlot().AutoHeight().Padding(0, 4, 0, 2)
+    [ Button([](AB09Walker& Target) { return Target.World && Target.World->MasterLights() ? FString(TEXT("總開關：開 (M)")) : FString(TEXT("總開關：關 (M)")); }, [](AB09Walker& Target) { Target.ToggleMasterLights(); }) ];
+    Catalog->AddSlot().AutoHeight().Padding(0, 2, 0, 6)
+    [ Button([](AB09Walker& Target) { return Target.LightsOnly() ? FString(TEXT("僅燈光照明：開 (B)")) : FString(TEXT("僅燈光照明：關 (B)")); }, [](AB09Walker& Target) { Target.ToggleLightsOnly(); }) ];
+    TArray<TSharedPtr<FJsonObject>> Lights;
+    Walker.LightItems(Lights);
+    if (Lights.IsEmpty()) Catalog->AddSlot().AutoHeight().Padding(0, 2) [ Note(TEXT("還沒有燈具。從目錄的「燈光」加入吸頂燈、燈條或燈具模型。")) ];
+    const FString Selected = Walker.SelectedId();
+    for (const auto& Item : Lights)
+    {
+        const FString Id = FHomeformDocument::String(Item, TEXT("Id"));
+        FString Name = FHomeformDocument::String(Item, TEXT("LightSwitchName"));
+        if (Name.TrimStartAndEnd().IsEmpty()) Name = FHomeformDocument::String(Item, TEXT("Name"), TEXT("燈具"));
+        if (!Query.IsEmpty() && !Name.Contains(Query)) continue;
+        const bool bOn = FHomeformDocument::Boolean(Item, TEXT("LightEnabled"), true);
+        Catalog->AddSlot().AutoHeight().Padding(0, 1)
+        [
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1)
+            [
+                SNew(SButton).IsFocusable(false).HAlign(HAlign_Left)
+                .OnClicked_Lambda([this, Id]() { if (auto* Target = Owner.Get()) Target->SelectAndFocus(Id); return FReply::Handled(); })
+                [ SNew(STextBlock).Font(PanelFont(10)).Text(FText::FromString((Id == Selected ? TEXT("● ") : TEXT("")) + Name)) ]
+            ]
+            + SHorizontalBox::Slot().AutoWidth().Padding(4, 0, 0, 0)
+            [ SNew(SBox).WidthOverride(52) [ Button(bOn ? TEXT("開") : TEXT("關"), [Id](AB09Walker& Target) { Target.ToggleLight(Id); }) ] ]
+        ];
+    }
+    Catalog->AddSlot().AutoHeight().Padding(0, 8, 0, 8) [ Note(TEXT("點名稱可選取燈具；在右側的「開關名稱」可以替開關改名。")) ];
+}
+
 void SHomeformPanel::Filter(const FText& Text)
 {
     Query = Text.ToString().TrimStartAndEnd();
@@ -112,6 +261,13 @@ void SHomeformPanel::Tick(const FGeometry& Geometry, const double Time, const fl
     SCompoundWidget::Tick(Geometry, Time, DeltaTime);
     const auto* Walker = Owner.Get();
     if (!Walker || !Walker->World) return;
+    const FString Key = InspectorState(*Walker);
+    if (Key != InspectorKey) { InspectorKey = Key; RebuildInspector(); }
+    if (LeftTab != 0)
+    {
+        const FString State = ListState(*Walker);
+        if (State != ListKey) { ListKey = State; bStale = true; }
+    }
     if (!bStale && SeenRevision == Walker->World->CatalogRevision) return;
     SeenRevision = Walker->World->CatalogRevision;
     bStale = false;
@@ -124,6 +280,8 @@ void SHomeformPanel::Rebuild()
     if (!Catalog || !Walker || !Walker->World) return;
     AHomeformWorld& World = *Walker->World;
     Catalog->ClearChildren();
+    if (LeftTab == 1) { BuildObjects(*Walker); return; }
+    if (LeftTab == 2) { BuildLights(*Walker); return; }
     const auto Matches = [this](const FString& Name) { return Query.IsEmpty() || Name.Contains(Query); };
     auto PieceTile = [this](const FPiece& Piece)
     {
@@ -166,7 +324,7 @@ void SHomeformPanel::Rebuild()
         AddTiles(Tiles);
     };
 
-    Simple(TEXT("結構"), { { TEXT("floorzone"), TEXT("地板區域") }, { TEXT("ceilingpanel"), TEXT("天花板") }, { TEXT("wall"), TEXT("牆") }, { TEXT("doorway"), TEXT("門") }, { TEXT("windowwall"), TEXT("窗") } });
+    Simple(TEXT("結構"), { { TEXT("floorzone"), TEXT("地板區域") }, { TEXT("ceilingpanel"), TEXT("天花板") }, { TEXT("wall"), TEXT("牆") }, { TEXT("column"), TEXT("柱子") }, { TEXT("doorway"), TEXT("門") }, { TEXT("slidingdoor"), TEXT("拉門") }, { TEXT("windowwall"), TEXT("窗") } });
 
     bool bFurnitureHeading = false;
     const FPiece Furniture[] = { { TEXT("chair"), TEXT("椅子") }, { TEXT("sofa"), TEXT("沙發") }, { TEXT("bed"), TEXT("床") }, { TEXT("table"), TEXT("桌子") }, { TEXT("shelf"), TEXT("架子") } };
@@ -231,6 +389,16 @@ void SHomeformPanel::Rebuild()
     Catalog->AddSlot().AutoHeight().Padding(0, 2, 0, 8) [ Note(TEXT("可選擇套件 ZIP，或套件資料夾裡的 catalog.json。\n安裝位置：") + World.Packs.Root) ];
 }
 
+namespace
+{
+FString UpdateLine(const AB09Walker& Walker, int32 Index)
+{
+    if (!Walker.Updates.IsValidIndex(Index)) return FString();
+    const FHomeUpdate& Update = Walker.Updates[Index];
+    return FString::Printf(TEXT("%s　%s %s（%.1f MB）"), Update.Kind == TEXT("app") ? TEXT("主程式") : TEXT("物件套件"), *Update.Name, *Update.Version, Update.Size / 1048576.0);
+}
+}
+
 void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
 {
     Owner = InOwner;
@@ -253,6 +421,21 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                 SNew(SBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(10)
                 [
                     SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 2, 0) [ Button(TEXT("新增"), [this](AB09Walker&) { bNewMenu = !bNewMenu; }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button(TEXT("開啟"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("open")); }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button(TEXT("儲存"), [](AB09Walker& Walker) { Walker.SaveProject(); }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ Button(TEXT("另存"), [](AB09Walker& Walker) { Walker.SaveProjectAs(); }) ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
+                    [
+                        SNew(SVerticalBox).Visibility_Lambda([this]() { return bNewMenu ? EVisibility::Visible : EVisibility::Collapsed; })
+                        + SVerticalBox::Slot().AutoHeight().Padding(0, 1) [ Button(TEXT("空白房間"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("new:empty")); }) ]
+                        + SVerticalBox::Slot().AutoHeight().Padding(0, 1) [ Button(TEXT("B9 範例平面圖"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("new:b9")); }) ]
+                        + SVerticalBox::Slot().AutoHeight().Padding(0, 1) [ Button(TEXT("B03F07 平面圖"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("new:b03f07")); }) ]
+                    ]
                     + SVerticalBox::Slot().AutoHeight()
                     [
                         SNew(SHorizontalBox)
@@ -260,7 +443,13 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ ViewTab(TEXT("3D"), EHomeView::Orbit, [](AB09Walker& Walker) { Walker.ShowOrbit(); }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ ViewTab(TEXT("人物視角"), EHomeView::Walk, [](AB09Walker& Walker) { Walker.ToggleWalk(); }) ]
                     ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0) [ Caption(TEXT("物件目錄")) ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 2, 0) [ Button([this](AB09Walker&) { return FString(LeftTab == 0 ? TEXT("● 目錄") : TEXT("目錄")); }, [this](AB09Walker&) { LeftTab = 0; bStale = true; }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button([this](AB09Walker&) { return FString(LeftTab == 1 ? TEXT("● 物件") : TEXT("物件")); }, [this](AB09Walker&) { LeftTab = 1; bStale = true; }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ Button([this](AB09Walker&) { return FString(LeftTab == 2 ? TEXT("● 燈源") : TEXT("燈源")); }, [this](AB09Walker&) { LeftTab = 2; bStale = true; }) ]
+                    ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 6)
                     [ SNew(SEditableTextBox).Font(PanelFont()).HintText(FText::FromString(TEXT("搜尋名稱，例如 沙發、燈"))).OnTextChanged(this, &SHomeformPanel::Filter) ]
                     + SVerticalBox::Slot().FillHeight(1)
@@ -275,66 +464,33 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
             SNew(SBox).WidthOverride(200).Visibility_Lambda(WalkOnly)
             [
                 SNew(SBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(8)
-                [ Button(TEXT("回到平面圖 (Esc)"), [](AB09Walker& Walker) { Walker.ToggleWalk(); }) ]
+                [
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight() [ Button(TEXT("回到平面圖 (Esc)"), [](AB09Walker& Walker) { Walker.ToggleWalk(); }) ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
+                    [
+                        Button([](AB09Walker& Walker) { return Walker.LightsOnly() ? FString(TEXT("照明：僅燈光 (B)")) : FString(TEXT("照明：一般補光 (B)")); },
+                            [](AB09Walker& Walker) { Walker.ToggleLightsOnly(); })
+                    ]
+                ]
             ]
         ]
-        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(12)
+        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Fill).Padding(12, 12, 12, 56)
         [
-            SNew(SBox).WidthOverride(290).Visibility_Lambda(DesignOnly)
+            SNew(SBox).WidthOverride(300).Visibility_Lambda(DesignOnly)
             [
                 SNew(SBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(10)
                 [
                     SNew(SVerticalBox)
-                    + SVerticalBox::Slot().AutoHeight() [ Caption(TEXT("選取的物件")) ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+                    + SVerticalBox::Slot().FillHeight(1)
+                    [ SNew(SScrollBox) + SScrollBox::Slot() [ SAssignNew(Inspector, SVerticalBox) ] ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0) [ Caption(TEXT("專案")) ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 2)
                     [
-                        SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true)
-                        .Text_Lambda([this]()
-                        {
-                            auto* Walker = Owner.Get();
-                            const auto Item = Walker ? Walker->SelectedItem() : nullptr;
-                            return FText::FromString(Item ? FHomeformDocument::String(Item, TEXT("Name"), TEXT("未命名")) : FString(TEXT("尚未選取。點選場景中的物件。")));
-                        })
+                        SNew(SEditableTextBox).Font(PanelFont()).ToolTipText(FText::FromString(TEXT("專案名稱")))
+                        .Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->World ? FText::FromString(Walker->World->ProjectName()) : FText::GetEmpty(); })
+                        .OnTextCommitted_Lambda([this](const FText& Text, ETextCommit::Type Commit) { if (auto* Walker = Owner.Get()) if (Commit != ETextCommit::OnCleared) Walker->SetProjectName(Text.ToString()); })
                     ]
-                    + SVerticalBox::Slot().AutoHeight()
-                    [
-                        SNew(SVerticalBox).IsEnabled_Lambda(HasSelection)
-                        + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Field(TEXT("寬"), TEXT("Width"), TEXT("cm")) ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Field(TEXT("深"), TEXT("Depth"), TEXT("cm")) ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Field(TEXT("高"), TEXT("Height"), TEXT("cm")) ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Field(TEXT("離地"), TEXT("Y"), TEXT("cm")) ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Field(TEXT("旋轉"), TEXT("Rotation"), TEXT("°")) ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 2)
-                        [
-                            SNew(SHorizontalBox)
-                            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 2, 0) [ Button(TEXT("↺ 15° (Q)"), [](AB09Walker& Walker) { Walker.RotateSelected(-15); }) ]
-                            + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ Button(TEXT("↻ 15° (E)"), [](AB09Walker& Walker) { Walker.RotateSelected(15); }) ]
-                        ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0, 2)
-                        [
-                            SNew(SHorizontalBox)
-                            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 2, 0) [ Button(TEXT("複製"), [](AB09Walker& Walker) { Walker.DuplicateSelected(); }) ]
-                            + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button(TEXT("刪除"), [](AB09Walker& Walker) { Walker.DeleteSelected(); }) ]
-                            + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0)
-                            [
-                                Button([](AB09Walker& Walker) { return FHomeformDocument::Boolean(Walker.SelectedItem(), TEXT("Locked")) ? FString(TEXT("解鎖")) : FString(TEXT("鎖定")); },
-                                    [](AB09Walker& Walker) { Walker.ToggleItemLock(); })
-                            ]
-                        ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
-                        [
-                            SNew(SVerticalBox).Visibility_Lambda(LightOnly)
-                            + SVerticalBox::Slot().AutoHeight() [ Caption(TEXT("燈具")) ]
-                            + SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 2)
-                            [
-                                Button([](AB09Walker& Walker) { return FHomeformDocument::Boolean(Walker.SelectedItem(), TEXT("LightEnabled"), true) ? FString(TEXT("關燈 (F)")) : FString(TEXT("開燈 (F)")); },
-                                    [](AB09Walker& Walker) { Walker.ToggleSelectedLight(); })
-                            ]
-                            + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Field(TEXT("亮度"), TEXT("Brightness"), TEXT("lm")) ]
-                            + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Field(TEXT("色溫"), TEXT("ColorTemperatureKelvin"), TEXT("K")) ]
-                        ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0) [ Caption(TEXT("專案")) ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 2)
                     [
                         SNew(SHorizontalBox)
@@ -354,10 +510,16 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2)
                     [
+                        Button([](AB09Walker& Walker) { return Walker.LightsOnly() ? FString(TEXT("漫遊照明：僅燈光｜改為一般 (B)")) : FString(TEXT("漫遊照明：一般補光｜改為僅燈光 (B)")); },
+                            [](AB09Walker& Walker) { Walker.ToggleLightsOnly(); })
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 2)
+                    [
                         Button([](AB09Walker& Walker) { return Walker.bHighQuality ? FString(TEXT("畫質：高畫質｜改為標準 (G)")) : FString(TEXT("畫質：標準｜改為高畫質 (G)")); },
                             [](AB09Walker& Walker) { Walker.SetHighQuality(!Walker.bHighQuality); })
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("回到房間 (Home)"), [](AB09Walker& Walker) { Walker.ResetRoomView(); }) ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("檢查更新"), [](AB09Walker& Walker) { Walker.OpenUpdates(); }) ]
                 ]
             ]
         ]
@@ -386,6 +548,97 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         SNew(SHorizontalBox)
                         + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 4, 0) [ Button(TEXT("安裝"), [](AB09Walker& Walker) { Walker.InstallPendingPack(); }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(4, 0, 0, 0) [ Button(TEXT("取消"), [](AB09Walker& Walker) { Walker.CancelPendingPack(); }) ]
+                    ]
+                ]
+            ]
+        ]
+        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+        [
+            SNew(SBox).WidthOverride(560).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->bUpdatesOpen ? EVisibility::Visible : EVisibility::Collapsed; })
+            [
+                SNew(SBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f, .035f, .045f, .98f)).Padding(18)
+                [
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight() [ Caption(TEXT("線上更新")) ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+                    [ Note(FString::Printf(TEXT("目前版本 %s。更新來自 github.com/%s 的 Releases，每個下載都會驗證 SHA-256。"), *FHomeformUpdates::CurrentVersion(), FHomeformUpdates::Repository)) ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+                    [
+                        SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelAccent).AutoWrapText(true).Text_Lambda([this]()
+                        {
+                            auto* Walker = Owner.Get();
+                            if (!Walker) return FText::GetEmpty();
+                            return FText::FromString(Walker->UpdateProgress >= 0 ? FString::Printf(TEXT("%s %d%%"), *Walker->UpdateStatus, FMath::RoundToInt(Walker->UpdateProgress * 100)) : Walker->UpdateStatus);
+                        })
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+                    [
+                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(0) ? EVisibility::Visible : EVisibility::Collapsed; })
+                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 0)) : FText::GetEmpty(); }) ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(0); }) ] ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+                    [
+                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(1) ? EVisibility::Visible : EVisibility::Collapsed; })
+                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 1)) : FText::GetEmpty(); }) ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(1); }) ] ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+                    [
+                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(2) ? EVisibility::Visible : EVisibility::Collapsed; })
+                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 2)) : FText::GetEmpty(); }) ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(2); }) ] ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+                    [
+                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(3) ? EVisibility::Visible : EVisibility::Collapsed; })
+                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 3)) : FText::GetEmpty(); }) ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(3); }) ] ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+                    [
+                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(4) ? EVisibility::Visible : EVisibility::Collapsed; })
+                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 4)) : FText::GetEmpty(); }) ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(4); }) ] ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+                    [
+                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(5) ? EVisibility::Visible : EVisibility::Collapsed; })
+                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 5)) : FText::GetEmpty(); }) ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(5); }) ] ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 4, 0) [ Button(TEXT("重新檢查"), [](AB09Walker& Walker) { Walker.CheckUpdates(); }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(4, 0, 4, 0) [ Button(TEXT("取消下載"), [](AB09Walker& Walker) { Walker.CancelUpdate(); }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(4, 0, 0, 0) [ Button(TEXT("關閉"), [](AB09Walker& Walker) { Walker.CloseUpdates(); }) ]
+                    ]
+                ]
+            ]
+        ]
+        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+        [
+            SNew(SBox).WidthOverride(460).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && !Walker->PendingProject.IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed; })
+            [
+                SNew(SBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f, .035f, .045f, .98f)).Padding(18)
+                [
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight() [ Caption(TEXT("目前專案尚未儲存")) ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 10)
+                    [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text(FText::FromString(TEXT("要先儲存目前的修改嗎？不儲存的話，這些修改會遺失。"))) ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 4, 0) [ Button(TEXT("儲存"), [](AB09Walker& Walker) { Walker.ConfirmProject(true); }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(4, 0, 4, 0) [ Button(TEXT("不儲存"), [](AB09Walker& Walker) { Walker.ConfirmProject(false); }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(4, 0, 0, 0) [ Button(TEXT("取消"), [](AB09Walker& Walker) { Walker.CancelProject(); }) ]
                     ]
                 ]
             ]

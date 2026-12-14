@@ -1,0 +1,59 @@
+# Packages the Windows application and writes the release attachment:
+#   Saved\Release\Homeform-Windows.zip (+ .sha256)
+# The ZIP holds only what an update replaces: the launcher, Engine, and the
+# project's Binaries and Content. Projects, installed packs and settings that
+# sit beside them in an installation are never part of it.
+param(
+    [string]$EngineRoot = '',
+    [ValidateSet('Development', 'Shipping')][string]$Configuration = 'Development',
+    [switch]$SkipZip
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+if (!$EngineRoot) {
+    $EngineRoot = @('F:\Epic\UE_5.9', (Join-Path $env:USERPROFILE 'Epic Games\UE_5.9'), (Join-Path $env:ProgramFiles 'Epic Games\UE_5.9')) |
+        Where-Object { [IO.File]::Exists([IO.Path]::Combine($_, 'Engine\Binaries\Win64\UnrealEditor.exe')) } | Select-Object -First 1
+    if (!$EngineRoot) { throw 'Unreal Engine 5.9 not found. Pass -EngineRoot with your installation path.' }
+}
+$project = Join-Path $root 'HomeformB09.uproject'
+$archive = Join-Path $root 'Saved\Packaged'
+$bundled = Join-Path $root 'Content\Homeform\Packs'
+# The packs offered inside the application are staged from their published sources.
+if (Test-Path -LiteralPath $bundled) { Remove-Item -LiteralPath $bundled -Recurse -Force }
+Copy-Item -LiteralPath (Join-Path $root 'SourceAssets\model-packs') -Destination $bundled -Recurse
+try {
+    if (Test-Path -LiteralPath (Join-Path $archive 'Windows')) { Remove-Item -LiteralPath (Join-Path $archive 'Windows') -Recurse -Force }
+    & (Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat') BuildCookRun "-project=$project" -noP4 -platform=Win64 "-clientconfig=$Configuration" `
+        -build -cook -stage -pak -archive "-archivedirectory=$archive" -utf8output -unattended -ubtargs=-NoHotReloadFromIDE
+    if ($LASTEXITCODE -ne 0) { throw 'Packaging failed. See the UAT log above.' }
+} finally {
+    Remove-Item -LiteralPath $bundled -Recurse -Force -ErrorAction SilentlyContinue
+}
+$windows = Join-Path $archive 'Windows'
+if (!(Test-Path -LiteralPath (Join-Path $windows 'HomeformB09.exe'))) { throw "Packaged application not found in $windows." }
+if ($SkipZip) { Write-Output "Packaged: $windows"; return }
+
+$release = Join-Path $root 'Saved\Release'
+New-Item -ItemType Directory -Force -Path $release | Out-Null
+$zipPath = Join-Path $release 'Homeform-Windows.zip'
+Remove-Item -LiteralPath $zipPath -ErrorAction SilentlyContinue
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($entry in @('HomeformB09.exe', 'Engine', 'HomeformB09\Binaries', 'HomeformB09\Content', 'HomeformB09\Plugins')) {
+        $path = Join-Path $windows $entry
+        if (!(Test-Path -LiteralPath $path)) { continue }
+        $files = if ((Get-Item -LiteralPath $path).PSIsContainer) { Get-ChildItem -LiteralPath $path -Recurse -File } else { Get-Item -LiteralPath $path }
+        foreach ($file in $files) {
+            # Debug symbols are not needed to run the application.
+            if ($file.Extension -eq '.pdb') { continue }
+            $name = $file.FullName.Substring($windows.Length + 1).Replace('\', '/')
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $name, [System.IO.Compression.CompressionLevel]::Optimal)
+        }
+    }
+} finally { $zip.Dispose() }
+$hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+[System.IO.File]::WriteAllText("$zipPath.sha256", "$hash  Homeform-Windows.zip`n", (New-Object System.Text.UTF8Encoding($false)))
+Write-Output "Packaged: $windows"
+Write-Output ("Release attachment: {0} ({1:N0} MB), SHA-256 {2}" -f $zipPath, ((Get-Item -LiteralPath $zipPath).Length / 1MB), $hash)

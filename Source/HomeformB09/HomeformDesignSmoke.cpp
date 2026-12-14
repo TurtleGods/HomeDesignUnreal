@@ -35,9 +35,9 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (PendingCapture + TEXT(".png")), true, false);
         PendingCapture.Reset();
     }
-    const float Waits[] = { 12.f, 14.f, 8.f, 8.f, 8.f, 8.f, 8.f };
+    const float Waits[] = { 12.f, 14.f, 8.f, 8.f, 8.f, 8.f, 8.f, 6.f, 8.f, 8.f, 8.f };
     DesignElapsed += DeltaSeconds;
-    if (DesignStep > 6 || DesignElapsed < Waits[DesignStep]) return;
+    if (DesignStep > 10 || DesignElapsed < Waits[DesignStep]) return;
     DesignElapsed = 0;
     auto Capture = [](const TCHAR* Name) { PendingCapture = Name; CaptureIn = 2.5f; };
     if (!World || !World->Document.Root)
@@ -102,10 +102,45 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         PlaceModel(TEXT("homeform-lounge/metal-pendant-white-38"));
         ConfirmPlacementAt(FVector(-160, 300, 0));
         Check(SelectedHasLight() && World->MasterLights(), TEXT("placed lamp carries its light and switches the room lights on"));
+        {
+            const double Mount = SelectedValue(TEXT("Mount")), Shade = SelectedValue(TEXT("ShadeDiameter"));
+            SetSelectedValue(TEXT("Cord"), 90);
+            Check(FMath::IsNearlyEqual(SelectedValue(TEXT("Cord")), 90.0, .1) && FMath::IsNearlyEqual(SelectedValue(TEXT("Mount")), Mount, .1) && FMath::IsNearlyEqual(SelectedValue(TEXT("ShadeDiameter")), Shade, .1),
+                TEXT("a pendant's cord lengthens while its ceiling mount and shade stay"));
+            FVector2D Screen; FString Text;
+            Check(LightMarker(Screen, Text) && Text.Contains(TEXT("光源")), TEXT("a selected lamp marks where its light comes from"));
+            SetSelectedText(TEXT("LightSwitchName"), TEXT("餐桌吊燈"));
+            TArray<TSharedPtr<FJsonObject>> Lamps;
+            LightItems(Lamps);
+            Check(Lamps.Num() >= 1 && SelectedText(TEXT("LightSwitchName")) == TEXT("餐桌吊燈"), TEXT("lamps are listed as switches and can be named"));
+        }
         PlaceBuiltin(TEXT("table"), TEXT("桌子"));
         ConfirmPlacementAt(FVector(-300, 340, 0));
         Check(World->FindActor(SelectedId()) && FHomeformDocument::String(SelectedItem(), TEXT("Kind")) == TEXT("table"), TEXT("a built-in table can be placed"));
         Select(SmokeSofa);
+        {
+            TArray<FHomeClearance> Gaps;
+            Clearances(Gaps);
+            Check(Gaps.Num() >= 2, TEXT("the gaps from a selected piece to the walls are measured"));
+            if (!Gaps.IsEmpty())
+            {
+                const FString Field = FString::Printf(TEXT("Clear%d"), Gaps[0].Side);
+                SetSelectedValue(Field, 25);
+                Check(FMath::IsNearlyEqual(SelectedValue(Field), 25.0, .2), TEXT("typing a gap moves the piece to that distance from the wall"));
+                UndoEdit();
+            }
+            SetSelectedFlag(TEXT("Properties.can_sit"), false);
+            Check(!SelectedFlag(TEXT("Properties.can_sit"), true), TEXT("furniture properties can be edited"));
+            UndoEdit();
+            Check(SelectedFlag(TEXT("Properties.can_sit")), TEXT("a property edit can be undone"));
+            SetSelectedText(TEXT("Name"), TEXT("客廳沙發"));
+            Check(SelectedText(TEXT("Name")) == TEXT("客廳沙發"), TEXT("a piece can be renamed"));
+            TArray<FHomeRoomGroup> Groups;
+            ObjectGroups(Groups);
+            int32 Listed = 0;
+            for (const auto& Group : Groups) Listed += Group.Items.Num();
+            Check(Groups.Num() > 3 && Listed == Document.Items().Num(), TEXT("every piece is listed under a room"));
+        }
         Capture(TEXT("design-01-plan"));
         break;
     }
@@ -163,6 +198,9 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         Check(Body && Body->IsHidden(), TEXT("the person's own body is not drawn"));
         SmokeGoal = FVector(-300, 240, 0);
         Check(WalkTo(SmokeGoal) && IsPathing(), TEXT("a click on the floor finds a path"));
+        // With every lamp off the walk must still be readable, as in an editing session.
+        ToggleMasterLights();
+        Check(!LightsOnly() && WalkFillIntensity() > 0 && !World->MasterLights(), TEXT("a walk without lamps is lit by the fill light"));
         Capture(TEXT("design-03-walk"));
         break;
     }
@@ -170,6 +208,9 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
     {
         UE_LOG(LogTemp, Display, TEXT("HOMEFORM_DESIGN_WALKED to=%s"), *GetActorLocation().ToString());
         Check(!IsPathing() && FVector::Dist2D(GetActorLocation(), SmokeGoal) < 30, TEXT("the person walks around the furniture to the clicked spot"));
+        ToggleMasterLights();
+        ToggleLightsOnly();
+        Check(LightsOnly() && WalkFillIntensity() == 0, TEXT("lights only removes the fill light"));
         Check(Sit(World->FindActor(SmokeSofa)) && bSeated && GetCharacterMovement()->MovementMode == MOVE_None, TEXT("the player can sit on the sofa"));
         Capture(TEXT("design-04-seated"));
         break;
@@ -185,6 +226,8 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
     case 5:
     {
         SetHighQuality(true, false);
+        ToggleLightsOnly();
+        Check(!LightsOnly() && WalkFillIntensity() > 0, TEXT("ordinary lighting brings the fill light back"));
         SitOrStand();
         Check(!bSeated && GetCharacterMovement()->MovementMode == MOVE_Walking, TEXT("X stands the player up"));
         FCollisionQueryParams Query; Query.AddIgnoredActor(this);
@@ -205,7 +248,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         Capture(TEXT("design-05-pack-files"));
         break;
     }
-    default:
+    case 6:
     {
         World->bPreferPackFiles = false;
         World->RefreshPacks(); Changed();
@@ -216,6 +259,121 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         const auto* Sofa = World->FindActor(SmokeSofa);
         Check(!World->FindModel(SofaModel) && World->Installed.Num() == Offered - 31, TEXT("a removed pack leaves the catalogue"));
         Check(Sofa && !Sofa->bMissingModel, TEXT("furniture already placed keeps its prepared model"));
+        break;
+    }
+    case 7:
+    {
+        // A plain rectangular room, drawn from the Room record alone.
+        ShowPlan();
+        RequestProject(TEXT("new:empty"));
+        Check(PendingProject == TEXT("new:empty"), TEXT("unsaved work is not dropped without asking"));
+        ConfirmProject(false);
+        Check(World->HasShell() && World->Document.Items().Num() == 0 && World->BakedActive() == 0 && World->FindActor(AHomeformWorld::ShellId()), TEXT("a new empty room draws its own shell"));
+        Check(View == EHomeView::Plan && World->SavePath.IsEmpty(), TEXT("a new room has no file until it is saved"));
+        SetRoomValue(TEXT("Width"), 640);
+        SetRoomValue(TEXT("Height"), 300);
+        Check(FMath::IsNearlyEqual(RoomValue(TEXT("Width")), 640.0, .01) && FMath::IsNearlyEqual(World->RoomHeight(), 3.0, .001), TEXT("the room can be resized"));
+        SetProjectName(TEXT("測試房間"));
+        PlaceBuiltin(TEXT("sofa"), TEXT("沙發"));
+        Check(ConfirmPlacementAt(FVector(0, 60, 0)), TEXT("furniture stands on the new room's floor"));
+        const FString RoomSofa = SelectedId();
+        PlaceBuiltin(TEXT("person"), TEXT("人物 170 cm"));
+        Check(ConfirmPlacementAt(FVector(-120, -60, 0)), TEXT("a person can stand in the new room"));
+        const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/empty-room.homeform.json"));
+        Check(World->SaveAs(File) && !World->Document.IsDirty() && World->SavePath == File, TEXT("the new room saves under a chosen name"));
+        FHomeformDocument Reloaded;
+        Check(Reloaded.Load(File) && Reloaded.Items().Num() == 2 && FHomeformDocument::String(Reloaded.Root, TEXT("Name")) == TEXT("測試房間"), TEXT("the saved room reloads with its name and contents"));
+        {
+            const FString Person = SelectedId();
+            const auto* Body = World->FindActor(Person);
+            Check(Body && !Body->bMissingModel && Body->GetComponentsBoundingBox().GetSize().Z > 165, TEXT("a person is drawn with the prepared standing figure"));
+            Document.BeginChange(); Document.SetPosition(Person, FVector(-60, -20, 0)); Document.CommitChange(); Changed();
+            Check(SitPerson(Person) && SelectedSeated(), TEXT("a person beside a sofa can sit on it"));
+            Body = World->FindActor(Person);
+            const double Seated = Body ? Body->GetComponentsBoundingBox().GetSize().Z : 0;
+            Check(Body && !Body->bMissingModel && Seated > 100 && Seated < 150, TEXT("a seated person is drawn with the seated figure"));
+            const FVector Before = AHomeDesignItem::PositionOf(World->Document.Find(Person));
+            Document.BeginChange(); Document.SetPosition(RoomSofa, FVector(40, 60, 0)); Document.CommitChange(); Changed();
+            Check(FMath::IsNearlyEqual(AHomeDesignItem::PositionOf(World->Document.Find(Person)).X - Before.X, 40.0, .5), TEXT("a seated person moves with their seat"));
+            Check(StandPerson(Person) && !SelectedSeated(), TEXT("a seated person can stand up again"));
+            SitPerson(Person);
+            PlaceBuiltin(TEXT("person"), TEXT("人物 170 cm"));
+            ConfirmPlacementAt(FVector(-200, -100, 0));
+        }
+        // Finishes: porcelain on the floor, plaster on the walls, and a recoloured ceiling.
+        ClearSelection();
+        CycleSurface(TEXT("Room.FloorSurface")); CycleSurface(TEXT("Room.FloorSurface"));
+        CycleSurface(TEXT("Room.WallSurface"));
+        Check(World->Surfaces.Num() >= 2 && World->FindSurface(SelectedText(TEXT("Room.FloorSurface.Material"))) && SelectedText(TEXT("Room.FloorSurface.Material")) != SelectedText(TEXT("Room.WallSurface.Material")),
+            TEXT("bundled finishes can be laid on the room's floor and walls"));
+        SetSelectedValue(TEXT("Room.FloorSurface.Width"), 80);
+        Check(FMath::IsNearlyEqual(SelectedValue(TEXT("Room.FloorSurface.Width")), 80.0, .01), TEXT("a finish's repeat size can be set"));
+        AddRoomOpening(TEXT("Back"), true); AddRoomOpening(TEXT("Left"), false);
+        SetSelectedValue(TEXT("Room.Openings.1.Center"), 90);
+        Check(FMath::IsNearlyEqual(SelectedValue(TEXT("Room.Openings.1.Center")), 90.0, .01), TEXT("room walls take door and window openings"));
+        ShowOrbit();
+        Capture(TEXT("design-06-empty-room"));
+        break;
+    }
+    case 8:
+    {
+        RequestProject(TEXT("new:b03f07"));
+        ConfirmProject(false);
+        Check(PendingProject.IsEmpty() && World->ProjectName().Contains(TEXT("B03F07")) && World->Document.Items().Num() == 52, TEXT("the B03F07 plan opens"));
+        Check(!World->HasShell() && World->BakedActive() == 0 && World->RuntimeStructures() > 20, TEXT("another plan is built at run time without the pre-built flat"));
+        TArray<TPair<FVector2D, FString>> Labels;
+        PlanLabels(Labels);
+        Check(Labels.Num() > 0, TEXT("room notes are written on the plan"));
+        Capture(TEXT("design-07-b03f07-plan"));
+        break;
+    }
+    case 9:
+    {
+        ShowOrbit();
+        // Structure aids on a plan that is drawn entirely at run time.
+        FString Door, Wall, Window;
+        for (const auto& Value : World->Document.Items())
+        {
+            const auto Item = Value->AsObject();
+            const FString Kind = FHomeformDocument::String(Item, TEXT("Kind")), Id = FHomeformDocument::String(Item, TEXT("Id"));
+            if (Kind == TEXT("slidingdoor")) Door = Id; else if (Kind == TEXT("wall") && Wall.IsEmpty()) Wall = Id; else if (Kind == TEXT("windowwall") && Window.IsEmpty()) Window = Id;
+        }
+        if (World->Document.StructuresLocked()) ToggleStructureLock();
+        Select(Wall);
+        TArray<FHomeHandle> Handles;
+        ResizeHandles(Handles);
+        Check(Handles.Num() >= 2, TEXT("a selected wall shows handles that pull its ends"));
+        SetSelectedText(TEXT("Color"), TEXT("#8fa3b0"));
+        Check(SelectedText(TEXT("Color")) == TEXT("#8fa3b0"), TEXT("a wall can be recoloured"));
+        CycleSurface(TEXT("Surface"));
+        Check(!SelectedText(TEXT("Surface.Material")).IsEmpty(), TEXT("a wall takes a finish"));
+        Select(Window);
+        SetSelectedValue(TEXT("OpeningWidth"), 90); SetSelectedValue(TEXT("SillHeight"), 100);
+        Check(FMath::IsNearlyEqual(SelectedValue(TEXT("OpeningWidth")), 90.0, .1) && FMath::IsNearlyEqual(SelectedValue(TEXT("SillHeight")), 100.0, .1), TEXT("a window's opening and sill can be set"));
+        Select(Door);
+        const auto DoorItem = SelectedItem();
+        Check(DoorItem.IsValid(), TEXT("the plan has a sliding door"));
+        if (DoorItem)
+        {
+            const FVector Middle = AHomeDesignItem::PositionOf(DoorItem);
+            const FVector2D Through(Middle.X - FMath::Cos(FMath::DegreesToRadians(World->FindActor(Door)->GetActorRotation().Yaw)) * FHomeformDocument::Number(DoorItem, TEXT("OpeningWidth"), 1) * 25,
+                Middle.Y - FMath::Sin(FMath::DegreesToRadians(World->FindActor(Door)->GetActorRotation().Yaw)) * FHomeformDocument::Number(DoorItem, TEXT("OpeningWidth"), 1) * 25);
+            Check(!CanStandAt(Through, Middle.Z), TEXT("a closed sliding door blocks the way"));
+            SetSelectedValue(TEXT("SlideAmount"), 100);
+            Check(CanStandAt(Through, Middle.Z), TEXT("slid open, the door lets a person through"));
+        }
+        PlaceBuiltin(TEXT("column"), TEXT("柱子"));
+        Check(ConfirmPlacementAt(FVector(1200, 0, 0)) && FHomeformDocument::String(SelectedItem(), TEXT("Kind")) == TEXT("column"), TEXT("a column can be added"));
+        DeleteSelected();
+        Select(Door);
+        Capture(TEXT("design-08-b03f07-3d"));
+        break;
+    }
+    default:
+    {
+        RequestProject(TEXT("new:b9"));
+        if (!PendingProject.IsEmpty()) ConfirmProject(false);
+        Check(World->BakedActive() == World->BakedTotal() && World->RuntimeStructures() == 0, TEXT("returning to B9 restores the pre-built flat"));
         UE_LOG(LogTemp, Display, TEXT("HOMEFORM_DESIGN_SMOKE_COMPLETE failures=%d"), DesignFailures);
         bDesignSmoke = false;
         if (DesignFailures > 0) FPlatformMisc::RequestExitWithStatus(false, 1);

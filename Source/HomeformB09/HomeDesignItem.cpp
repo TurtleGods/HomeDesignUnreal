@@ -1,4 +1,5 @@
 #include "HomeDesignItem.h"
+#include "Engine/Texture.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -53,7 +54,34 @@ void AHomeDesignItem::AddPart(const FHomeformPart& Part, const FVector& Scale)
     Component->SetCastShadow(!bPreview);
     if (!Part.MaterialPath.IsEmpty())
         if (auto* Material = LoadObject<UMaterialInterface>(nullptr, *Part.MaterialPath)) Component->SetMaterial(0, Material);
-    if (Part.bTint)
+    if (Part.bSurface)
+    {
+        if (auto* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Homeform/Materials/M_Surface.M_Surface")))
+        {
+            auto* Material = UMaterialInstanceDynamic::Create(Parent, Component);
+            const FVector Box = Transform.GetScale3D() * 100, Centre = Transform.GetLocation();
+            Material->SetVectorParameterValue(TEXT("BoxSize"), FLinearColor(Box.X, Box.Y, Box.Z, 0));
+            Material->SetVectorParameterValue(TEXT("Offset"), FLinearColor(Centre.X, Centre.Y, Centre.Z, 0));
+            Material->SetScalarParameterValue(TEXT("Roughness"), Part.Roughness);
+            const FHomeformSurface* Finish = Part.Surface;
+            Material->SetVectorParameterValue(TEXT("Tint"), Finish ? FLinearColor::White : Part.Tint);
+            Material->SetVectorParameterValue(TEXT("Layout"), FLinearColor(Part.Repeat.X, Part.Repeat.Y, FMath::DegreesToRadians(Part.SurfaceRotation), Finish && Finish->bMirror ? 1.f : 0.f));
+            if (Finish)
+            {
+                if (auto* Map = LoadObject<UTexture>(nullptr, *Finish->Color)) Material->SetTextureParameterValue(TEXT("ColorMap"), Map);
+                if (auto* Map = LoadObject<UTexture>(nullptr, *Finish->Normal)) { Material->SetTextureParameterValue(TEXT("NormalMap"), Map); Material->SetScalarParameterValue(TEXT("NormalDepth"), Finish->NormalDepth); }
+                if (auto* Map = LoadObject<UTexture>(nullptr, *Finish->Roughness))
+                {
+                    Material->SetTextureParameterValue(TEXT("RoughnessMap"), Map);
+                    Material->SetScalarParameterValue(TEXT("RoughnessScale"), Finish->RoughnessScale);
+                    Material->SetScalarParameterValue(TEXT("MapWeight"), 1);
+                }
+                Material->SetVectorParameterValue(TEXT("Region"), Finish->Region);
+            }
+            Component->SetMaterial(0, Material);
+        }
+    }
+    else if (Part.bTint)
         if (auto* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Homeform/Materials/M_PackModel.M_PackModel")))
         {
             auto* Material = UMaterialInstanceDynamic::Create(Parent, Component);
@@ -69,6 +97,7 @@ void AHomeDesignItem::AddPart(const FHomeformPart& Part, const FVector& Scale)
             Component->bAffectDynamicIndirectLighting = false;
         }
     if (Part.bCeiling) Component->ComponentTags.Add(TEXT("Ceiling"));
+    if (Part.bGlass) { Component->SetCastShadow(false); Component->bAffectDynamicIndirectLighting = false; Component->bAffectDistanceFieldLighting = false; }
     Component->RegisterComponent();
     AddInstanceComponent(Component);
     Geometry.Add(Component);
@@ -101,7 +130,27 @@ void AHomeDesignItem::BuildModel(const TSharedPtr<FJsonObject>& Item, const FHom
     if (Model && (!Model->MeshPath.IsEmpty() || RuntimeMesh))
     {
         FHomeformPart Part; Part.MeshPath = Model->MeshPath; Part.Mesh = Model->MeshPath.IsEmpty() ? RuntimeMesh : nullptr;
-        AddPart(Part, SizeOf(Item) / Model->NativeSize());
+        const FVector Size = SizeOf(Item), Native = Model->NativeSize();
+        FVector Scale = Size / Native;
+        SourceHeight = 0;
+        if (Properties->HasTypedField<EJson::Object>(TEXT("hanging")))
+        {
+            // A pendant keeps its shade in proportion to its diameter. A cord longer than the model's own is
+            // made up with an extra length of cord and a ceiling cup; a shorter one compresses the model.
+            const double Proportional = Native.Z * Scale.X;
+            if (Size.Z > Proportional + .5)
+            {
+                Scale.Z = Scale.X;
+                SourceHeight = Proportional;
+                FHomeformPart Cord;
+                Cord.MeshPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder"); Cord.bTint = true; Cord.Tint = FLinearColor(.02f, .02f, .022f);
+                Cord.LocalTransform = FTransform(FRotator::ZeroRotator, FVector(0, 0, (Proportional + Size.Z) / 2), FVector(.008, .008, (Size.Z - Proportional) / 100));
+                AddPart(Cord, FVector::OneVector);
+                Cord.LocalTransform = FTransform(FRotator::ZeroRotator, FVector(0, 0, Size.Z - 1), FVector(.1, .1, .02));
+                AddPart(Cord, FVector::OneVector);
+            }
+        }
+        AddPart(Part, Scale);
     }
     else
     {
@@ -139,7 +188,7 @@ void AHomeDesignItem::CreateFixture()
     FVector Aim(0, 0, -1);
     const TArray<TSharedPtr<FJsonValue>>* Values;
     if (Light && Light->TryGetArrayField(TEXT("position_ratio"), Values) && Values->Num() == 3)
-        Position = FVector((*Values)[0]->AsNumber() * Size.X, (*Values)[2]->AsNumber() * Size.Y, (*Values)[1]->AsNumber() * Size.Z);
+        Position = FVector((*Values)[0]->AsNumber() * Size.X, (*Values)[2]->AsNumber() * Size.Y, (*Values)[1]->AsNumber() * (SourceHeight > 0 ? SourceHeight : Size.Z));
     if (Light && Light->TryGetArrayField(TEXT("offset_m"), Values) && Values->Num() == 3)
         Position += FVector((*Values)[0]->AsNumber(), (*Values)[2]->AsNumber(), (*Values)[1]->AsNumber()) * 100;
     if (Light && Light->TryGetArrayField(TEXT("aim"), Values) && Values->Num() == 3)
@@ -147,7 +196,7 @@ void AHomeDesignItem::CreateFixture()
     if (Kind == TEXT("lightstrip")) Aim = FVector(0, 0, Doc::Boolean(Data, TEXT("Uplight"), true) ? 1 : -1);
     Source->SetRelativeLocation(Position);
     Source->SetRelativeRotation(Aim.Rotation());
-    Source->SetCastShadows(true);
+    Source->SetCastShadows(Doc::Boolean(Data, TEXT("CastShadows"), true));
     if (auto* Local = Cast<ULocalLightComponent>(Source))
     {
         Local->SetIntensityUnits(ELightUnits::Lumens);
@@ -180,6 +229,12 @@ void AHomeDesignItem::ApplyLightState(bool bMasterEnabled)
             if (!Material) Material = Component->CreateAndSetMaterialInstanceDynamic(Slot);
             if (Material) Material->SetScalarParameterValue(TEXT("LightOn"), bEnabled ? 1 : 0);
         }
+}
+bool AHomeDesignItem::LightPosition(FVector& Out) const
+{
+    if (Sources.IsEmpty() || !Sources[0]) return false;
+    Out = Sources[0]->GetComponentLocation();
+    return true;
 }
 void AHomeDesignItem::SetCeilingsVisible(bool bVisible)
 {

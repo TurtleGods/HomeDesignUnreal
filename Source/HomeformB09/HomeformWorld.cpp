@@ -1,9 +1,12 @@
 #include "HomeformWorld.h"
+#include "HomeformUpdates.h"
+#include "Misc/CoreDelegates.h"
 #include "HomeDesignItem.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -87,6 +90,48 @@ void AHomeformWorld::BoxesOf(const TSharedPtr<FJsonObject>& Item, double RoomHei
     }
 }
 
+void AHomeformWorld::ExtrasOf(const TSharedPtr<FJsonObject>& Item, TArray<FHomeformBox>& Out)
+{
+    using D = FHomeformDocument;
+    const FString Kind = D::String(Item, TEXT("Kind"));
+    const double W = D::Number(Item, TEXT("Width"), 1) * 100, Depth = D::Number(Item, TEXT("Depth"), 1) * 100, H = D::Number(Item, TEXT("Height"), 1) * 100;
+    const double Opening = FMath::Min(W, D::Number(Item, TEXT("OpeningWidth"), .9) * 100);
+    auto Add = [&Out](double X, double Y, double Z, double SizeX, double SizeY, double SizeZ, const TCHAR* Material)
+    {
+        if (FMath::Min3(SizeX, SizeY, SizeZ) <= .1) return;
+        FHomeformBox Box;
+        Box.Local = FVector(X, Y, Z); Box.Size = FVector(SizeX, SizeY, SizeZ); Box.Material = Material;
+        Out.Add(Box);
+    };
+    if (Kind == TEXT("windowwall"))
+    {
+        const double Sill = D::Number(Item, TEXT("SillHeight")) * 100, Top = FMath::Min(H, Sill + D::Number(Item, TEXT("OpeningHeight"), 2.3) * 100);
+        const double Fixed = D::Number(Item, TEXT("FixedGlassHeight")) * 100;
+        // The bar between the fixed lower pane and the sash above it.
+        if (Fixed > 0 && Top - Sill > 10) Add(0, 0, Sill + FMath::Clamp(Fixed, 5.0, Top - Sill - 5), Opening, 4.5, 3.5, TEXT("Frame"));
+    }
+    else if (Kind == TEXT("slidingdoor"))
+    {
+        const double Height = FMath::Min(H, D::Number(Item, TEXT("OpeningHeight"), 2.3) * 100), Half = Opening / 2;
+        const double Slide = FMath::Clamp(D::Number(Item, TEXT("SlideAmount")), -1.0, 1.0), Tall = Height - 4, Middle = Height / 2, Panel = Half + 1.5;
+        for (int32 Index = 0; Index < 2; ++Index)
+        {
+            // Closed, the two panels fill the opening; each slides behind the other.
+            const double X = Index == 0 ? -Opening / 4 + Half * FMath::Max(0.0, Slide) : Opening / 4 - Half * FMath::Max(0.0, -Slide);
+            const double Y = Index == 0 ? -2.8 : 2.8;
+            Add(X, Y, Middle, Panel - 6, 1.2, Tall - 6, TEXT("Glass"));
+            for (const double Side : { -1.0, 1.0 })
+            {
+                Add(X + Side * Panel / 2, Y, Middle, 3, 2.5, Tall, TEXT("Frame"));
+                Add(X, Y, Middle + Side * Tall / 2, Panel, 2.5, 2.5, TEXT("Frame"));
+            }
+            Add(X + (Index == 0 ? 1 : -1) * (Panel / 2 - 7), Y, FMath::Min(105.0, Height * .5), 1.8, 4.5, 22, TEXT("Frame"));
+        }
+        Add(0, 0, .9, Opening, Depth, 1.8, TEXT("Frame"));
+        Add(0, 0, Height - 1.25, Opening, Depth, 2.5, TEXT("Frame"));
+    }
+}
+
 TSharedPtr<FJsonObject> AHomeformWorld::Room() const
 {
     const TSharedPtr<FJsonObject>* Found;
@@ -115,6 +160,7 @@ void AHomeformWorld::LoadBaked(const FString& Filename)
         FBaked Entry;
         Entry.SourceId = FHomeformDocument::String(Box, TEXT("source_id"));
         Entry.Material = FHomeformDocument::String(Box, TEXT("material"));
+        Entry.Color = FHomeformDocument::String(Box, TEXT("color"));
         Entry.MeshName = FPaths::GetBaseFilename(FHomeformDocument::String(Box, TEXT("mesh")));
         Entry.Position = Vector(Box, TEXT("position")); Entry.Size = Vector(Box, TEXT("size"));
         Entry.Yaw = FHomeformDocument::Number(Box, TEXT("yaw"));
@@ -136,9 +182,10 @@ bool AHomeformWorld::Initialize(bool bPreferUserSave, FString& Error)
     const FString DataDirectory = FPaths::ProjectContentDir() / TEXT("Homeform/Data");
     if (!Catalog.Load(DataDirectory / TEXT("catalog.json"), Error)) return false;
     LoadBaked(DataDirectory / TEXT("architecture.json"));
+    LoadSurfaces(DataDirectory / TEXT("materials.json"));
     // Installed packs live with the user's data. -HomeformPackRoot= points automated runs at a scratch folder.
     FString PackRoot = PackRootOverride;
-    if (PackRoot.IsEmpty() && !FParse::Value(FCommandLine::Get(), TEXT("HomeformPackRoot="), PackRoot)) PackRoot = FPaths::ProjectSavedDir() / TEXT("model-packs");
+    if (PackRoot.IsEmpty() && !FParse::Value(FCommandLine::Get(), TEXT("HomeformPackRoot="), PackRoot)) PackRoot = FHomeformUpdates::UserRoot() / TEXT("model-packs");
     Packs.Root = FPaths::ConvertRelativePathToFull(PackRoot);
     bPreferPackFiles = FParse::Param(FCommandLine::Get(), TEXT("HomeformRuntimeModels"));
     RefreshPacks();
@@ -147,10 +194,84 @@ bool AHomeformWorld::Initialize(bool bPreferUserSave, FString& Error)
     if (!FParse::Value(FCommandLine::Get(), TEXT("HomeformProject="), Project))
     {
         Project = DataDirectory / TEXT("B9.homeform.json");
-        const FString UserSave = FPaths::ProjectSavedDir() / TEXT("Projects/B9.homeform.json");
+        const FString UserSave = FHomeformUpdates::UserRoot() / TEXT("Projects/B9.homeform.json");
         if (bPreferUserSave && FPaths::FileExists(UserSave)) Project = UserSave;
+        // Carry on with whatever was open last time.
+        FString Last;
+        if (bPreferUserSave && GConfig->GetString(TEXT("Homeform"), TEXT("LastProject"), Last, GGameUserSettingsIni) && FPaths::FileExists(Last)) Project = Last;
     }
     if (!LoadProject(Project)) { Error = Document.Status; return false; }
+    return true;
+}
+
+void AHomeformWorld::LoadSurfaces(const FString& Filename)
+{
+    Surfaces.Reset();
+    FString Json;
+    TSharedPtr<FJsonObject> Object;
+    const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+    if (!FFileHelper::LoadFileToString(Json, *Filename) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object)
+        || !Object || !Object->TryGetArrayField(TEXT("materials"), Values)) return;
+    using D = FHomeformDocument;
+    for (const auto& Value : *Values)
+    {
+        const auto Entry = Value ? Value->AsObject() : nullptr;
+        if (!Entry) continue;
+        FHomeformSurface Surface;
+        Surface.Key = D::String(Entry, TEXT("Key")); Surface.Name = D::String(Entry, TEXT("Name"));
+        Surface.Color = D::String(Entry, TEXT("Color")); Surface.Normal = D::String(Entry, TEXT("Normal")); Surface.Roughness = D::String(Entry, TEXT("Roughness"));
+        Surface.DefaultSize = FMath::Clamp(D::Number(Entry, TEXT("DefaultSize"), 1), .05, 20.0);
+        Surface.NormalDepth = FMath::Clamp(D::Number(Entry, TEXT("NormalDepth"), .3), 0.0, 2.0);
+        Surface.RoughnessScale = FMath::Clamp(D::Number(Entry, TEXT("RoughnessScale"), 1), .05, 2.0);
+        Surface.bMirror = D::Boolean(Entry, TEXT("MirrorRepeat"));
+        const TArray<TSharedPtr<FJsonValue>>* Region;
+        if (Entry->TryGetArrayField(TEXT("SampleRegion"), Region) && Region->Num() == 4)
+            Surface.Region = FLinearColor((*Region)[0]->AsNumber(), (*Region)[1]->AsNumber(), (*Region)[2]->AsNumber(), (*Region)[3]->AsNumber());
+        if (!Surface.Key.IsEmpty() && !Surface.Name.IsEmpty()) Surfaces.Add(Surface);
+    }
+}
+
+bool AHomeformWorld::HasSurface(const TSharedPtr<FJsonObject>& Item)
+{
+    const FString Kind = FHomeformDocument::String(Item, TEXT("Kind"));
+    return Kind == TEXT("floorzone") || Kind == TEXT("wall") || Kind == TEXT("column") || Kind == TEXT("ceilingpanel")
+        || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor");
+}
+
+// Style is a saved Surface record: Material key, Width and Height of one repeat in metres, RotationDegrees.
+// A finish whose pack is missing keeps the plain colour and the saved choice.
+void AHomeformWorld::Dress(FHomeformPart& Part, const TSharedPtr<FJsonObject>& Style) const
+{
+    Part.bSurface = true;
+    if (!Style) return;
+    Part.Surface = FindSurface(FHomeformDocument::String(Style, TEXT("Material")));
+    auto Repeat = [&Style](const TCHAR* Field) { const double Value = FHomeformDocument::Number(Style, Field, 1); return (FMath::IsFinite(Value) ? FMath::Clamp(Value, .05, 20.0) : 1.0) * 100; };
+    Part.Repeat = FVector2D(Repeat(TEXT("Width")), Repeat(TEXT("Height")));
+    const double Rotation = FHomeformDocument::Number(Style, TEXT("RotationDegrees"));
+    Part.SurfaceRotation = FMath::IsFinite(Rotation) ? FMath::Fmod(Rotation, 360.0) : 0;
+}
+
+bool AHomeformWorld::NewProject(const FString& Kind)
+{
+    const FString DataDirectory = FPaths::ProjectContentDir() / TEXT("Homeform/Data");
+    if (Kind == TEXT("b9")) return LoadProject(DataDirectory / TEXT("B9.homeform.json"));
+    if (Kind == TEXT("b03f07")) return LoadProject(DataDirectory / TEXT("B03F07.homeform.json"));
+    // The same starting room as the original application: 5.8 x 4.4 m, 2.8 m high.
+    const TCHAR* Empty = TEXT("{\"StructuresLocked\":false,\"Notes\":[],\"Version\":1,\"LightsOnly\":false,\"RoomLightsEnabled\":true,\"Name\":\"我的家\",")
+        TEXT("\"Room\":{\"FloorSurface\":{\"Material\":\"\",\"Width\":1,\"Height\":1,\"RotationDegrees\":0},\"WallSurface\":{\"Material\":\"\",\"Width\":1,\"Height\":1,\"RotationDegrees\":0},")
+        TEXT("\"CenterX\":0,\"CenterZ\":0,\"UseDefaultShell\":true,\"Width\":5.8,\"Depth\":4.4,\"Height\":2.8,\"FloorColor\":\"#aa9f92\",\"WallColor\":\"#d7d1c8\",\"CeilingColor\":\"#eeeae4\",\"ShowCeiling\":false,\"Openings\":[]},")
+        TEXT("\"Items\":[]}");
+    if (!Document.LoadJson(Empty)) return false;
+    // A new room has no file yet: the first save asks where to put it.
+    SourcePath.Reset(); SavePath.Reset();
+    Opened();
+    return true;
+}
+
+bool AHomeformWorld::SaveAs(const FString& Filename)
+{
+    if (!Document.Save(Filename)) return false;
+    SourcePath = SavePath = FPaths::ConvertRelativePathToFull(Filename);
     return true;
 }
 
@@ -158,8 +279,9 @@ bool AHomeformWorld::LoadProject(const FString& Filename)
 {
     if (!Document.Load(Filename)) return false;
     SourcePath = FPaths::ConvertRelativePathToFull(Filename);
-    // Never write back to the file that was opened unless it already is our own save.
-    SavePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Projects") / FPaths::GetCleanFilename(Filename));
+    // The examples shipped with the program are never written over: they save into the user's folder.
+    const FString Shipped = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Homeform/Data"));
+    SavePath = SourcePath.StartsWith(Shipped) ? FPaths::ConvertRelativePathToFull(FHomeformUpdates::UserRoot() / TEXT("Projects") / FPaths::GetCleanFilename(Filename)) : SourcePath;
     const FString AssetDirectory = FPaths::GetPath(SourcePath);
     for (const auto& Value : Document.Items())
     {
@@ -168,14 +290,95 @@ bool AHomeformWorld::LoadProject(const FString& Filename)
         // The copy in Saved/Projects has no asset folder beside it, so remember what the file resolved to.
         if (const auto* Entry = Catalog.Resolve(Item, AssetDirectory)) Item->SetStringField(TEXT("ModelId"), Entry->Id);
     }
-    TArray<FString> Ids;
-    Actors.GetKeys(Ids);
-    for (const FString& Id : Ids) Forget(Id);
-    Sync();
+    Opened();
     return true;
 }
 
-bool AHomeformWorld::Save() { return Document.Save(SavePath); }
+void AHomeformWorld::Opened()
+{
+    TArray<FString> Ids;
+    Actors.GetKeys(Ids);
+    for (const FString& Id : Ids) Forget(Id);
+    WalkerId.Reset();
+    Sync();
+}
+
+bool AHomeformWorld::Save() { return !SavePath.IsEmpty() && Document.Save(SavePath); }
+
+bool AHomeformWorld::HasShell() const { const auto R = Room(); return R && FHomeformDocument::Boolean(R, TEXT("UseDefaultShell"), true); }
+
+// The floor, the back and left walls with their openings, and a ceiling seen only when walking.
+void AHomeformWorld::SyncShell()
+{
+    using D = FHomeformDocument;
+    const auto R = Room();
+    if (!HasShell()) { Forget(ShellId()); return; }
+    const FString Signature = D::ToString(R);
+    AHomeDesignItem* Actor = Actors.FindRef(ShellId()).Get();
+    if (Actor && Signatures.FindRef(ShellId()) == Signature) return;
+    if (!Actor) { Actor = GetWorld()->SpawnActor<AHomeDesignItem>(); Actors.Add(ShellId(), Actor); }
+    Signatures.Add(ShellId(), Signature);
+    const double W = D::Number(R, TEXT("Width"), 5.8) * 100, Depth = D::Number(R, TEXT("Depth"), 4.4) * 100, H = D::Number(R, TEXT("Height"), 2.8) * 100;
+    auto Colour = [&R](const TCHAR* Field, const TCHAR* Default) { return FLinearColor(FColor::FromHex(D::String(R, Field, Default))); };
+    const FLinearColor Floor = Colour(TEXT("FloorColor"), TEXT("#aa9f92")), Wall = Colour(TEXT("WallColor"), TEXT("#d7d1c8")), Ceiling = Colour(TEXT("CeilingColor"), TEXT("#eeeae4"));
+    TArray<FHomeformPart> Parts;
+    const auto FloorStyle = D::Child(R, TEXT("FloorSurface")), WallStyle = D::Child(R, TEXT("WallSurface"));
+    auto Box = [&](const FVector& Centre, const FVector& Size, const FLinearColor& Tint, bool bCeiling = false, const TSharedPtr<FJsonObject>& Style = nullptr, float Roughness = .9f)
+    {
+        FHomeformPart Part;
+        Part.MeshPath = TEXT("/Engine/BasicShapes/Cube.Cube"); Part.Tint = Tint; Part.bCeiling = bCeiling; Part.Roughness = Roughness;
+        Part.LocalTransform = FTransform(FRotator::ZeroRotator, Centre, Size / 100);
+        Dress(Part, Style);
+        Parts.Add(Part);
+    };
+    Box(FVector(0, 0, -4), FVector(W, Depth, 8), Floor, false, FloorStyle, .52f);
+    Box(FVector(0, 0, H + 3), FVector(W, Depth, 6), Ceiling, true);
+    const TArray<TSharedPtr<FJsonValue>>* Openings = nullptr;
+    R->TryGetArrayField(TEXT("Openings"), Openings);
+    for (const bool bBack : { true, false })
+    {
+        const double Length = bBack ? W : Depth;
+        struct FHole { double Left, Right, Bottom, Top; bool bWindow; };
+        TArray<FHole> Holes;
+        TArray<double> Across = { -Length / 2, Length / 2 }, Up = { 0, H };
+        if (Openings) for (const auto& Value : *Openings)
+        {
+            const auto Opening = Value ? Value->AsObject() : nullptr;
+            if (!Opening || (D::String(Opening, TEXT("Wall"), TEXT("Back")) == TEXT("Back")) != bBack) continue;
+            const bool bWindow = D::Boolean(Opening, TEXT("IsWindow"));
+            const double Width = FMath::Clamp(D::Number(Opening, TEXT("Width"), .9) * 100, 30.0, Length);
+            const double Centre = FMath::Clamp(D::Number(Opening, TEXT("Center")) * 100, -Length / 2 + Width / 2, Length / 2 - Width / 2);
+            const double Bottom = bWindow ? FMath::Clamp(D::Number(Opening, TEXT("SillHeight"), .85) * 100, 10.0, H - 40) : 0;
+            const double Top = FMath::Min(H, Bottom + FMath::Clamp(D::Number(Opening, TEXT("Height"), 2.1) * 100, 30.0, H - Bottom));
+            Holes.Add({ Centre - Width / 2, Centre + Width / 2, Bottom, Top, bWindow });
+            Across.Add(Centre - Width / 2); Across.Add(Centre + Width / 2); Up.Add(Bottom); Up.Add(Top);
+        }
+        Across.Sort(); Up.Sort();
+        for (int32 X = 0; X + 1 < Across.Num(); ++X) for (int32 Z = 0; Z + 1 < Up.Num(); ++Z)
+        {
+            const double Start = Across[X], End = Across[X + 1], Bottom = Up[Z], Top = Up[Z + 1];
+            if (End - Start < .1 || Top - Bottom < .1) continue;
+            const double MidX = (Start + End) / 2, MidZ = (Bottom + Top) / 2;
+            if (Holes.ContainsByPredicate([&](const FHole& Hole) { return MidX > Hole.Left && MidX < Hole.Right && MidZ > Hole.Bottom && MidZ < Hole.Top; })) continue;
+            if (bBack) Box(FVector(MidX, -Depth / 2, MidZ), FVector(End - Start, 8, Top - Bottom), Wall, false, WallStyle, .84f);
+            else Box(FVector(-W / 2, MidX, MidZ), FVector(8, End - Start, Top - Bottom), Wall, false, WallStyle, .84f);
+        }
+        // Window frames mark the glazed openings.
+        for (const FHole& Hole : Holes) if (Hole.bWindow)
+            for (const double Edge : { Hole.Bottom, Hole.Top - 2.5 })
+            {
+                if (bBack) Box(FVector((Hole.Left + Hole.Right) / 2, -Depth / 2, Edge + 1.25), FVector(Hole.Right - Hole.Left, 4.5, 2.5), FLinearColor(.02f, .02f, .025f));
+                else Box(FVector(-W / 2, (Hole.Left + Hole.Right) / 2, Edge + 1.25), FVector(4.5, Hole.Right - Hole.Left, 2.5), FLinearColor(.02f, .02f, .025f));
+            }
+    }
+    const auto Item = MakeShared<FJsonObject>();
+    Item->SetStringField(TEXT("Id"), ShellId()); Item->SetStringField(TEXT("Kind"), TEXT("room"));
+    Item->SetNumberField(TEXT("X"), D::Number(R, TEXT("CenterX"))); Item->SetNumberField(TEXT("Z"), D::Number(R, TEXT("CenterZ")));
+    Item->SetNumberField(TEXT("Y"), 0); Item->SetNumberField(TEXT("Rotation"), 0);
+    Item->SetNumberField(TEXT("Width"), W / 100); Item->SetNumberField(TEXT("Depth"), Depth / 100); Item->SetNumberField(TEXT("Height"), H / 100);
+    Actor->BuildParts(Item, Parts, AHomeDesignItem::SizeOf(Item));
+    Actor->SetCeilingsVisible(bCeilings);
+}
 
 void AHomeformWorld::SetBakedActive(FBaked& Entry, bool bActive)
 {
@@ -205,6 +408,10 @@ void AHomeformWorld::SetBakedActive(const FString& Id, bool bActive)
 bool AHomeformWorld::MatchesBaked(const TSharedPtr<FJsonObject>& Item, const TArray<FHomeformBox>& Boxes) const
 {
     const FString Id = FHomeformDocument::String(Item, TEXT("Id"));
+    // The pre-built blocks carry the original colours only; a recoloured or textured piece is drawn afresh.
+    if (!FHomeformDocument::String(FHomeformDocument::Child(Item, TEXT("Surface")), TEXT("Material")).IsEmpty()) return false;
+    const FString Colour = FHomeformDocument::String(Item, TEXT("Color"));
+    if (Baked.ContainsByPredicate([&](const FBaked& Entry) { return Entry.SourceId == Id && !Entry.Color.IsEmpty() && !Entry.Color.Equals(Colour, ESearchCase::IgnoreCase); })) return false;
     int32 Count = 0;
     for (const FBaked& Entry : Baked) if (Entry.SourceId == Id) ++Count;
     if (Count == 0 || Count != Boxes.Num()) return false;
@@ -226,30 +433,41 @@ void AHomeformWorld::Forget(const FString& Id)
 {
     if (auto* Actor = Actors.FindRef(Id).Get()) Actor->Destroy();
     Actors.Remove(Id); Signatures.Remove(Id);
+    if (!Document.Find(Id)) BakedOnly.Remove(Id);
 }
 
 void AHomeformWorld::SyncObject(const TSharedPtr<FJsonObject>& Item)
 {
     const FString Id = FHomeformDocument::String(Item, TEXT("Id"));
+    bool bBaked = false;
     if (IsBoxy(Item))
     {
-        TArray<FHomeformBox> Boxes;
+        TArray<FHomeformBox> Boxes, Extras;
         BoxesOf(Item, RoomHeight(), Boxes);
-        if (MatchesBaked(Item, Boxes)) { SetBakedActive(Id, true); Forget(Id); return; }
-        SetBakedActive(Id, false);
+        bBaked = MatchesBaked(Item, Boxes);
+        SetBakedActive(Id, bBaked);
+        if (bBaked) BakedOnly.Add(Id); else BakedOnly.Remove(Id);
+        if (bBaked)
+        {
+            // The pre-built blocks are the walls; only a door's panels or a window's bar still need an actor.
+            ExtrasOf(Item, Extras);
+            if (Extras.IsEmpty()) { Forget(Id); return; }
+        }
     }
     // A model's look also depends on which packs are installed.
-    const FString Signature = FHomeformDocument::ToString(Item) + FString::FromInt(CatalogRevision);
+    FString Signature = FHomeformDocument::ToString(Item) + FString::FromInt(CatalogRevision) + (bBaked ? TEXT("B") : TEXT(""));
+    // A seated person is posed to fit their seat.
+    if (const auto Seat = SeatOf(Item)) Signature += FHomeformDocument::ToString(Seat);
     AHomeDesignItem* Actor = Actors.FindRef(Id).Get();
     if (Actor && Signatures.FindRef(Id) == Signature) { Actor->Data = Item; return; }
     if (!Actor) { Actor = GetWorld()->SpawnActor<AHomeDesignItem>(); Actors.Add(Id, Actor); }
     Signatures.Add(Id, Signature);
-    BuildVisual(Actor, Item);
+    BuildVisual(Actor, Item, bBaked);
     Actor->SetCeilingsVisible(bCeilings);
     Actor->SetShown(Id != WalkerId);
 }
 
-void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonObject>& Item)
+void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonObject>& Item, bool bExtrasOnly)
 {
     const FString Kind = FHomeformDocument::String(Item, TEXT("Kind"));
     if (Kind == TEXT("model"))
@@ -275,7 +493,8 @@ void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonO
     if (IsBoxy(Item) || Kind == TEXT("light") || Kind == TEXT("lightstrip"))
     {
         TArray<FHomeformBox> Boxes;
-        BoxesOf(Item, RoomHeight(), Boxes);
+        if (!bExtrasOnly) BoxesOf(Item, RoomHeight(), Boxes);
+        ExtrasOf(Item, Boxes);
         if (Kind == TEXT("light") || Kind == TEXT("lightstrip"))
         {
             // A plain fixture body; the light source itself comes from the item's lighting fields.
@@ -289,19 +508,33 @@ void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonO
         {
             FHomeformPart Part;
             Part.MeshPath = Cube;
-            Part.MaterialPath = FString::Printf(TEXT("/Game/B09/Materials/M_%s.M_%s"), *Box.Material, *Box.Material);
             Part.LocalTransform = FTransform(FRotator::ZeroRotator, Box.Local, Box.Size / 100);
             Part.bCeiling = Box.Material == TEXT("Ceiling");
+            // The piece's own colour and finish; frames, lamp bodies and a floor's ceiling keep their prepared material.
+            const bool bOwn = Box.Material == TEXT("Wall") || Box.Material == TEXT("Floor") || Box.Material == TEXT("Outdoor") || Box.Material == TEXT("Cabinet")
+                || (Box.Material == TEXT("Ceiling") && Kind == TEXT("ceilingpanel"));
+            if (bOwn)
+            {
+                Part.Tint = Color;
+                Part.Roughness = Box.Material == TEXT("Floor") ? .52f : Box.Material == TEXT("Cabinet") ? .58f : Box.Material == TEXT("Wall") ? .84f : .9f;
+                Dress(Part, HasSurface(Item) ? FHomeformDocument::Child(Item, TEXT("Surface")) : nullptr);
+            }
+            else if (Box.Material == TEXT("Glass")) { Part.MaterialPath = TEXT("/Game/Homeform/Materials/M_Glass.M_Glass"); Part.bGlass = true; }
+            else Part.MaterialPath = FString::Printf(TEXT("/Game/B09/Materials/M_%s.M_%s"), *Box.Material, *Box.Material);
             Parts.Add(Part);
         }
     }
     else if (Kind == TEXT("person"))
     {
-        // Head, shoulders and legs are enough to read scale and facing in the plan.
-        const double Head = FMath::Min(W, H * .13);
-        Shape(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), FVector(0, 0, H * .425), FVector(W, D, H * .85), Color);
-        Shape(TEXT("/Engine/BasicShapes/Sphere.Sphere"), FVector(0, 0, H - Head / 2), FVector(Head), FLinearColor(.78f, .62f, .5f));
-        Shape(Cube, FVector(0, D * .5, H * .93), FVector(Head * .25, Head * .5, Head * .2), FLinearColor(.78f, .62f, .5f));
+        // The prepared figures are 57.83 x 32.42 x 170 cm standing, centred on their bounds; the standing one's own origin is 4.1 cm behind that centre.
+        FHomeformPart Part;
+        if (SeatedPose(Item, Part.LocalTransform)) Part.MeshPath = TEXT("/Game/Homeform/People/Seated/SM_Suit170_Seated.SM_Suit170_Seated");
+        else
+        {
+            Part.MeshPath = TEXT("/Game/Homeform/People/Standing/SM_Suit170_Standing.SM_Suit170_Standing");
+            Part.LocalTransform = FTransform(FRotator::ZeroRotator, FVector(0, 4.1 * D / 32.42, 0), FVector(W / 57.83, D / 32.42, H / 170));
+        }
+        Parts.Add(Part);
     }
     else if (Kind == TEXT("sofa"))
     {
@@ -347,12 +580,15 @@ void AHomeformWorld::SyncItem(const FString& Id)
 void AHomeformWorld::Sync()
 {
     TSet<FString> Ids;
+    SyncSeated();
     for (const auto& Value : Document.Items())
     {
         const auto Item = Value->AsObject();
         Ids.Add(FHomeformDocument::String(Item, TEXT("Id")));
         SyncObject(Item);
     }
+    SyncShell();
+    if (HasShell()) Ids.Add(ShellId());
     TArray<FString> Existing;
     Actors.GetKeys(Existing);
     for (const FString& Id : Existing) if (!Ids.Contains(Id)) Forget(Id);
@@ -379,6 +615,17 @@ void AHomeformWorld::RefreshPacks()
 {
     Installed.Reset();
     for (const FHomeformPack& Pack : Packs.Latest())
+    {
+#if !WITH_EDITOR
+        // A pack may bring its models already prepared, as a pak beside its catalogue.
+        const FString Pak = Pack.Directory / TEXT("prepared.pak"), List = Pack.Directory / TEXT("prepared.json");
+        if (!MountedPaks.Contains(Pak) && FPaths::FileExists(Pak) && FPaths::FileExists(List) && FCoreDelegates::MountPak.IsBound() && FCoreDelegates::MountPak.Execute(Pak, 100))
+        {
+            FString Ignored;
+            MountedPaks.Add(Pak);
+            Catalog.Load(List, Ignored, true);
+        }
+#endif
         for (const FHomeformPackModel& Model : Pack.Models)
         {
             FHomeformCatalogEntry Entry;
@@ -390,6 +637,7 @@ void AHomeformWorld::RefreshPacks()
             if (const auto* Prepared = bPreferPackFiles ? nullptr : Catalog.Find(Entry.Id)) { Entry.MeshPath = Prepared->MeshPath; Entry.MeshSize = Prepared->Size; Entry.SHA1 = Prepared->SHA1; }
             Installed.Add(Entry);
         }
+    }
     Installed.Sort([](const FHomeformCatalogEntry& A, const FHomeformCatalogEntry& B) { return A.Name < B.Name; });
     ++CatalogRevision;
 }
@@ -400,7 +648,12 @@ TArray<FHomeformPack> AHomeformWorld::BundledPacks() const
     if (bBundledRead) return Bundled;
     TArray<FHomeformPack>& Result = Bundled;
     bBundledRead = true;
+#if WITH_EDITOR
     const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("SourceAssets/model-packs"));
+#else
+    // Packaging copies the published packs here.
+    const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Homeform/Packs"));
+#endif
     TArray<FString> Names;
     IFileManager::Get().FindFiles(Names, *(Folder / TEXT("*")), false, true);
     Names.Sort();
@@ -484,7 +737,8 @@ TSharedPtr<FJsonObject> AHomeformWorld::NewBuiltinItem(const FString& Kind, cons
     else if (Kind == TEXT("cabinet")) Size = FVector(1.8, .6, .9);
     else if (Kind == TEXT("sink") || Kind == TEXT("cooktop")) Size = FVector(.9, .6, .9);
     else if (Kind == TEXT("fridge")) Size = FVector(.7, .7, 1.9);
-    else if (Kind == TEXT("wall") || Kind == TEXT("doorway") || Kind == TEXT("windowwall")) Size = FVector(2.4, .12, Ceiling);
+    else if (Kind == TEXT("wall") || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor")) Size = FVector(2.4, .12, Ceiling);
+    else if (Kind == TEXT("column")) Size = FVector(.5, .5, Ceiling);
     else if (Kind == TEXT("light")) Size = FVector(.24, .24, Ceiling);
     else if (Kind == TEXT("lightstrip")) Size = FVector(2, .035, .03);
     else if (Kind == TEXT("person")) Size = FVector(.56, .32, 1.7);
@@ -497,7 +751,8 @@ TSharedPtr<FJsonObject> AHomeformWorld::NewBuiltinItem(const FString& Kind, cons
     Item->SetNumberField(TEXT("Rotation"), 0);
     Item->SetNumberField(TEXT("Width"), Size.X); Item->SetNumberField(TEXT("Depth"), Size.Y); Item->SetNumberField(TEXT("Height"), Size.Z);
     FString Color = Kind == TEXT("person") ? TEXT("#161c24") : TEXT("#9fac9f");
-    if (Kind == TEXT("wall") || Kind == TEXT("doorway") || Kind == TEXT("windowwall")) Color = FHomeformDocument::String(Room(), TEXT("WallColor"), Color);
+    if (Kind == TEXT("wall") || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor")) Color = FHomeformDocument::String(Room(), TEXT("WallColor"), Color);
+    else if (Kind == TEXT("column")) Color = TEXT("#8d9186");
     else if (Kind == TEXT("floorzone")) Color = FHomeformDocument::String(Room(), TEXT("FloorColor"), Color);
     else if (Kind == TEXT("ceilingpanel")) Color = FHomeformDocument::String(Room(), TEXT("CeilingColor"), Color);
     Item->SetStringField(TEXT("Color"), Color);
@@ -511,6 +766,7 @@ TSharedPtr<FJsonObject> AHomeformWorld::NewBuiltinItem(const FString& Kind, cons
     }
     if (Kind == TEXT("windowwall")) { Item->SetNumberField(TEXT("OpeningWidth"), 1.2); Item->SetNumberField(TEXT("OpeningHeight"), 1.1); Item->SetNumberField(TEXT("SillHeight"), .85); }
     if (Kind == TEXT("doorway")) { Item->SetNumberField(TEXT("OpeningWidth"), .9); Item->SetNumberField(TEXT("OpeningHeight"), 2.1); }
+    if (Kind == TEXT("slidingdoor")) { Item->SetNumberField(TEXT("OpeningWidth"), 1.8); Item->SetNumberField(TEXT("OpeningHeight"), FMath::Min(2.2, Ceiling - .1)); Item->SetNumberField(TEXT("SlideAmount"), 0); }
     return Item;
 }
 
@@ -583,13 +839,13 @@ void AHomeformWorld::BuildWorkspace()
     Workspace->SetActorHiddenInGame(true);
 }
 
-void AHomeformWorld::SetWorkspace(bool bVisible, float Glow)
+void AHomeformWorld::SetWorkspace(bool bVisible, float Glow, bool bFromAbove)
 {
     if (!Workspace) return;
     Workspace->SetActorHiddenInGame(!bVisible);
     // Seen from far above, the engine's occlusion test can drop the ground for a while;
     // the drawing views show one flat at a time, so they do without it.
-    if (auto* Occlusion = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AllowOcclusionQueries"))) Occlusion->Set(bVisible ? 0 : 1, ECVF_SetByCode);
+    if (auto* Occlusion = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AllowOcclusionQueries"))) Occlusion->Set(bVisible && bFromAbove ? 0 : 1, ECVF_SetByCode);
     for (UMaterialInstanceDynamic* Material : WorkspaceMaterials) if (Material) Material->SetScalarParameterValue(TEXT("Glow"), Glow);
 }
 
@@ -614,6 +870,13 @@ bool AHomeformWorld::FloorBounds(FBox2D& Out) const
             Everything += FVector2D(Points[Index]);
             if (bFloor) Floors += FVector2D(Points[Index]);
         }
+    }
+    if (HasShell())
+    {
+        const auto R = Room();
+        const FVector2D Centre(FHomeformDocument::Number(R, TEXT("CenterX")) * 100, FHomeformDocument::Number(R, TEXT("CenterZ")) * 100);
+        const FVector2D Half(FHomeformDocument::Number(R, TEXT("Width"), 5.8) * 50, FHomeformDocument::Number(R, TEXT("Depth"), 4.4) * 50);
+        Floors += Centre - Half; Floors += Centre + Half;
     }
     Out = Floors.bIsValid ? Floors : Everything;
     return Out.bIsValid;
@@ -647,6 +910,6 @@ int32 AHomeformWorld::BakedActive() const { return Baked.FilterByPredicate([](co
 int32 AHomeformWorld::RuntimeStructures() const
 {
     int32 Count = 0;
-    for (const auto& Pair : Actors) if (Pair.Value && IsBoxy(Pair.Value->Data)) ++Count;
+    for (const auto& Pair : Actors) if (Pair.Value && IsBoxy(Pair.Value->Data) && !BakedOnly.Contains(Pair.Key)) ++Count;
     return Count;
 }

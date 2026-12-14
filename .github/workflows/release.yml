@@ -1,0 +1,81 @@
+# Publishes what the application's own update window looks for:
+#   tag vX.Y.Z                 -> Homeform-Windows.zip (+ .sha256)
+#   tag models-<slug>-vX.Y.Z   -> homeform-<slug>-X.Y.Z.zip (+ .sha256)
+#
+# Unreal Engine cannot be installed on GitHub's hosted runners, so this needs a
+# self-hosted Windows runner labelled "unreal" with Unreal Engine 5.9, Visual
+# Studio 2022 (Game development with C++) and the GitHub CLI (gh).
+# Set the repository variable UE_ROOT to the engine folder if it is not in one
+# of the usual places (see Scripts/package.ps1).
+#
+# Not yet run: written alongside the scripts it calls, which are run by hand.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'models-*-v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  application:
+    if: startsWith(github.ref_name, 'v')
+    runs-on: [self-hosted, windows, unreal]
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag against the project version
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Config/DefaultGame.ini -Pattern '^ProjectVersion=(.+)$').Matches[0].Groups[1].Value.Trim()
+          if ("v$version" -ne '${{ github.ref_name }}') { throw "Tag ${{ github.ref_name }} does not match ProjectVersion $version in Config/DefaultGame.ini." }
+      - name: Package
+        shell: pwsh
+        run: |
+          $arguments = @{ Configuration = 'Development' }
+          if ('${{ vars.UE_ROOT }}') { $arguments.EngineRoot = '${{ vars.UE_ROOT }}' }
+          ./Scripts/package.ps1 @arguments
+      - name: Check the packaged application starts
+        shell: pwsh
+        run: |
+          $exe = 'Saved/Packaged/Windows/HomeformB09/Binaries/Win64/HomeformB09.exe'
+          & $exe -HomeformPackagedSmoke -RenderOffscreen -ResX=1280 -ResY=720 -unattended -nosplash | Out-Null
+          $log = Get-Content 'Saved/Packaged/Windows/HomeformB09/Saved/Logs/HomeformB09.log'
+          $log | Select-String 'HOMEFORM_PACKAGED'
+          if (!($log | Select-String 'HOMEFORM_PACKAGED_READY .*failures=0')) { throw 'The packaged application failed its start-up check.' }
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create '${{ github.ref_name }}' Saved/Release/Homeform-Windows.zip Saved/Release/Homeform-Windows.zip.sha256 --title 'Homeform ${{ github.ref_name }}' --generate-notes
+
+  pack:
+    if: startsWith(github.ref_name, 'models-')
+    runs-on: [self-hosted, windows, unreal]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the pack
+        id: build
+        shell: pwsh
+        run: |
+          if ('${{ github.ref_name }}' -notmatch '^models-([a-z0-9-]+)-v(\d+\.\d+\.\d+)$') { throw 'Unexpected tag.' }
+          $id = 'homeform-' + $Matches[1]; $version = $Matches[2]
+          $folder = Get-ChildItem SourceAssets/model-packs -Directory | Where-Object {
+              $catalog = Join-Path $_.FullName 'catalog.json'
+              (Test-Path $catalog) -and ((Get-Content $catalog -Raw -Encoding UTF8 | ConvertFrom-Json).id -eq $id)
+          } | Select-Object -First 1
+          if (!$folder) { throw "No pack with id $id in SourceAssets/model-packs." }
+          if ((Get-Content (Join-Path $folder.FullName 'catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version -ne $version) { throw "Tag version $version does not match the pack's catalog.json." }
+          $arguments = @{ Pack = $folder.Name }
+          if ('${{ vars.UE_ROOT }}') { $arguments.EngineRoot = '${{ vars.UE_ROOT }}' }
+          ./Scripts/build_pack.ps1 @arguments
+          "zip=Saved/Release/$id-$version.zip" >> $env:GITHUB_OUTPUT
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create '${{ github.ref_name }}' '${{ steps.build.outputs.zip }}' '${{ steps.build.outputs.zip }}.sha256' --title '${{ github.ref_name }}' --notes 'Object pack. Install it from the update window inside the application.'

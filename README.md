@@ -1,6 +1,6 @@
-# Homeform B09F14 — Unreal / Lumen 原型
+# Homeform Studio — Unreal 版
 
-此為獨立的 Unreal Engine 5.9 居家設計遊戲 repository，由 Godot 版 Homeform 移植。開啟後是平面圖，操作方式沿用 Godot 版：平面圖／3D／人物視角三種視圖、滑鼠跟隨放置、分類目錄，以及以「物件套件」安裝家具。進度與已知限制請見 [MIGRATION.md](MIGRATION.md) 與 [DEVELOPMENT.md](DEVELOPMENT.md)。
+以 Unreal Engine 5.9 製作的居家設計程式，由 Godot 版 Homeform 移植而來，之後獨立維護。開啟後是平面圖：平面圖／3D／人物視角三種視圖、滑鼠跟隨放置、分類目錄，家具以「物件套件」安裝。與 Godot 版的逐項對照見 [FEATURE-INVENTORY.md](FEATURE-INVENTORY.md)，開發紀錄見 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
 ## 啟動
 
@@ -12,25 +12,35 @@
 .\Start-B09.ps1
 ```
 
-腳本先編譯，首次自動生成地圖，然後開啟可玩的視窗。引擎會依序在 `F:\Epic\UE_5.9`、`%USERPROFILE%\Epic Games\UE_5.9`、`%ProgramFiles%\Epic Games\UE_5.9` 尋找。其他位置可用 `-EngineRoot` 指定。`-EditorOnly` 開啟編輯器；`-BuildScene` 依 JSON 重新生成地圖（會取代生成地圖內的手動修改，請先備份）；`-Package` 打包至 `Saved\Packaged`。
+腳本先編譯，首次自動生成地圖，然後開啟視窗。引擎會依序在 `F:\Epic\UE_5.9`、`%USERPROFILE%\Epic Games\UE_5.9`、`%ProgramFiles%\Epic Games\UE_5.9` 尋找，其他位置用 `-EngineRoot` 指定。`-EditorOnly` 開啟編輯器；`-BuildScene` 依 JSON 重新生成地圖；`-Package` 打包（見「打包與發佈」）。
 
-也可以開啟 `HomeformB09.uproject`，在 `/Game/B09/Maps/B09F14` 按 Play。`SceneBuilder.uproject` 僅供不含 C++ 的編輯器場景生成，遊戲請開啟主專案。
+## 專案
 
-## 操作
+左上角「新增／開啟／儲存／另存」。
 
-啟動後為平面圖。左上角三個分頁切換視圖。
+| 操作 | 功能 |
+| --- | --- |
+| 新增 | 空白房間、B9 範例平面圖、B03F07 平面圖 |
+| 開啟 (Ctrl+O) | 選一份 `.homeform.json` |
+| 儲存 (Ctrl+S) | 存回開啟的檔案；內建範例第一次儲存會存到 `Projects` 資料夾，不覆寫範例 |
+| 另存 (Ctrl+Shift+S) | 選位置與檔名 |
+
+有未儲存的修改時，換專案或關閉視窗前會先詢問。下次啟動會回到上次開啟的專案。右下「專案」可以改專案名稱。
+
+沒有選取物件時，右側顯示房間：空白房間可改寬、深、天花板高（全高的牆跟著調整）、地板與牆面的顏色及材質，並可在後牆、左牆加門洞或窗戶。
+
+## 視圖與操作
 
 | 視圖 | 說明 |
 | --- | --- |
-| 平面圖 | 正上方俯視（正交），40 m 地面與 1 m 格線 |
+| 平面圖 | 正上方俯視，40 m 地面與 1 m 格線；地板區域的備註文字顯示在圖上 |
 | 3D | 可旋轉的剖面視角（天花板隱藏） |
 | 人物視角 | 以放在場景裡的人物眼睛高度行走 |
-
-### 平面圖／3D
 
 | 操作 | 功能 |
 | --- | --- |
 | 左鍵點選／拖曳 | 選取／在地面移動 |
+| 拖曳箭頭（選取解除凍結的結構，或空白房間本身） | 地板區域調寬、深；牆、門、窗調長度，在 3D 另可調高度。另一側固定不動。家具的尺寸在右側輸入 |
 | 中鍵拖曳、滾輪 | 平移、縮放（WASD 也可平移） |
 | 右鍵拖曳 | 旋轉視角（僅 3D） |
 | Home | 回到房間 |
@@ -38,23 +48,53 @@
 | Q / E | 旋轉 15° |
 | Delete、Ctrl+D | 刪除、複製 |
 | Ctrl+Z / Ctrl+Y | 復原／重做 |
-| Ctrl+S | 儲存到 `Saved\Projects`（不覆寫開啟的原檔） |
 | K、U | 鎖定選取物件、凍結／解除結構 |
 | F、M、N | 選取燈具開關、燈具總開關、日光／夜間 |
+| B | 漫遊照明：一般補光／僅燈光 |
 | G | 畫質：標準／高畫質（Lumen 全域光與反射），會記住 |
 
-放置：在左側目錄點選物件後，半透明預覽跟著滑鼠，左鍵放下，右鍵／Esc 取消。目錄分為結構、家具（椅子、沙發、床、桌子、架子、收納櫃、地毯、其他配件，可收合）、廚房、燈光、人物，可用名稱搜尋。
+結構預設凍結；凍結時點擊會穿過牆與地板選到後面的家具，要選結構請用左側「物件」分頁。
+
+### 左側三個分頁
+
+- **目錄**：結構（地板區域、天花板、牆、柱子、門、拉門、窗）、家具、廚房、燈光、人物，可收合與搜尋。點選後半透明預覽跟著滑鼠，左鍵放下，右鍵／Esc 取消。
+- **物件**：場景裡所有物件，依所在房間（地板區域）分組，可篩選；點一下就選取並把鏡頭帶過去。
+- **燈源**：所有燈具的開關清單，上方是總開關與「僅燈光照明」。燈具可在右側取名（開關名稱）。
+
+### 右側屬性
+
+選取物件後可編輯：名稱、寬深高、離地高度、旋轉、平面位置 X／Z，以及依物件種類出現的欄位。
+
+| 物件 | 欄位 |
+| --- | --- |
+| 結構、內建家具 | 顏色（#RRGGBB）；牆、地板、柱子另可選材質、紋理寬／長、紋理方向 |
+| 地板區域 | 平面圖備註、是否為室外（不加天花板） |
+| 門、窗、拉門 | 開口寬、開口高；窗另有窗台高、下方固定玻璃高；拉門有開啟程度（-100% 到 100%，正負代表往哪一側開） |
+| 燈具 | 開關、開關名稱、亮度、色溫、照射範圍、是否投射陰影；燈條另有燈珠密度、每公尺流明、調光，並顯示總燈珠數與總流明 |
+| 吊燈 | 吊線長度、燈罩直徑、吊掛高度（加長吊線時燈罩大小不變） |
+| 套件家具 | 類型、可以坐、座面高、座面寬、椅背傾角、作為燈具、可放在桌面／檯面上 |
+| 人物 | 坐到最近的座位／站起來 |
+
+**距牆淨距**：選取家具時，場景中畫出四個方向到最近牆面的距離；右側可直接輸入數值把家具移到那個距離（0 是貼牆，負值代表重疊）。
+
+選取燈具時，場景中會標出實際光源的位置。
+
+### 材質
+
+隨程式附「白色粉刷牆面」與「白色瓷磚・無縫連續面」兩種材質，依實際尺寸鋪貼（紋理寬／長以公分計）。專案裡若指定了沒有安裝的材質，設定會保留並標示「材質包未安裝」。目前不能在程式裡另外安裝材質包；新材質隨主程式更新提供。
 
 ### 物件套件
 
-家具來自套件，格式與 Godot 版相同（`catalog.json`，`format: homeform-model-pack-v1`，模型為 GLB）。目錄下方：
+家具來自套件（`catalog.json`，`format: homeform-model-pack-v1`，模型為 GLB）。目錄下方：
 
-- 「可安裝的套件」列出隨專案附帶的套件（`SourceAssets\model-packs`），按「安裝」。
+- 「可安裝的套件」列出隨程式附帶的套件，按「安裝」。
 - 「從檔案安裝套件…」可選套件 ZIP，或套件資料夾裡的 `catalog.json`。
-- 安裝前會顯示名稱、版本、物件數量與安裝位置；確認後才寫入 `Saved\model-packs\<id>\<版本>`。
+- 安裝前會顯示名稱、版本、物件數量與安裝位置；確認後才寫入 `model-packs\<id>\<版本>`。
 - 「已安裝的物件套件」可移除（需按兩次確認）。已放在場景裡的家具不會被刪除。
 
-隨附套件的模型已預先轉成 Unreal 網格；其他套件的 GLB 在執行時直接載入（只取基本色貼圖，且沒有 Lumen 距離場，間接光較粗略）。
+套件、專案與設定存放的位置：打包後的程式放在程式所在資料夾（`model-packs`、`Projects`），開發執行時放在 `Saved`。
+
+隨附套件的模型已預先轉成 Unreal 網格。套件 ZIP 若帶有 `prepared.pak` 與 `prepared.json`（由 `Scripts\build_pack.ps1` 產生），打包後的程式會直接使用裡面預先轉好的模型；沒有的話就在執行時讀 GLB（只取基本色貼圖，且沒有 Lumen 距離場，間接光較粗略）。
 
 ### 人物視角
 
@@ -66,36 +106,70 @@
 | 左鍵點地板 | 自動繞過家具走到該處 |
 | 右鍵拖曳 | 轉動視角 |
 | X | 坐到最近的座椅／起身 |
-| Esc | 回到平面圖，人物留在走到的位置 |
+| B | 一般補光／僅燈光 |
+| Esc | 回到平面圖，人物留在走到的位置；坐著離開時人物留在座位上 |
 
-結構預設凍結。解除後修改的牆、地板會改用執行時方塊重建，原本的預建網格隱藏；復原後自動換回。啟動時若 `Saved\Projects\B9.homeform.json` 存在會優先載入，也可用 `-HomeformProject=<路徑>` 指定專案。
+關著的拉門會擋住人物，把「開啟程度」調開才能通過。
 
-房間預設是空的，沒有內建燈具（原本客廳天花板的燈槽已移除）；光線來自放進去的燈具與日光（N）。修改 `SourceAssets\Projects\B9.homeform.json` 後，要執行 `.\Start-B09.ps1 -BuildScene` 與 `python Scripts\prepare_runtime.py` 重建地圖與執行時資料。
+**漫遊照明**：「一般補光」時，鏡頭帶一盞不投影的柔光，沒放燈的房間也看得清楚；「僅燈光」時只有放進去的燈具與日光，用來看實際的燈光效果。下照式吊燈打到地板、桌面後的反彈由 Lumen 計算，需在「高畫質」才有。
 
-下照式吊燈的光打到地板、桌面後的反彈由 Lumen 計算，需在「高畫質」才有；「標準」只有直接照到的地方會亮。
+## 線上更新
 
-## 照明做法
+右下「檢查更新」會向 `github.com/TurtleGods/HomeDesignUnreal` 的 Releases 查詢，列出比目前新的主程式與物件套件，以及尚未安裝的套件。每個下載都先驗證 SHA-256 才會安裝。
 
-客餐廳設四段上照燈槽，遮光底板與側唇為實體幾何，Rect Light 朝上照天花板，使用 Lumen 軟體光線追蹤計算反彈，沒有用隱藏點光源填亮房間。Rect Light 的亮度採流明；數值僅供視覺原型，未做照度校正。
+- 物件套件：下載後直接安裝，不必重新啟動。
+- 主程式：下載並驗證後，由獨立的更新器解開、等程式關閉、換掉主程式的檔案（`HomeformB09.exe`、`Engine`、`HomeformB09\Binaries`、`HomeformB09\Content`）再重新啟動。新版若在 4 分鐘內沒有正常啟動，會自動還原成舊版。專案、已安裝的套件與設定不會被動到。舊版保留一份在程式旁的 `.homeform-backup-…` 資料夾。
 
-建築以獨立靜態網格方塊生成，使用專案內的距離場網格，適用 Lumen 軟體追蹤。無需 RTX，但需要支援 DX12/SM6 的顯卡。所有建築尺寸從公尺轉成公分，座標採 `Unreal(X,Y,Z)=Godot(X,Z,Y)*100`，旋轉方向同步轉換。
+發佈的標籤與附件名稱必須符合：
 
-門保持開口；窗戶只有窗框，尚未加玻璃與開門動畫。天花板依室內地板區塊生成。燈槽為本原型新增設計，並非原始 CAD 的既定裝潢。牆地材質是原配色的 PBR 材質，沒有宣稱重現所有原材質紋理。尚未移植 Godot 的自訂材質 shader、家具擺放、存檔及模型套件。
+| 內容 | 標籤 | 附件 |
+| --- | --- | --- |
+| 主程式 | `vX.Y.Z`（與 `Config\DefaultGame.ini` 的 `ProjectVersion` 相同） | `Homeform-Windows.zip`、`Homeform-Windows.zip.sha256` |
+| 物件套件 | `models-<slug>-vX.Y.Z`（套件 id 為 `homeform-<slug>`） | 唯一的一個套件 ZIP 與同名 `.sha256` |
 
-## 驗證與重建
+草稿與預先發行版會被略過。Repository 必須是公開的（程式裡不放任何憑證）。
 
-```powershell
-& 'F:\Epic\UE_5.9\Engine\Binaries\ThirdParty\Python3\3.13\Win64\python.exe' Scripts\check_geometry.py
-```
-
-場景生成日誌在 `Saved\Logs`，成功標記為 `B09_SCENE_BUILD_OK`，幾何摘要在 `Saved\scene-manifest.json`。
-
-本機已完成 Development Editor C++ 編譯與實際遊戲啟動，使用 Unreal 5.9、Visual Studio 14.44.35230、Windows SDK 10.0.26100、RX 480 8GB。建築檢查驗證 152 個區塊的 Unreal 實際位置與包圍盒、所有門窗開口，以及四個燈槽光源朝向。自動遊戲檢查另有地板碰撞斷言，並輸出燈槽暖光、GI 關閉、全關燈、日光、冷白光的截圖。
-
-遊戲自動檢查可用以下指令重跑，約 90 秒後自動關閉：
+## 打包與發佈
 
 ```powershell
-& 'F:\Epic\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' "$PWD\HomeformB09.uproject" /Game/B09/Maps/B09F14 -game -RenderOffscreen -B09Smoke -windowed -ResX=1280 -ResY=800 -unattended
+# 打包 Windows 版，並產生 Saved\Release\Homeform-Windows.zip 與 .sha256
+.\Scripts\package.ps1
+
+# 產生一個物件套件的發佈檔（含預先轉好的模型）：Saved\Release\homeform-<slug>-<版本>.zip 與 .sha256
+.\Scripts\build_pack.ps1 -Pack lounge
 ```
 
-日誌完成標記為 `B09_SMOKE_COMPLETE`，截圖在 `Saved\Screenshots`。把 `-B09Smoke` 換成 `-HomeformDesignSmoke` 可檢查佈置流程（放置、移動、鎖定、改牆與復原、複製刪除、存讀檔、坐下起身），完成標記為 `HOMEFORM_DESIGN_SMOKE_COMPLETE failures=0`。這些是功能與畫面檢查，並非照度校正或正式效能基準測試。
+打包出來的程式在 `Saved\Packaged\Windows`，可以整個資料夾複製到別處執行。打包後的自我檢查：
+
+```powershell
+& .\Saved\Packaged\Windows\HomeformB09\Binaries\Win64\HomeformB09.exe -HomeformPackagedSmoke -RenderOffscreen -ResX=1280 -ResY=720 -unattended
+```
+
+結果寫在 `Saved\Packaged\Windows\HomeformB09\Saved\Logs\HomeformB09.log`，成功標記為 `HOMEFORM_PACKAGED_READY … failures=0`。
+
+`.github\workflows\release.yml` 會在推送上述標籤時自動打包並建立 Release。Unreal 無法安裝在 GitHub 提供的執行機上，所以它需要一台自架的 Windows 執行機（標籤 `unreal`）；這個流程目前**尚未實際跑過**。
+
+macOS：程式裡已加入 Mac 的路徑與更新器分支，但這台機器無法編譯或驗證，狀態見 [FEATURE-INVENTORY.md](FEATURE-INVENTORY.md)。
+
+## 資料與重建
+
+- 平面圖來源在 `SourceAssets\Projects`。修改 `B9.homeform.json` 後要執行 `.\Start-B09.ps1 -BuildScene` 與 `python Scripts\prepare_runtime.py` 重建地圖與執行時資料。B9 的 152 個結構區塊預先建在地圖裡（有距離場，Lumen 品質最好）；其他專案與被修改過的結構在執行時用方塊建立。
+- 模型、材質、人物的轉檔腳本在 `Scripts`（`import_catalog.py`、`import_materials.py`、`import_person.py`、`build_runtime_materials.py`），用法見 [DEVELOPMENT.md](DEVELOPMENT.md)。
+- 座標：`Unreal(X,Y,Z)=Godot(X,Z,Y)*100`（公尺轉公分），旋轉方向同步轉換。
+
+## 自動檢查
+
+```powershell
+$editor = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
+
+# 佈置流程（放置、編輯、專案、材質、門窗、人物、套件）：完成標記 HOMEFORM_DESIGN_SMOKE_COMPLETE failures=0，截圖在 Saved\Screenshots
+& $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1600 -ResY=900 -HomeformDesignSmoke -unattended
+
+# 資料層與更新邏輯的單元測試
+& $editor "$PWD\HomeformB09.uproject" '-ExecCmds=Automation RunTests Homeform.Document; Quit' -nullrhi -unattended
+
+# 執行時模型測試：完成標記 HOMEFORM_MODEL_SMOKE_COMPLETE
+& $editor "$PWD\HomeformB09.uproject" /Game/B09/Maps/B09F14 -game -RenderOffscreen -HomeformModelSmoke -ResX=1280 -ResY=800 -unattended
+```
+
+這些是功能與畫面檢查，不是照度校正或效能基準。滑鼠拖曳、檔案對話框等真人操作沒有自動檢查。
