@@ -1,0 +1,9 @@
+{
+  "id": "rug-blue-black-striped-60x90",
+  "name": "藍黑條紋短毛地毯 60 × 90 cm",
+  "dimensions_m": [0.90, 0.008, 0.60],
+  "reference": "User-provided rug photo: blue/ivory vertical stripes above black/ivory horizontal stripes with a black border",
+  "accuracy": "Independent pattern approximation. Thickness was not supplied; 8 mm is an editable visual estimate. Width/length use the photo's landscape orientation.",
+  "construction": {"kind": "small-rug", "thickness_inferred_m": 0.008},
+  "properties": {"type": "rug", "can_sit": false}
+}

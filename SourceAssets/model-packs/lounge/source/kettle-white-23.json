@@ -1,0 +1,8 @@
+{
+  "id": "kettle-white-23",
+  "name": "白色電熱水壺 23 cm",
+  "size_m": [0.226, 0.275, 0.171],
+  "reference": "Three user-supplied product photos; body about 27.5 × 22.6 × 17.1 cm",
+  "accuracy": "Independent visual approximation without brand markings. 27.5 cm is taken as the height, 22.6 cm as the width from spout to handle and 17.1 cm as the body diameter; the profile is inferred from the photos.",
+  "properties": {"type": "object", "can_sit": false, "rests_on_surfaces": true, "category": "kitchen"}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "tv-stand-white-open-160",
+  "name": "白色開放式電視櫃 160 cm",
+  "dimensions_m": [1.60, 0.36, 0.35],
+  "reference": "Two user-provided photographs/diagrams of a white open TV stand",
+  "accuracy": "Independent visual approximation. Overall dimensions are specified; panel thickness and hidden mounting details are inferred.",
+  "construction": {"panel_thickness_m": 0.04, "leg_height_m": 0.10, "opening_height_m": 0.16, "opening_width_m": 0.74, "rear": "open"},
+  "properties": {"type": "tvstand", "can_sit": false}
+}

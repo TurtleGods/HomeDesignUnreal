@@ -19,8 +19,8 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_soft_sofa_charcoal_230/SM_soft_sofa_charcoal_230.SM_soft_sofa_charcoal_230",
       "source": "models/soft-sofa-charcoal-230.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
-      "sha1": "3bffa3c3605b467dcee34978a12e078c86e6957a"
+      "version": "1.10.0",
+      "sha1": "0f8d9019ce17c79b3171d48b9601fb2648947c05"
     },
     {
       "id": "homeform-lounge/corduroy-swivel-chair-orange-63",
@@ -43,8 +43,8 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_corduroy_swivel_chair_orange_63/SM_corduroy_swivel_chair_orange_63.SM_corduroy_swivel_chair_orange_63",
       "source": "models/corduroy-swivel-chair-orange-63.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
-      "sha1": "1801566de25a61ceddff5198555fe2cc16c76f1a"
+      "version": "1.10.0",
+      "sha1": "b937bccd5aa71a944ca2578e7967fce4dff9f073"
     },
     {
       "id": "homeform-lounge/striped-rug-black-white-240x170",
@@ -61,7 +61,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_striped_rug_black_white_240x170/SM_striped_rug_black_white_240x170.SM_striped_rug_black_white_240x170",
       "source": "models/striped-rug-black-white-240x170.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "75b85f5bea3ff0db95361f048dcec129cd523c0b"
     },
     {
@@ -92,7 +92,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_floor_lamp_blue_182/SM_floor_lamp_blue_182.SM_floor_lamp_blue_182",
       "source": "models/floor-lamp-blue-182.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "f4cdc2f821b91b60c1be98e76b8862eb1a45b20e"
     },
     {
@@ -110,7 +110,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_round_table_oak_black_105/SM_round_table_oak_black_105.SM_round_table_oak_black_105",
       "source": "models/round-table-oak-black-105.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "72eaf1e80d68681fd87eec15dc7f04a2a78df9d5"
     },
     {
@@ -132,7 +132,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_shell_chair_oak_black_52/SM_shell_chair_oak_black_52.SM_shell_chair_oak_black_52",
       "source": "models/shell-chair-oak-black-52.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "bad126aa4becd37bdbdb7a3a4722519cdedaab9f"
     },
     {
@@ -150,7 +150,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_tv_stand_white_open_160/SM_tv_stand_white_open_160.SM_tv_stand_white_open_160",
       "source": "models/tv-stand-white-open-160.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "a7fe93212fcf6ef911b7d2d901064f19e4e22f57"
     },
     {
@@ -168,7 +168,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_drawer_cabinet_white_wall_69/SM_drawer_cabinet_white_wall_69.SM_drawer_cabinet_white_wall_69",
       "source": "models/drawer-cabinet-white-wall-69.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "5ab3a8262ec3214cded42b85d9dac729fa79a95e"
     },
     {
@@ -186,7 +186,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_storage_cabinet_white_doors_70/SM_storage_cabinet_white_doors_70.SM_storage_cabinet_white_doors_70",
       "source": "models/storage-cabinet-white-doors-70.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "b4a8dbb3640af38babdaf1c67abae9d4feb5334b"
     },
     {
@@ -204,7 +204,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_open_shelf_black_63/SM_open_shelf_black_63.SM_open_shelf_black_63",
       "source": "models/open-shelf-black-63.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "4ca52167672c2bbc8f26e00cd0aeea4f75eabc59"
     },
     {
@@ -222,7 +222,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_desk_white_two_drawers_142/SM_desk_white_two_drawers_142.SM_desk_white_two_drawers_142",
       "source": "models/desk-white-two-drawers-142.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "1530781e6969385244eb5d4e3323321421d8ca8f"
     },
     {
@@ -240,7 +240,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_wall_shelf_oak_black_101/SM_wall_shelf_oak_black_101.SM_wall_shelf_oak_black_101",
       "source": "models/wall-shelf-oak-black-101.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "a5b6d048a5125d79f8ad02762e65d642b8bb1101"
     },
     {
@@ -262,8 +262,8 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_office_chair_cognac_64/SM_office_chair_cognac_64.SM_office_chair_cognac_64",
       "source": "models/office-chair-cognac-64.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
-      "sha1": "de8a7e0b70abda452862f5786910476a6ec40e12"
+      "version": "1.10.0",
+      "sha1": "b9e79251eccc294d7d119ea8e285aa49ad0fbb9b"
     },
     {
       "id": "homeform-lounge/rug-blue-black-striped-60x90",
@@ -280,7 +280,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_rug_blue_black_striped_60x90/SM_rug_blue_black_striped_60x90.SM_rug_blue_black_striped_60x90",
       "source": "models/rug-blue-black-striped-60x90.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "7ab2ccfedf25cc204f15fcb1ae9b89a83f7cac92"
     },
     {
@@ -314,7 +314,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_paper_globe_pendant_45/SM_paper_globe_pendant_45.SM_paper_globe_pendant_45",
       "source": "models/paper-globe-pendant-45.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "445b6b22d3047856308e966c124a2997d1c2ebd6"
     },
     {
@@ -349,7 +349,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_metal_pendant_white_38/SM_metal_pendant_white_38.SM_metal_pendant_white_38",
       "source": "models/metal-pendant-white-38.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "0110a72a5738aa177bb981f81d3768822ad84b05"
     },
     {
@@ -383,7 +383,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_pleated_drum_pendant_38/SM_pleated_drum_pendant_38.SM_pleated_drum_pendant_38",
       "source": "models/pleated-drum-pendant-38.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "8a4c15d8ce0342ae28057a6de1a52e0d7b08e575"
     },
     {
@@ -418,7 +418,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_chrome_neck_pendant_white_38/SM_chrome_neck_pendant_white_38.SM_chrome_neck_pendant_white_38",
       "source": "models/chrome-neck-pendant-white-38.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "a4ae415a43a69ea71c8e40c206b04dabdab43e79"
     },
     {
@@ -453,7 +453,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_bell_pendant_sage_28/SM_bell_pendant_sage_28.SM_bell_pendant_sage_28",
       "source": "models/bell-pendant-sage-28.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "2101b906c0b5a356007c5d580627f82134243c86"
     },
     {
@@ -488,7 +488,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_pendant_dark_grey_22/SM_pendant_dark_grey_22.SM_pendant_dark_grey_22",
       "source": "models/pendant-dark-grey-22.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "0c75b1f3fe75c7f6fe07617f7824777a356a4b4e"
     },
     {
@@ -510,7 +510,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_platform_bed_oak_152/SM_platform_bed_oak_152.SM_platform_bed_oak_152",
       "source": "models/platform-bed-oak-152.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "495af9bc0603b3792811402fdddafb22bd4c3add"
     },
     {
@@ -540,7 +540,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_headboard_panel_oak_230/SM_headboard_panel_oak_230.SM_headboard_panel_oak_230",
       "source": "models/headboard-panel-oak-230.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "96e238249b55e05772106c42f87afb287f361f1a"
     },
     {
@@ -558,7 +558,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_wardrobe_white_oak_268/SM_wardrobe_white_oak_268.SM_wardrobe_white_oak_268",
       "source": "models/wardrobe-white-oak-268.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "96ae09676b402e9e5e92ecb541fd2325bbfe1e42"
     },
     {
@@ -578,7 +578,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_espresso_machine_steel_23/SM_espresso_machine_steel_23.SM_espresso_machine_steel_23",
       "source": "models/espresso-machine-steel-23.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "ac8d924eee837c339fe52afe09e72137ed80f54a"
     },
     {
@@ -621,7 +621,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_light_channel_up_wall_100/SM_light_channel_up_wall_100.SM_light_channel_up_wall_100",
       "source": "models/light-channel-up-wall-100.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "5dd51df5e4ee6748f423cfadcbd7907333516bd8"
     },
     {
@@ -664,7 +664,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_light_channel_up_curved_100/SM_light_channel_up_curved_100.SM_light_channel_up_curved_100",
       "source": "models/light-channel-up-curved-100.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "ffb127552f6428c01c5e06911c6a6513ac2afa17"
     },
     {
@@ -707,7 +707,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_light_channel_down_corner_100/SM_light_channel_down_corner_100.SM_light_channel_down_corner_100",
       "source": "models/light-channel-down-corner-100.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "3703c46dfc7098facb1233d89fe415b8d06071a9"
     },
     {
@@ -750,7 +750,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_light_channel_up_corner_100/SM_light_channel_up_corner_100.SM_light_channel_up_corner_100",
       "source": "models/light-channel-up-corner-100.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "6acedb4d4410bc40935cbc268c8c17bbccd25cb7"
     },
     {
@@ -770,7 +770,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_microwave_black_47/SM_microwave_black_47.SM_microwave_black_47",
       "source": "models/microwave-black-47.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "0504cc06356667dc820b5c8b9bc0a0879ea737bc"
     },
     {
@@ -790,7 +790,7 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_kettle_white_23/SM_kettle_white_23.SM_kettle_white_23",
       "source": "models/kettle-white-23.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "9b4d2e22e90943e73b010f398d674d1c18d3fa42"
     },
     {
@@ -810,8 +810,141 @@
       "mesh": "/Game/Homeform/Models/homeform_lounge_oven_black_46/SM_oven_black_46.SM_oven_black_46",
       "source": "models/oven-black-46.glb",
       "pack": "homeform-lounge",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "sha1": "f5241744866c8a19bd9d8e7ef4e96c18b13a0080"
+    },
+    {
+      "id": "homeform-lounge/reference-coffee-table-oak-110",
+      "name": "F02 淺橡木茶几 110 cm",
+      "dimensions_m": [
+        1.1,
+        0.38,
+        0.55
+      ],
+      "properties": {
+        "can_sit": false,
+        "type": "table",
+        "support_surface_height_m": 0.38
+      },
+      "mesh": "/Game/Homeform/Models/homeform_lounge_reference_coffee_table_oak_110/SM_reference_coffee_table_oak_110.SM_reference_coffee_table_oak_110",
+      "source": "models/reference-coffee-table-oak-110.glb",
+      "pack": "homeform-lounge",
+      "version": "1.10.0",
+      "sha1": "2a04848128379929190aa7c80fe63b7315a4aa7d"
+    },
+    {
+      "id": "homeform-lounge/reference-floating-cabinet-white-80",
+      "name": "F03 暖白懸浮電視櫃模組 80 cm",
+      "dimensions_m": [
+        0.8,
+        0.3,
+        0.38
+      ],
+      "properties": {
+        "can_sit": false,
+        "type": "cabinet",
+        "default_elevation_m": 0.2,
+        "support_surface_height_m": 0.3
+      },
+      "mesh": "/Game/Homeform/Models/homeform_lounge_reference_floating_cabinet_white_80/SM_reference_floating_cabinet_white_80.SM_reference_floating_cabinet_white_80",
+      "source": "models/reference-floating-cabinet-white-80.glb",
+      "pack": "homeform-lounge",
+      "version": "1.10.0",
+      "sha1": "356114703b97e6b3f3c04d2aadf163d1dd9ee848"
+    },
+    {
+      "id": "homeform-lounge/reference-wall-tv-65",
+      "name": "F04 黑色細框壁掛電視 65 吋",
+      "dimensions_m": [
+        1.45,
+        0.84,
+        0.05
+      ],
+      "properties": {
+        "can_sit": false,
+        "type": "object",
+        "default_elevation_m": 0.8
+      },
+      "mesh": "/Game/Homeform/Models/homeform_lounge_reference_wall_tv_65/SM_reference_wall_tv_65.SM_reference_wall_tv_65",
+      "source": "models/reference-wall-tv-65.glb",
+      "pack": "homeform-lounge",
+      "version": "1.10.0",
+      "sha1": "2a9070acfb842d2c1e4d75e57f259f089a0306ac"
+    },
+    {
+      "id": "homeform-lounge/reference-indoor-tree-150",
+      "name": "D03 小葉高植栽與水泥盆 150 cm",
+      "dimensions_m": [
+        0.6,
+        1.5,
+        0.6
+      ],
+      "properties": {
+        "can_sit": false,
+        "type": "object"
+      },
+      "mesh": "/Game/Homeform/Models/homeform_lounge_reference_indoor_tree_150/SM_reference_indoor_tree_150.SM_reference_indoor_tree_150",
+      "source": "models/reference-indoor-tree-150.glb",
+      "pack": "homeform-lounge",
+      "version": "1.10.0",
+      "sha1": "5f314ebfe6dc673e1d21bf3c61d91b957c819e07"
+    },
+    {
+      "id": "homeform-lounge/reference-cushion-forest-45",
+      "name": "D01 深綠布抱枕 45 cm",
+      "dimensions_m": [
+        0.45,
+        0.45,
+        0.15
+      ],
+      "properties": {
+        "can_sit": false,
+        "type": "object",
+        "rests_on_surfaces": true
+      },
+      "mesh": "/Game/Homeform/Models/homeform_lounge_reference_cushion_forest_45/SM_reference_cushion_forest_45.SM_reference_cushion_forest_45",
+      "source": "models/reference-cushion-forest-45.glb",
+      "pack": "homeform-lounge",
+      "version": "1.10.0",
+      "sha1": "24d2c397bf5a328de27509a0e4cd75577d9d9ad2"
+    },
+    {
+      "id": "homeform-lounge/reference-cushion-olive-45",
+      "name": "D01 橄欖綠布抱枕 45 cm",
+      "dimensions_m": [
+        0.45,
+        0.45,
+        0.15
+      ],
+      "properties": {
+        "can_sit": false,
+        "type": "object",
+        "rests_on_surfaces": true
+      },
+      "mesh": "/Game/Homeform/Models/homeform_lounge_reference_cushion_olive_45/SM_reference_cushion_olive_45.SM_reference_cushion_olive_45",
+      "source": "models/reference-cushion-olive-45.glb",
+      "pack": "homeform-lounge",
+      "version": "1.10.0",
+      "sha1": "07a00b5e7c2a361b848c7af310765300f1f20fe1"
+    },
+    {
+      "id": "homeform-lounge/reference-cushion-ivory-45",
+      "name": "D01 米色布抱枕 45 cm",
+      "dimensions_m": [
+        0.45,
+        0.45,
+        0.15
+      ],
+      "properties": {
+        "can_sit": false,
+        "type": "object",
+        "rests_on_surfaces": true
+      },
+      "mesh": "/Game/Homeform/Models/homeform_lounge_reference_cushion_ivory_45/SM_reference_cushion_ivory_45.SM_reference_cushion_ivory_45",
+      "source": "models/reference-cushion-ivory-45.glb",
+      "pack": "homeform-lounge",
+      "version": "1.10.0",
+      "sha1": "5709db6008d633bffa93b607abdf40ac521e73fa"
     },
     {
       "id": "homeform-air-conditioning/wall-ac-white-840",

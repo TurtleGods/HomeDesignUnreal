@@ -1,0 +1,40 @@
+{
+  "id": "corduroy-swivel-chair-orange-63",
+  "name": "橘色絨布後傾休閒椅 63 cm",
+  "dimensions_m": [
+    0.63,
+    0.68,
+    0.75
+  ],
+  "seat_dimensions_m": {
+    "width": 0.63,
+    "depth": 0.47,
+    "front_height": 0.43
+  },
+  "reference": "Four user-provided photographs and dimension diagram; text dimensions take precedence over the diagram",
+  "accuracy": "Independently modeled visual approximation. Tilt angles inferred from photographs, not measured product specifications.",
+  "construction": {
+    "seat_tilt_degrees": 8,
+    "back_recline_degrees": 18,
+    "base_spokes": 5
+  },
+  "fabric": {
+    "color_srgb": [
+      239,
+      91,
+      12
+    ],
+    "tile_m": 0.18,
+    "roughness": 0.88
+  },
+  "properties": {
+    "type": "chair",
+    "can_sit": true,
+    "seat_height_ratio": 0.6323529411764706,
+    "seat_back_ratio": -0.12666666666666668,
+    "seat_width_ratio": 1,
+    "seat_depth_ratio": 0.6266666666666666,
+    "seat_tilt_degrees": 8,
+    "seat_reference_height_depth_ratio": 0.9066666666666667
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "office-chair-cognac-64",
+  "name": "金棕色皮面辦公椅 64 cm",
+  "dimensions_m": [0.64, 0.95, 0.64],
+  "reference": "User-provided golden-brown office chair photograph and side/front diagrams",
+  "accuracy": "Independent visual approximation. User text takes precedence over diagram differences. Model is authored at maximum seat height; quoted adjustment range is metadata, not a lift animation.",
+  "construction": {"seat_height_min_m": 0.45, "seat_height_max_m": 0.56, "seat_width_m": 0.51, "seat_depth_m": 0.42, "back_recline_degrees": 14, "casters": 5},
+  "properties": {"type": "chair", "can_sit": true, "seat_height_ratio": 0.5894736842105263, "seat_width_ratio": 0.796875, "seat_depth_ratio": 0.65625, "seat_back_ratio": -0.328125}
+}

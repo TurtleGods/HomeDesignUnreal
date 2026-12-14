@@ -1,0 +1,14 @@
+{
+  "id": "pendant-dark-grey-22",
+  "name": "深灰色吊燈 22 cm",
+  "shade_diameter_m": 0.22,
+  "shade_height_m": 0.26,
+  "cord_length_m": 0.6,
+  "reference": "User-supplied dark grey pendant product photo; 22 cm diameter, 26 cm shade height",
+  "accuracy": "Independent visual approximation. Shade profile, canopy size and initial light settings are inferred.",
+  "properties": {
+    "type": "lamp",
+    "can_sit": false,
+    "light": {"enabled": true, "kind": "spot", "lumens": 600, "range_m": 5, "color_temperature_kelvin": 3000, "spot_angle_degrees": 50}
+  }
+}

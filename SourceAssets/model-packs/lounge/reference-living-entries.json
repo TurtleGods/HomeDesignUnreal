@@ -1,0 +1,121 @@
+[
+  {
+    "id": "reference-coffee-table-oak-110",
+    "name": "F02 淺橡木茶几 110 cm",
+    "file": "models/reference-coffee-table-oak-110.glb",
+    "dimensions_m": [
+      1.1,
+      0.38,
+      0.55
+    ],
+    "sha256": "daf704395883aeaab652a9455c22632e80c0a9ec21c397fdc7768ef4b60e5bf2",
+    "properties": {
+      "can_sit": false,
+      "type": "table",
+      "support_surface_height_m": 0.38
+    },
+    "accuracy": "visual approximation"
+  },
+  {
+    "id": "reference-floating-cabinet-white-80",
+    "name": "F03 暖白懸浮電視櫃模組 80 cm",
+    "file": "models/reference-floating-cabinet-white-80.glb",
+    "dimensions_m": [
+      0.8,
+      0.3,
+      0.38
+    ],
+    "sha256": "967f71eb7b3a44e9a25ac8081757794f7b7d4e1b80b0710906834d5f773f4be3",
+    "properties": {
+      "can_sit": false,
+      "type": "cabinet",
+      "default_elevation_m": 0.2,
+      "support_surface_height_m": 0.3
+    },
+    "accuracy": "visual approximation"
+  },
+  {
+    "id": "reference-wall-tv-65",
+    "name": "F04 黑色細框壁掛電視 65 吋",
+    "file": "models/reference-wall-tv-65.glb",
+    "dimensions_m": [
+      1.45,
+      0.84,
+      0.05
+    ],
+    "sha256": "7ede87e4fa109f0d19f8ab2bb12712a17809146c32513c455547ab034138ed7c",
+    "properties": {
+      "can_sit": false,
+      "type": "object",
+      "default_elevation_m": 0.8
+    },
+    "accuracy": "visual approximation"
+  },
+  {
+    "id": "reference-indoor-tree-150",
+    "name": "D03 小葉高植栽與水泥盆 150 cm",
+    "file": "models/reference-indoor-tree-150.glb",
+    "dimensions_m": [
+      0.6,
+      1.5,
+      0.6
+    ],
+    "sha256": "6331b257340ff537955e6834d2725bbed86b4f04550ef904e11ffd0c09ddc1c7",
+    "properties": {
+      "can_sit": false,
+      "type": "object"
+    },
+    "accuracy": "visual approximation"
+  },
+  {
+    "id": "reference-cushion-forest-45",
+    "name": "D01 深綠布抱枕 45 cm",
+    "file": "models/reference-cushion-forest-45.glb",
+    "dimensions_m": [
+      0.45,
+      0.45,
+      0.15
+    ],
+    "sha256": "14b5e03c573875f4e9cbe475830796d214fd055124769538ed0bbde206912b3e",
+    "properties": {
+      "can_sit": false,
+      "type": "object",
+      "rests_on_surfaces": true
+    },
+    "accuracy": "visual approximation"
+  },
+  {
+    "id": "reference-cushion-olive-45",
+    "name": "D01 橄欖綠布抱枕 45 cm",
+    "file": "models/reference-cushion-olive-45.glb",
+    "dimensions_m": [
+      0.45,
+      0.45,
+      0.15
+    ],
+    "sha256": "5a8dc2dcbf62695b306ea92bba3964b26fcef64b278e9fea21efb4160fb766db",
+    "properties": {
+      "can_sit": false,
+      "type": "object",
+      "rests_on_surfaces": true
+    },
+    "accuracy": "visual approximation"
+  },
+  {
+    "id": "reference-cushion-ivory-45",
+    "name": "D01 米色布抱枕 45 cm",
+    "file": "models/reference-cushion-ivory-45.glb",
+    "dimensions_m": [
+      0.45,
+      0.45,
+      0.15
+    ],
+    "sha256": "26f46d87c679cffebfe9f7907256b73d3b9bfa14e9811dd5545446b0858ce7c4",
+    "properties": {
+      "can_sit": false,
+      "type": "object",
+      "rests_on_surfaces": true
+    },
+    "accuracy": "visual approximation"
+  }
+]

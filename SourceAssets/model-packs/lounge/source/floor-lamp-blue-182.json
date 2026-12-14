@@ -1,0 +1,15 @@
+{
+  "id": "floor-lamp-blue-182",
+  "name": "藍色折臂落地燈 182 cm",
+  "height_m": 1.82,
+  "base_diameter_m": 0.28,
+  "shade_diameter_m": 0.16,
+  "arm_reach_m": 0.39,
+  "reference": "User-supplied blue floor lamp product photo and dimensions",
+  "accuracy": "Independent visual approximation. Arm reach, cable, shade height and initial light settings are inferred.",
+  "properties": {
+    "type": "lamp",
+    "can_sit": false,
+    "light": {"enabled": true, "kind": "spot", "lumens": 500, "range_m": 3, "color_temperature_kelvin": 3000, "spot_angle_degrees": 55}
+  }
+}

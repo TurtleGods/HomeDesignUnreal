@@ -1,0 +1,14 @@
+{
+  "id": "pleated-drum-pendant-38",
+  "name": "褶紋圓筒吊燈 38 cm",
+  "shade_diameter_m": 0.38,
+  "shade_height_m": 0.22,
+  "cord_length_m": 0.5,
+  "reference": "User-supplied pleated drum pendant product photo; 38 cm diameter, 22 cm height",
+  "accuracy": "Independent visual approximation. Pleat count, frame proportions and initial light settings are inferred.",
+  "properties": {
+    "type": "lamp",
+    "can_sit": false,
+    "light": {"enabled": true, "kind": "omni", "lumens": 600, "range_m": 5, "color_temperature_kelvin": 3000}
+  }
+}

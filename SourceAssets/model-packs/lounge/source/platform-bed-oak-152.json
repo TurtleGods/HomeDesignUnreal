@@ -1,0 +1,9 @@
+{
+  "id": "platform-bed-oak-152",
+  "name": "橡木色收納床 152 × 190 cm",
+  "frame_m": [1.52, 0.27, 1.90],
+  "mattress_m": [1.48, 0.21, 1.86],
+  "reference": "Three user-supplied renders of the B03F07 master bedroom, scaled against the B03F07 floor plan",
+  "accuracy": "Independent visual approximation. The frame is a 5 × 6.2 尺 double sized so that about 70 cm stays clear at the foot in the 268.5 cm deep room. Heights, drawer layout and bedding are inferred from the renders.",
+  "properties": {"type": "bed", "can_sit": true}
+}

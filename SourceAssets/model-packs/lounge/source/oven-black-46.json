@@ -1,0 +1,9 @@
+{
+  "id": "oven-black-46",
+  "name": "黑色烤箱 46 cm",
+  "size_m": [0.456, 0.331, 0.440],
+  "body_depth_m": 0.392,
+  "reference": "Two user-supplied product photos; 456 mm wide, 331 mm high, 440 mm deep with the handle and 392 mm without",
+  "accuracy": "Independent visual approximation without brand markings. The window, controls and base proportions are inferred from the photos.",
+  "properties": {"type": "object", "can_sit": false, "rests_on_surfaces": true, "category": "kitchen"}
+}

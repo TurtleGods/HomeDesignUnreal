@@ -1,0 +1,10 @@
+{
+  "id": "wardrobe-white-oak-268",
+  "name": "白色橡木系統衣櫃 268 cm",
+  "size_m": [2.68, 2.60, 0.60],
+  "bays": 6,
+  "lower_height_m": 2.14,
+  "reference": "User-supplied render of the B03F07 master bedroom wardrobe, scaled against the B03F07 floor plan",
+  "accuracy": "Independent visual approximation. Depth 60 cm comes from the 65 cm between the west wall and the bedroom door opening; width 268 cm is the west wall between the north and south walls. The plan has no ceiling data, so the 260 cm height, the 214 cm door height and the interior are inferred from the render.",
+  "properties": {"type": "storage", "can_sit": false}
+}

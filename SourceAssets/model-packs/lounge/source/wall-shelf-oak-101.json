@@ -1,0 +1,9 @@
+{
+  "id": "wall-shelf-oak-black-101",
+  "name": "木紋黑架上牆層架 101 cm",
+  "dimensions_m": [1.01, 0.21, 0.20],
+  "reference": "User-provided wall shelf photo and dimensions",
+  "accuracy": "Independent visual approximation; board thickness and bracket details inferred.",
+  "construction": {"kind": "wall-shelf", "wall_mounted": true},
+  "properties": {"type": "shelf", "can_sit": false}
+}

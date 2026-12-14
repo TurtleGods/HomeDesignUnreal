@@ -1,0 +1,9 @@
+{
+  "id": "drawer-cabinet-white-wall-69",
+  "name": "白色上牆式三抽櫃 69 cm",
+  "dimensions_m": [0.69, 0.78, 0.40],
+  "reference": "User-provided white three-drawer wall-mounted chest photo and dimension diagram",
+  "accuracy": "Independent visual approximation; internal drawer depth follows user text (33 cm), not the diagram's 34 cm.",
+  "construction": {"kind": "drawers", "drawers": 3, "drawer_inner_depth_m": 0.33, "drawer_inner_width_m": 0.63, "drawer_inner_height_m": 0.11, "bottom_frame_clearance_m": 0.13, "white_finish": true, "wall_mounted": true},
+  "properties": {"type": "storage", "can_sit": false}
+}

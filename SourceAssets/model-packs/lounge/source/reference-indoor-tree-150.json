@@ -1,0 +1,20 @@
+{
+  "id": "reference-indoor-tree-150",
+  "name": "D03 小葉高植栽與水泥盆 150 cm",
+  "dimensions_m": [
+    0.6,
+    1.5,
+    0.6
+  ],
+  "properties": {
+    "can_sit": false,
+    "type": "object"
+  },
+  "accuracy": "visual approximation",
+  "reference": "User-selected reference living room; proposed real-world dimensions, not image measurements",
+  "construction": {
+    "version": 1,
+    "front": "+Z",
+    "origin": "bottom center"
+  }
+}

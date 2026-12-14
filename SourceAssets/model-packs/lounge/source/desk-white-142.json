@@ -1,0 +1,9 @@
+{
+  "id": "desk-white-two-drawers-142",
+  "name": "白色雙抽書桌 142 cm",
+  "dimensions_m": [1.42, 0.75, 0.50],
+  "reference": "User-provided white work-desk photo and dimension drawing",
+  "accuracy": "Independent visual approximation; hidden construction and grommet diameter inferred.",
+  "construction": {"kind": "desk", "drawers": 2, "drawer_inner_width_m": 0.62, "drawer_inner_depth_m": 0.36, "drawer_inner_height_m": 0.06, "clearance_height_m": 0.63, "white_finish": true},
+  "properties": {"type": "table", "can_sit": false}
+}

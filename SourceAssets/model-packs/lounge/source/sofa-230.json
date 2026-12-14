@@ -1,0 +1,202 @@
+{
+  "id": "soft-sofa-charcoal-230",
+  "name": "深灰布面雙人沙發 230 cm",
+  "dimensions_m": [
+    2.3,
+    0.77,
+    0.99
+  ],
+  "units": "meters",
+  "axes": "X width, Y up, +Z front; origin at floor center",
+  "reference": "Four user-supplied front, three-quarter, side and rear photographs",
+  "accuracy": "Independently modeled visual approximation; internal construction and unseen underside inferred",
+  "fabric": {
+    "color_srgb": [
+      86,
+      83,
+      81
+    ],
+    "tile_m": 0.24,
+    "roughness": 0.96
+  },
+  "parts": [
+    {
+      "name": "UpholsteredBase",
+      "center": [
+        0,
+        0.06,
+        0
+      ],
+      "size": [
+        2.1,
+        0.08,
+        0.87
+      ],
+      "power": 5,
+      "material": 0
+    },
+    {
+      "name": "SeatLeft",
+      "center": [
+        -0.47,
+        0.23,
+        0.087
+      ],
+      "size": [
+        0.932,
+        0.42,
+        0.806
+      ],
+      "power": 10,
+      "material": 0,
+      "seat": true
+    },
+    {
+      "name": "SeatRight",
+      "center": [
+        0.47,
+        0.23,
+        0.087
+      ],
+      "size": [
+        0.932,
+        0.42,
+        0.806
+      ],
+      "power": 10,
+      "material": 0,
+      "seat": true
+    },
+    {
+      "name": "BackLeft",
+      "center": [
+        -0.512,
+        0.409,
+        -0.345
+      ],
+      "size": [
+        1.016,
+        0.722,
+        0.29
+      ],
+      "power": 10,
+      "material": 0,
+      "back": true
+    },
+    {
+      "name": "BackRight",
+      "center": [
+        0.512,
+        0.409,
+        -0.345
+      ],
+      "size": [
+        1.016,
+        0.722,
+        0.29
+      ],
+      "power": 10,
+      "material": 0,
+      "back": true
+    },
+    {
+      "name": "ArmLeft",
+      "center": [
+        -0.9675,
+        0.395,
+        0
+      ],
+      "size": [
+        0.365,
+        0.75,
+        0.99
+      ],
+      "power": 3.6,
+      "material": 0,
+      "arm": true
+    },
+    {
+      "name": "ArmRight",
+      "center": [
+        0.9675,
+        0.395,
+        0
+      ],
+      "size": [
+        0.365,
+        0.75,
+        0.99
+      ],
+      "power": 3.6,
+      "material": 0,
+      "arm": true
+    },
+    {
+      "name": "HiddenFootLeftFront",
+      "center": [
+        -0.75,
+        0.018,
+        0.25
+      ],
+      "size": [
+        0.065,
+        0.036,
+        0.065
+      ],
+      "power": 5,
+      "material": 2
+    },
+    {
+      "name": "HiddenFootRightFront",
+      "center": [
+        0.75,
+        0.018,
+        0.25
+      ],
+      "size": [
+        0.065,
+        0.036,
+        0.065
+      ],
+      "power": 5,
+      "material": 2
+    },
+    {
+      "name": "HiddenFootLeftRear",
+      "center": [
+        -0.75,
+        0.018,
+        -0.25
+      ],
+      "size": [
+        0.065,
+        0.036,
+        0.065
+      ],
+      "power": 5,
+      "material": 2
+    },
+    {
+      "name": "HiddenFootRightRear",
+      "center": [
+        0.75,
+        0.018,
+        -0.25
+      ],
+      "size": [
+        0.065,
+        0.036,
+        0.065
+      ],
+      "power": 5,
+      "material": 2
+    }
+  ],
+  "properties": {
+    "type": "sofa",
+    "can_sit": true,
+    "seat_height_ratio": 0.564935064935065,
+    "seat_back_ratio": -0.22222222222222224,
+    "seat_width_ratio": 0.7652173913043478
+  }
+}

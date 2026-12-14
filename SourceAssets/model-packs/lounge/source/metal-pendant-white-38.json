@@ -1,0 +1,14 @@
+{
+  "id": "metal-pendant-white-38",
+  "name": "白色金屬吊燈 38 cm",
+  "shade_diameter_m": 0.38,
+  "shade_height_m": 0.19,
+  "cord_length_m": 0.6,
+  "reference": "User-supplied white enamelled pendant product photo; 38 cm shade diameter, 19 cm height",
+  "accuracy": "Independent visual approximation. Shade profile, canopy size and initial light settings are inferred.",
+  "properties": {
+    "type": "lamp",
+    "can_sit": false,
+    "light": {"enabled": true, "kind": "spot", "lumens": 600, "range_m": 5, "color_temperature_kelvin": 3000, "spot_angle_degrees": 78}
+  }
+}

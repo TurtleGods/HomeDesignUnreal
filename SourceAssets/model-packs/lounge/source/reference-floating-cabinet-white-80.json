@@ -1,0 +1,22 @@
+{
+  "id": "reference-floating-cabinet-white-80",
+  "name": "F03 暖白懸浮電視櫃模組 80 cm",
+  "dimensions_m": [
+    0.8,
+    0.3,
+    0.38
+  ],
+  "properties": {
+    "can_sit": false,
+    "type": "cabinet",
+    "default_elevation_m": 0.2,
+    "support_surface_height_m": 0.3
+  },
+  "accuracy": "visual approximation",
+  "reference": "User-selected reference living room; proposed real-world dimensions, not image measurements",
+  "construction": {
+    "version": 1,
+    "front": "+Z",
+    "origin": "bottom center"
+  }
+}

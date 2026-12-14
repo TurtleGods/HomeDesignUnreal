@@ -1,0 +1,9 @@
+{
+  "id": "open-shelf-black-63",
+  "name": "黑色四層收納層架 63 cm",
+  "dimensions_m": [0.63, 1.41, 0.35],
+  "reference": "User-provided empty black shelf photo and loading illustration",
+  "accuracy": "Independent visual approximation. Shelf levels and tube diameters inferred; display objects omitted.",
+  "construction": {"kind": "open-shelf", "shelves": 4, "shelf_width_m": 0.56, "shelf_depth_m": 0.29},
+  "properties": {"type": "shelf", "can_sit": false}
+}

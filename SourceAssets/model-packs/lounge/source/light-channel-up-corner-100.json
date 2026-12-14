@@ -1,0 +1,32 @@
+{
+  "id": "light-channel-up-corner-100",
+  "name": "向上出光角線燈槽 100 cm",
+  "profile": "up-corner",
+  "length_m": 1.0,
+  "reference": "User-supplied product diagrams of wall-wash light channels",
+  "accuracy": "裝在牆與天花板交角，寬 63.6 × 高 110.1 mm（圖面標示），燈條在下緣朝上照亮弧形反射面與天花板。 長度可在 App 內以「寬」調整；獨立製作的外觀近似模型。",
+  "properties": {
+    "type": "lamp",
+    "can_sit": false,
+    "ceiling_offset_m": 0,
+    "light": {
+      "enabled": true,
+      "kind": "spot",
+      "lumens": 800,
+      "range_m": 2.5,
+      "color_temperature_kelvin": 3000,
+      "spot_angle_degrees": 55,
+      "line": true,
+      "aim": [
+        0,
+        1,
+        0.5
+      ],
+      "offset_m": [
+        0,
+        -0.12,
+        0.1
+      ]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "light-channel-up-curved-100",
+  "name": "向上洗牆弧形燈槽 100 cm",
+  "profile": "wall-curve",
+  "length_m": 1.0,
+  "reference": "User-supplied product diagrams of wall-wash light channels",
+  "accuracy": "弧形型材貼在牆上，燈條在弧面頂端朝上洗亮上方牆面。斷面 5 × 11 cm 與離天花板 25 cm 為推定值。 長度可在 App 內以「寬」調整；獨立製作的外觀近似模型。",
+  "properties": {
+    "type": "lamp",
+    "can_sit": false,
+    "ceiling_offset_m": 0.25,
+    "light": {
+      "enabled": true,
+      "kind": "spot",
+      "lumens": 800,
+      "range_m": 2.5,
+      "color_temperature_kelvin": 3000,
+      "spot_angle_degrees": 50,
+      "line": true,
+      "aim": [
+        0,
+        1,
+        -0.7
+      ],
+      "offset_m": [
+        0,
+        -0.03,
+        0.14
+      ]
+    }
+  }
+}

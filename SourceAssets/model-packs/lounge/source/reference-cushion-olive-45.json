@@ -1,0 +1,21 @@
+{
+  "id": "reference-cushion-olive-45",
+  "name": "D01 橄欖綠布抱枕 45 cm",
+  "dimensions_m": [
+    0.45,
+    0.45,
+    0.15
+  ],
+  "properties": {
+    "can_sit": false,
+    "type": "object",
+    "rests_on_surfaces": true
+  },
+  "accuracy": "visual approximation",
+  "reference": "User-selected reference living room; proposed real-world dimensions, not image measurements",
+  "construction": {
+    "version": 1,
+    "front": "+Z",
+    "origin": "bottom center"
+  }
+}

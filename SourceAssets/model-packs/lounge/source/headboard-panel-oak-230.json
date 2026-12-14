@@ -1,0 +1,12 @@
+{
+  "id": "headboard-panel-oak-230",
+  "name": "橡木色床頭壁板 230 cm",
+  "panel_m": [2.30, 1.05, 0.08],
+  "reference": "Three user-supplied renders of the B03F07 master bedroom, scaled against the B03F07 floor plan",
+  "accuracy": "Independent visual approximation. The 230 cm width fills the wall from the south-east column to 10 cm past the bed; the 105 cm height, 8 cm depth and the concealed light are inferred from the renders.",
+  "properties": {
+    "type": "bed",
+    "can_sit": false,
+    "light": {"enabled": true, "kind": "omni", "lumens": 300, "range_m": 2.5, "color_temperature_kelvin": 3000}
+  }
+}

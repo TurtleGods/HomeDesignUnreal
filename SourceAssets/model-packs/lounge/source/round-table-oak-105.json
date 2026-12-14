@@ -1,0 +1,10 @@
+{
+  "id": "round-table-oak-black-105",
+  "name": "木紋黑腳圓桌 105 cm",
+  "dimensions_m": [1.05, 0.75, 1.05],
+  "reference": "Two user-provided photographs/diagrams of a round wood-look table with black crossed metal legs",
+  "accuracy": "Independently modeled visual approximation. User text (105 cm diameter, 75 cm height) overrides conflicting diagram heights.",
+  "construction": {"tabletop_thickness_m": 0.022, "leg_footprint_m": [0.62, 0.62], "legs": 4, "radial_segments": 160},
+  "properties": {"type": "table", "can_sit": false},
+  "finish": {"wood_srgb": [168, 143, 105], "wood_roughness": 0.64, "leg_roughness": 0.34}
+}
