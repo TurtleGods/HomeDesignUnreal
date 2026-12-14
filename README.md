@@ -155,7 +155,8 @@ macOS：程式裡已加入 Mac 的路徑與更新器分支，但這台機器無�
 
 ## 資料與重建
 
-- 平面圖來源在 `SourceAssets\Projects`。修改 `B9.homeform.json` 後要執行 `.\Start-B09.ps1 -BuildScene` 與 `python Scripts\prepare_runtime.py` 重建地圖與執行時資料。B9 的 152 個結構區塊預先建在地圖裡（有距離場，Lumen 品質最好）；其他專案與被修改過的結構在執行時用方塊建立。
+- 平面圖來源在 `SourceAssets\Projects`。修改 `B9.homeform.json` 後要執行 `.\Start-B09.ps1 -BuildScene` 與 `python Scripts\prepare_runtime.py` 重建地圖與執行時資料。B9 的 152 個結構區塊預先建在地圖裡（有距離場，Lumen 品質最好）；需要裁切的牆段、修改過的結構與其他專案的結構在執行時用方塊建立。
+- 編輯牆壁後，平行或垂直相交的牆段會自動裁切重疊部分。門洞、窗牆和拉門牆優先保留開口。移開或刪除相鄰牆後，牆面會恢復。這項處理保留原始尺寸，不修改存檔格式。斜交牆、房間外殼、柱子、家具與匯入模型不參與裁切。
 - 模型、材質、人物的轉檔腳本在 `Scripts`（`import_catalog.py`、`import_materials.py`、`import_person.py`、`build_runtime_materials.py`），用法見 [DEVELOPMENT.md](DEVELOPMENT.md)。
 - 座標：`Unreal(X,Y,Z)=Godot(X,Z,Y)*100`（公尺轉公分），旋轉方向同步轉換。
 

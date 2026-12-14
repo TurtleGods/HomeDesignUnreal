@@ -438,15 +438,17 @@ void AHomeformWorld::Forget(const FString& Id)
     if (!Document.Find(Id)) BakedOnly.Remove(Id);
 }
 
-void AHomeformWorld::SyncObject(const TSharedPtr<FJsonObject>& Item)
+void AHomeformWorld::SyncObject(const TSharedPtr<FJsonObject>& Item, bool bInteractive)
 {
     const FString Id = FHomeformDocument::String(Item, TEXT("Id"));
+    const FWallState* Wall = bInteractive ? nullptr : Walls.Find(Id);
+    const bool bJoined = Wall && Wall->Revision;
     bool bBaked = false;
     if (IsBoxy(Item))
     {
         TArray<FHomeformBox> Boxes, Extras;
         BoxesOf(Item, RoomHeight(), Boxes);
-        bBaked = MatchesBaked(Item, Boxes);
+        bBaked = !bJoined && MatchesBaked(Item, Boxes);
         SetBakedActive(Id, bBaked);
         if (bBaked) BakedOnly.Add(Id); else BakedOnly.Remove(Id);
         if (bBaked)
@@ -458,18 +460,19 @@ void AHomeformWorld::SyncObject(const TSharedPtr<FJsonObject>& Item)
     }
     // A model's look also depends on which packs are installed.
     FString Signature = FHomeformDocument::ToString(Item) + FString::FromInt(CatalogRevision) + (bBaked ? TEXT("B") : TEXT(""));
+    if (bJoined) Signature += TEXT("J") + LexToString(Wall->Revision);
     // A seated person is posed to fit their seat.
     if (const auto Seat = SeatOf(Item)) Signature += FHomeformDocument::ToString(Seat);
     AHomeDesignItem* Actor = Actors.FindRef(Id).Get();
     if (Actor && Signatures.FindRef(Id) == Signature) { Actor->Data = Item; return; }
     if (!Actor) { Actor = GetWorld()->SpawnActor<AHomeDesignItem>(); Actors.Add(Id, Actor); }
     Signatures.Add(Id, Signature);
-    BuildVisual(Actor, Item, bBaked);
+    BuildVisual(Actor, Item, bBaked, bJoined ? &Wall->Parts : nullptr);
     Actor->SetCeilingsVisible(bCeilings);
     Actor->SetShown(Id != WalkerId);
 }
 
-void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonObject>& Item, bool bExtrasOnly)
+void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonObject>& Item, bool bExtrasOnly, const TArray<FHomeformBox>* Joined)
 {
     const FString Kind = FHomeformDocument::String(Item, TEXT("Kind"));
     if (Kind == TEXT("model"))
@@ -495,7 +498,8 @@ void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonO
     if (IsBoxy(Item) || Kind == TEXT("light") || Kind == TEXT("lightstrip"))
     {
         TArray<FHomeformBox> Boxes;
-        if (!bExtrasOnly) BoxesOf(Item, RoomHeight(), Boxes);
+        if (Joined) Boxes = *Joined;
+        else if (!bExtrasOnly) BoxesOf(Item, RoomHeight(), Boxes);
         ExtrasOf(Item, Boxes);
         if (Kind == TEXT("light") || Kind == TEXT("lightstrip"))
         {
@@ -575,7 +579,7 @@ void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonO
 
 void AHomeformWorld::SyncItem(const FString& Id)
 {
-    if (const auto Item = Document.Find(Id)) SyncObject(Item);
+    if (const auto Item = Document.Find(Id)) SyncObject(Item, true);
     if (auto* Actor = FindActor(Id)) Actor->ApplyLightState(MasterLights());
 }
 
@@ -583,6 +587,7 @@ void AHomeformWorld::Sync()
 {
     TSet<FString> Ids;
     SyncSeated();
+    SyncWallJoints();
     for (const auto& Value : Document.Items())
     {
         const auto Item = Value->AsObject();

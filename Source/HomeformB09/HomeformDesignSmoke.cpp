@@ -5,6 +5,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
@@ -54,7 +55,9 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
     case 0:
     {
         Check(Total == 152 && World->BakedBound() == Total, TEXT("all pre-built blocks are bound to project items"));
-        Check(World->BakedActive() == Total && World->RuntimeStructures() == 0, TEXT("an unchanged project keeps the pre-built geometry"));
+        SmokeBaked = World->BakedActive();
+        SmokeRuntime = World->RuntimeStructures();
+        Check(SmokeBaked > 0 && SmokeBaked < Total && SmokeRuntime > 0, TEXT("B9 combines joined walls with pre-built geometry"));
         Check(View == EHomeView::Plan && bDesign, TEXT("the project opens on its plan"));
         Check(World->Installed.IsEmpty(), TEXT("no furniture is offered before a pack is installed"));
 
@@ -157,15 +160,15 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         ToggleStructureLock();
         Check(!Document.StructuresLocked(), TEXT("structure lock can be released"));
         SetSelectedValue(TEXT("Width"), SelectedValue(TEXT("Width")) + 60);
-        Check(World->RuntimeStructures() == 1 && World->BakedActive() == Total - 1, TEXT("an edited wall is rebuilt and its pre-built block retired"));
+        Check(World->FindActor(Wall) && !World->UsesBaked(Wall), TEXT("an edited wall is rebuilt and its pre-built block retired"));
         UndoEdit(); UndoEdit();
-        Check(Document.StructuresLocked() && World->RuntimeStructures() == 0 && World->BakedActive() == Total, TEXT("undo restores the wall and the lock"));
+        Check(Document.StructuresLocked() && World->RuntimeStructures() == SmokeRuntime && World->BakedActive() == SmokeBaked, TEXT("undo restores the wall and the lock"));
         const int32 Count = Document.Items().Num(), Actors = World->RuntimeActors();
         PlaceBuiltin(TEXT("wall"), TEXT("牆"));
         ConfirmPlacementAt(FVector(900, 0, 0));
-        Check(World->RuntimeStructures() == 1 && Document.Items().Num() == Count + 1, TEXT("a new wall can be drawn on the ground"));
+        Check(World->RuntimeStructures() >= SmokeRuntime && World->FindActor(SelectedId()) && Document.Items().Num() == Count + 1, TEXT("a new wall can be drawn on the ground"));
         UndoEdit();
-        Check(World->RuntimeStructures() == 0 && Document.Items().Num() == Count, TEXT("undo takes the new wall away"));
+        Check(World->RuntimeStructures() == SmokeRuntime && Document.Items().Num() == Count, TEXT("undo takes the new wall away"));
         Select(SmokeSofa);
         DuplicateSelected();
         Check(Document.Items().Num() == Count + 1 && SelectedId() != SmokeSofa && World->FindActor(SelectedId()), TEXT("duplicate creates a second sofa"));
@@ -275,6 +278,46 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         ConfirmProject(false);
         Check(World->HasShell() && World->Document.Items().Num() == 0 && World->BakedActive() == 0 && World->FindActor(AHomeformWorld::ShellId()), TEXT("a new empty room draws its own shell"));
         Check(View == EHomeView::Plan && World->SavePath.IsEmpty(), TEXT("a new room has no file until it is saved"));
+        {
+            auto Segment = World->NewBuiltinItem(TEXT("wall"), TEXT("Joint"));
+            Segment->SetNumberField(TEXT("X"), 0);
+            Segment->SetNumberField(TEXT("Z"), 0);
+            const FString First = Document.Add(Segment);
+            Segment->SetNumberField(TEXT("Rotation"), UE_DOUBLE_HALF_PI);
+            const FString Second = Document.Add(Segment);
+            Changed();
+            auto Pieces = [&]()
+            {
+                TArray<UStaticMeshComponent*> Result;
+                for (const FString& Id : { First, Second })
+                    if (auto* Actor = World->FindActor(Id))
+                    {
+                        TArray<UStaticMeshComponent*> Components;
+                        Actor->GetComponents(Components);
+                        Result.Append(Components);
+                    }
+                return Result;
+            };
+            const auto Original = Pieces();
+            double Volume = 0;
+            for (auto* Piece : Original)
+            {
+                const FVector Scale = Piece->GetRelativeScale3D();
+                Volume += Scale.X * Scale.Y * Scale.Z;
+            }
+            const FVector Size = AHomeDesignItem::SizeOf(Segment) / 100;
+            Check(Original.Num() == 3 && FMath::IsNearlyEqual(Volume, (2 * Size.X - Size.Y) * Size.Y * Size.Z, .0001), TEXT("crossing walls share the intersection exactly once"));
+            const FString Table = Document.Add(World->NewBuiltinItem(TEXT("table"), TEXT("Overlap")));
+            Document.SetPosition(Table, FVector::ZeroVector);
+            Changed();
+            Check(Pieces() == Original, TEXT("overlapping furniture reuses all wall components"));
+            Document.Remove(Table);
+            Document.Remove(Second);
+            Changed();
+            Check(Pieces().Num() == 1 && FMath::IsNearlyEqual(Pieces()[0]->GetRelativeScale3D().X, Size.X, .001), TEXT("removing a crossing restores the complete wall"));
+            Document.Remove(First);
+            Changed();
+        }
         SetRoomValue(TEXT("Width"), 640);
         SetRoomValue(TEXT("Height"), 300);
         Check(FMath::IsNearlyEqual(RoomValue(TEXT("Width")), 640.0, .01) && FMath::IsNearlyEqual(World->RoomHeight(), 3.0, .001), TEXT("the room can be resized"));
@@ -378,7 +421,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
     {
         RequestProject(TEXT("new:b9"));
         if (!PendingProject.IsEmpty()) ConfirmProject(false);
-        Check(World->BakedActive() == World->BakedTotal() && World->RuntimeStructures() == 0, TEXT("returning to B9 restores the pre-built flat"));
+        Check(World->BakedActive() == SmokeBaked && World->RuntimeStructures() == SmokeRuntime, TEXT("returning to B9 restores the pre-built flat"));
         UE_LOG(LogTemp, Display, TEXT("HOMEFORM_DESIGN_SMOKE_COMPLETE failures=%d"), DesignFailures);
         bDesignSmoke = false;
         if (DesignFailures > 0) FPlatformMisc::RequestExitWithStatus(false, 1);

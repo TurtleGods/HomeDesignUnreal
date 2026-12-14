@@ -77,7 +77,7 @@ public:
     TSharedPtr<FJsonObject> NewBuiltinItem(const FString& Kind, const FString& Name) const;
     FString AddItem(const TSharedPtr<FJsonObject>& Item);
     FString Place(const FHomeformCatalogEntry& Entry, const FVector& Location);
-    void BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonObject>& Item, bool bExtrasOnly = false);
+    void BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonObject>& Item, bool bExtrasOnly = false, const TArray<FHomeformBox>* Joined = nullptr);
 
     // The light working surface around the plan, shown in the design views only.
     void SetWorkspace(bool bVisible, float Glow, bool bFromAbove = true);
@@ -126,7 +126,20 @@ private:
     void SetBakedActive(FBaked& Entry, bool bActive);
     void SetBakedActive(const FString& Id, bool bActive);
     bool MatchesBaked(const TSharedPtr<FJsonObject>& Item, const TArray<FHomeformBox>& Boxes) const;
-    void SyncObject(const TSharedPtr<FJsonObject>& Item);
+    struct FWallState
+    {
+        FString Kind;
+        FVector Pos, Size, Opening;
+        double Angle = 0;
+        FTransform Frame;
+        FBox Local, Bounds;
+        TArray<FHomeformBox> Parts;
+        uint64 Revision = 0;
+    };
+    TMap<FString, FWallState> Walls;
+    uint64 JointRevision = 0;
+    void SyncWallJoints();
+    void SyncObject(const TSharedPtr<FJsonObject>& Item, bool bInteractive = false);
     void SyncShell();
     void SyncSeated();
     TSet<FString> MountedPaks;

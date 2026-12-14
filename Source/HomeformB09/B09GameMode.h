@@ -285,6 +285,7 @@ private:
     bool bDesignSmoke = false;
     int32 DesignStep = 0, DesignFailures = 0;
     float DesignElapsed = 0;
+    int32 SmokeBaked = 0, SmokeRuntime = 0;
     FString SmokeSofa, SmokePerson;
     FVector SmokeGoal = FVector::ZeroVector;
     void Check(bool bCondition, const TCHAR* What);
