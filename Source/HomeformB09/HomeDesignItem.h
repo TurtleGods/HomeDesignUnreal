@@ -14,6 +14,10 @@ struct FHomeformPart
     FString MaterialPath;
     FTransform LocalTransform;
     bool bCeiling = false;
+    // Set for geometry that has no prepared asset: a mesh built at run time, or a plain tinted shape.
+    UStaticMesh* Mesh = nullptr;
+    bool bTint = false;
+    FLinearColor Tint = FLinearColor::White;
 };
 
 UCLASS()
@@ -24,13 +28,20 @@ public:
     AHomeDesignItem();
     TSharedPtr<FJsonObject> Data;
     bool bMissingModel = false;
-    void BuildModel(const TSharedPtr<FJsonObject>& Item, const FHomeformCatalogEntry* Model);
+    // A placement preview: see-through, no collision, no light source.
+    bool bPreview = false;
+    void BuildModel(const TSharedPtr<FJsonObject>& Item, const FHomeformCatalogEntry* Model, UStaticMesh* RuntimeMesh = nullptr);
+    void SetGlow(float Glow);
+    void SetShown(bool bShown);
+    FString Type() const;
+    static FLinearColor ColorOf(const TSharedPtr<FJsonObject>& Item);
     void BuildParts(const TSharedPtr<FJsonObject>& Item, const TArray<FHomeformPart>& Parts, const FVector& SourceSize);
     void ApplyTransform();
     void ApplyLightState(bool bMasterEnabled);
     void SetCeilingsVisible(bool bVisible);
     void SetSelected(bool bSelected);
     bool CanSit() const;
+    bool HasLight() const { return !Sources.IsEmpty(); }
     float SeatHeight() const;
     FVector SeatPosition() const;
     FVector Facing() const;

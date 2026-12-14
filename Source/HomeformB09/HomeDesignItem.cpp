@@ -37,7 +37,7 @@ void AHomeDesignItem::AddPart(const FHomeformPart& Part, const FVector& Scale)
     auto* Component = NewObject<UStaticMeshComponent>(this);
     Component->SetupAttachment(GetRootComponent());
     Component->SetMobility(EComponentMobility::Movable);
-    auto* PreparedMesh = LoadObject<UStaticMesh>(nullptr, *Part.MeshPath);
+    auto* PreparedMesh = Part.Mesh ? Part.Mesh : LoadObject<UStaticMesh>(nullptr, *Part.MeshPath);
     if (!PreparedMesh)
     {
         bMissingModel = true;
@@ -48,30 +48,66 @@ void AHomeDesignItem::AddPart(const FHomeformPart& Part, const FVector& Scale)
     Transform.SetLocation(Transform.GetLocation() * Scale);
     Transform.SetScale3D(Transform.GetScale3D() * Scale);
     Component->SetRelativeTransform(Transform);
-    Component->SetCollisionProfileName(TEXT("BlockAll"));
+    Component->SetCollisionProfileName(bPreview ? TEXT("NoCollision") : TEXT("BlockAll"));
     Component->SetGenerateOverlapEvents(false);
-    Component->SetCastShadow(true);
+    Component->SetCastShadow(!bPreview);
     if (!Part.MaterialPath.IsEmpty())
         if (auto* Material = LoadObject<UMaterialInterface>(nullptr, *Part.MaterialPath)) Component->SetMaterial(0, Material);
+    if (Part.bTint)
+        if (auto* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Homeform/Materials/M_PackModel.M_PackModel")))
+        {
+            auto* Material = UMaterialInstanceDynamic::Create(Parent, Component);
+            Material->SetVectorParameterValue(TEXT("Tint"), Part.Tint);
+            Component->SetMaterial(0, Material);
+        }
+    if (bPreview)
+        if (auto* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Homeform/Materials/M_Preview.M_Preview")))
+        {
+            auto* Material = UMaterialInstanceDynamic::Create(Parent, Component);
+            Material->SetVectorParameterValue(TEXT("Tint"), FLinearColor(.2f, .46f, .9f));
+            for (int32 Slot = 0; Slot < FMath::Max(1, Component->GetNumMaterials()); ++Slot) Component->SetMaterial(Slot, Material);
+            Component->bAffectDynamicIndirectLighting = false;
+        }
     if (Part.bCeiling) Component->ComponentTags.Add(TEXT("Ceiling"));
     Component->RegisterComponent();
     AddInstanceComponent(Component);
     Geometry.Add(Component);
 }
-void AHomeDesignItem::BuildModel(const TSharedPtr<FJsonObject>& Item, const FHomeformCatalogEntry* Model)
+FLinearColor AHomeDesignItem::ColorOf(const TSharedPtr<FJsonObject>& Item)
+{
+    const FString Hex = Doc::String(Item, TEXT("Color"), TEXT("#9fac9f"));
+    return Hex.Len() >= 6 ? FLinearColor(FColor::FromHex(Hex)) : FLinearColor(.35f, .41f, .35f);
+}
+FString AHomeDesignItem::Type() const
+{
+    const FString Kind = Doc::String(Data, TEXT("Kind"));
+    return Kind == TEXT("model") ? Doc::String(Properties, TEXT("type"), TEXT("object")) : Kind;
+}
+void AHomeDesignItem::SetGlow(float Glow)
+{
+    for (UStaticMeshComponent* Component : Geometry)
+        if (auto* Material = Cast<UMaterialInstanceDynamic>(Component->GetMaterial(0))) Material->SetScalarParameterValue(TEXT("Glow"), Glow);
+}
+void AHomeDesignItem::SetShown(bool bShown)
+{
+    SetActorHiddenInGame(!bShown);
+    SetActorEnableCollision(bShown && !bPreview);
+}
+void AHomeDesignItem::BuildModel(const TSharedPtr<FJsonObject>& Item, const FHomeformCatalogEntry* Model, UStaticMesh* RuntimeMesh)
 {
     ClearGeometry(); Data = Item; ApplyTransform();
     const TSharedPtr<FJsonObject>* SavedProperties;
     Properties = Item->TryGetObjectField(TEXT("Properties"), SavedProperties) ? *SavedProperties : (Model ? Doc::Clone(Model->Properties) : MakeShared<FJsonObject>());
-    if (Model)
+    if (Model && (!Model->MeshPath.IsEmpty() || RuntimeMesh))
     {
-        FHomeformPart Part; Part.MeshPath = Model->MeshPath;
-        AddPart(Part, SizeOf(Item) / Model->Size);
+        FHomeformPart Part; Part.MeshPath = Model->MeshPath; Part.Mesh = Model->MeshPath.IsEmpty() ? RuntimeMesh : nullptr;
+        AddPart(Part, SizeOf(Item) / Model->NativeSize());
     }
     else
     {
+        // A model whose pack is not installed keeps its place as a grey box.
         bMissingModel = Doc::String(Item, TEXT("Kind")) == TEXT("model");
-        FHomeformPart Part; Part.MeshPath = TEXT("/Engine/BasicShapes/Cube.Cube"); Part.MaterialPath = TEXT("/Game/B09/Materials/M_Cabinet.M_Cabinet");
+        FHomeformPart Part; Part.MeshPath = TEXT("/Engine/BasicShapes/Cube.Cube"); Part.bTint = true; Part.Tint = FLinearColor(.33f, .34f, .35f);
         Part.LocalTransform.SetLocation(FVector(0, 0, 50));
         AddPart(Part, SizeOf(Item) / 100);
     }
@@ -89,8 +125,9 @@ void AHomeDesignItem::CreateFixture()
     const TSharedPtr<FJsonObject>* Definition;
     const auto Light = Properties && Properties->TryGetObjectField(TEXT("light"), Definition) ? *Definition : nullptr;
     const FString Kind = Doc::String(Data, TEXT("Kind"));
-    if (!Light && Kind != TEXT("light") && Kind != TEXT("lightstrip")) return;
+    if (bPreview || (!Light && Kind != TEXT("light") && Kind != TEXT("lightstrip"))) return;
     if (Light && !Doc::Boolean(Light, TEXT("enabled"), true)) return;
+    if (Kind == TEXT("model") && !Doc::Boolean(Data, TEXT("EmitsLight"), true)) return;
     const bool bLine = Kind == TEXT("lightstrip") || Doc::Boolean(Light, TEXT("line"));
     const bool bOmni = Doc::String(Light, TEXT("kind")) == TEXT("omni") || Kind == TEXT("light");
     auto* Source = bLine ? static_cast<ULightComponent*>(NewObject<URectLightComponent>(this))
@@ -118,7 +155,8 @@ void AHomeDesignItem::CreateFixture()
     }
     if (auto* Spot = Cast<USpotLightComponent>(Source)) Spot->SetOuterConeAngle(Doc::Number(Light, TEXT("spot_angle_degrees"), 55));
     if (auto* Rect = Cast<URectLightComponent>(Source)) { Rect->SetSourceWidth(Size.X); Rect->SetSourceHeight(FMath::Max(2.f, static_cast<float>(Size.Y))); }
-    Lumens = Doc::Number(Light, TEXT("lumens"), Doc::Number(Data, TEXT("Brightness"), 2) * 500);
+    // The project stores brightness as energy; the original app shows it as 800 lm per unit.
+    Lumens = Data->HasTypedField<EJson::Number>(TEXT("Brightness")) ? Doc::Number(Data, TEXT("Brightness")) * 800 : Doc::Number(Light, TEXT("lumens"), 1000);
     if (bLine) Lumens = Doc::Number(Data, TEXT("StripLumensPerMeter"), Doc::Number(Light, TEXT("lumens"), 800)) * Size.X / 100 * Doc::Number(Data, TEXT("StripDimmer"), 1);
     Source->RegisterComponent(); AddInstanceComponent(Source); Sources.Add(Source);
     ApplyLightState(true);
@@ -144,7 +182,17 @@ void AHomeDesignItem::ApplyLightState(bool bMasterEnabled)
         }
 }
 void AHomeDesignItem::SetCeilingsVisible(bool bVisible)
-{ for (UStaticMeshComponent* Component : Geometry) if (Component->ComponentHasTag(TEXT("Ceiling"))) Component->SetVisibility(bVisible); }
+{
+    for (UStaticMeshComponent* Component : Geometry)
+    {
+        if (!Component->ComponentHasTag(TEXT("Ceiling"))) continue;
+        // Hidden ceilings keep bouncing light in the cut-away view, but must not catch the cursor.
+        Component->bAffectIndirectLightingWhileHidden = true; Component->bCastHiddenShadow = true;
+        Component->SetHiddenInGame(!bVisible);
+        Component->SetCollisionEnabled(bVisible ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+        Component->MarkRenderStateDirty();
+    }
+}
 void AHomeDesignItem::SetSelected(bool bSelected)
 { for (UStaticMeshComponent* Component : Geometry) Component->SetRenderCustomDepth(bSelected); }
 bool AHomeDesignItem::CanSit() const

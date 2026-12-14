@@ -60,3 +60,36 @@
 - 輸入設定尾端重複的 Enhanced Input 設定已移除。
 - RX 480 的未使用全域 shader PSO 預快取變體會失敗；以 `r.PSOPrecache.GlobalShaders=0` 關閉該預快取後，實際渲染及模型測試沒有再出現錯誤。必要管線仍按需建立。
 - 修正設定已重新封裝，但在使用者暫停前，尚未對 `PackagedFinal` 跑不帶 `-ini` 覆寫的回歸測試。恢復工作後從此處開始。
+
+## 2026-12-14 接續紀錄
+
+工作目錄改為 `C:\Harvey\Pigeon\HomeDesignUnreal`，引擎在 `%USERPROFILE%\Epic Games\UE_5.9`。上方指令中的 `F:\Epic\UE_5.9` 請換成實際路徑。
+
+新增檔案：
+
+- `HomeformWorld`：文件與場景的同步。`BoxesOf` 與 `Scripts/build_scene.py` 的 `architecture()` 必須保持一致，否則未修改的結構會對不上預建網格而全部改成執行時方塊（`-HomeformDesignSmoke` 的第一、二項會失敗）。
+- `HomeformPanel`：Slate 介面（目錄、屬性、狀態列）。按鈕設為不可取得焦點，避免點擊後快捷鍵失效。
+- `B09GameMode` 的 `AB09Walker` 增加佈置模式、編輯指令與坐下／起身。
+
+注意事項：
+
+- 現有地圖裡的建築 Actor 沒有 `HomeformArchitecture` 標籤（地圖早於該標籤產生），因此綁定只靠網格名稱與位置。
+- 預建天花板在佈置模式以 `bAffectIndirectLightingWhileHidden` 隱藏，仍參與 Lumen 反彈；另有一盞不投影的工作光只在佈置模式開啟。
+- 接續清單第 2–4 項已有第一版；第 1 項（打包驗證）與第 5 項（材質、存檔資產解析、完整驗收）仍待處理。
+
+## 2026-12-14 第二次接續紀錄
+
+檔案分工：
+
+- `HomeformPacks`：套件商店（自帶 ZIP 讀取）與 GLB 執行時載入。
+- `HomeformDesign.cpp`／`HomeformWalk.cpp`／`HomeformDesignSmoke.cpp`：`AB09Walker` 的視圖與編輯、人物行走與尋路、自動檢查。`B09GameMode.cpp` 只留按鍵綁定、燈光與 HUD。
+- `Scripts/build_runtime_materials.py`：產生 `M_PackModel`、`M_Flat`、`M_Preview`。以 `SceneBuilder.uproject` 執行，**不可加 `-nullrhi`**（材質需要編譯）。
+
+啟動參數：`-HomeformPackRoot=<資料夾>` 改套件安裝位置；`-HomeformRuntimeModels` 一律從套件 GLB 載入（不用預轉網格）；`-HomeformPackZip=<檔案>` 讓設計檢查另外測一次 ZIP 安裝。設計檢查使用 `Saved\Tests\model-packs`，不動使用者的套件。
+
+注意事項：
+
+- 設計鏡頭的曝光固定（夜 -2、日 -7 EV），工作地面是不受光材質，亮度以 `WorkspaceGlow()` 抵銷曝光；改曝光時要一起改。
+- 平面圖／3D 會把 `r.AllowOcclusionQueries` 設為 0（否則俯視時地面偶爾被剔除成黑色），離開時還原。
+- 格線用一般網格元件；改用 Instanced 元件時 `M_Flat` 的動態材質畫不出來。
+- 編譯後立刻啟動編輯器曾出現一次引擎啟動階段的 `Code not found for generated code (package /Script/AIModule)`，重跑即正常。

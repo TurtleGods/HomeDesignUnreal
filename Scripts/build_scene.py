@@ -202,37 +202,7 @@ def build():
     for b in boxes:
         block(b["label"], b["position"], b["size"], b["material"], b["yaw"], tag="HomeformArchitecture")
 
-    # Four inward-set troughs in the living/dining room. Sources sit above opaque
-    # shelves, face upward, and are hidden from the occupied room below.
-    fixtures = [
-        ("West", (-337, 300), (14, 218), 0),
-        ("East", (24, 300), (14, 218), 0),
-        ("North", (-156.5, 181), (361, 14), 90),
-        ("South", (-156.5, 419), (361, 14), 90),
-    ]
-    for name, (x, y), (w, d), yaw in fixtures:
-        block("Cove shelf " + name, (x, y, 300), (w, d, 8), "Ceiling", folder="B09/Cove")
-        # Low perimeter lips conceal the upward-facing source without closing its top.
-        if w > d:
-            for sign in (-1, 1):
-                block("Cove lip " + name + str(sign), (x, y + sign * (d / 2 - 1), 307), (w, 2, 8), "Ceiling", folder="B09/Cove")
-        else:
-            for sign in (-1, 1):
-                block("Cove lip " + name + str(sign), (x + sign * (w / 2 - 1), y, 307), (2, d, 8), "Ceiling", folder="B09/Cove")
-        block("LED " + name, (x, y, 304.25), (max(2, w - 4), max(2, d - 4), .5), "LED", tag="LED", folder="B09/Cove")
-        light = spawn(u.RectLight, "Uplight " + name, (x, y, 306), (90, yaw, 0), "B09/Lighting")
-        light.set_editor_property("tags", ["Cove"])
-        component = light.get_component_by_class(u.RectLightComponent)
-        component.set_mobility(u.ComponentMobility.MOVABLE)
-        component.set_editor_property("intensity_units", u.LightUnits.LUMENS)
-        component.set_intensity(1200)
-        component.set_source_width(max(w, d) - 4)
-        component.set_source_height(6)
-        component.set_attenuation_radius(650)
-        component.set_use_temperature(True)
-        component.set_temperature(3000)
-        component.set_cast_shadows(True)
-
+    # The flat starts empty: no built-in cove lighting. Lights come from placed items.
     direct = spawn(u.RectLight, "Direct comparison light", (-156, 300, 325), (-90, 0, 0), "B09/Lighting")
     direct.set_editor_property("tags", ["Direct"])
     component = direct.get_component_by_class(u.RectLightComponent)
@@ -285,19 +255,16 @@ def build():
                     abs(math.sin(angle)) * w / 2 + abs(math.cos(angle)) * d / 2, h / 2]
         assert all(abs(a - v) < .2 for a, v in zip((origin.x, origin.y, origin.z), b["position"])), b["label"]
         assert all(abs(a - v) < .2 for a, v in zip((extent.x, extent.y, extent.z), expected)), (b["label"], extent, expected)
-    cove_lights = [actor for actor in actors if actor.actor_has_tag("Cove")]
-    assert len(cove_lights) == 4
-    assert all(actor.get_actor_forward_vector().z > .999 for actor in cove_lights), "Cove lights must face the ceiling"
-    u.log("B09_SCENE_VALIDATE_OK: actual mesh bounds, transforms, 4 upward sources")
+    u.log("B09_SCENE_VALIDATE_OK: actual mesh bounds and transforms")
     if not levels.save_current_level():
         raise RuntimeError("Map save failed")
     u.EditorAssetLibrary.save_directory("/Game/B09", only_if_is_dirty=False, recursive=True)
-    manifest = dict(source=str(SOURCE.name), geometry_count=len(boxes), cove_count=len(fixtures),
+    manifest = dict(source=str(SOURCE.name), geometry_count=len(boxes), cove_count=0,
                     map=MAP, room_height_cm=data["Room"]["Height"] * 100,
                     coordinate_mapping="UE(X,Y,Z)=Godot(X,Z,Y)*100", boxes=boxes)
     (PROJECT / "Saved").mkdir(exist_ok=True)
     (PROJECT / "Saved" / "scene-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    u.log("B09_SCENE_BUILD_OK: %d architectural blocks, %d cove lights" % (len(boxes), len(fixtures)))
+    u.log("B09_SCENE_BUILD_OK: %d architectural blocks" % len(boxes))
 
 
 if __name__ == "__main__":

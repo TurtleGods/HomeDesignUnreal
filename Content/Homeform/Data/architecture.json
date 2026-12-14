@@ -365,36 +365,36 @@
       "label": "B9 客廳東側過渡帶",
       "position": [
         158.99999,
-        300.25,
+        312.0,
         -6.0
       ],
       "size": [
         212.0,
-        241.5,
+        265.0,
         12.0
       ],
       "yaw": -0.0,
       "material": "Floor",
       "source_id": "f7fa5c6dd0c744309e9d18babae08336",
-      "mesh": "/Game/B09/Geometry/SM_B09Block_212000_241500_12000",
+      "mesh": "/Game/B09/Geometry/SM_B09Block_212000_265000_12000",
       "material_path": "/Game/B09/Materials/M_Floor"
     },
     {
       "label": "B9 客廳東側過渡帶 ceiling",
       "position": [
         158.99999,
-        300.25,
+        312.0,
         340.0
       ],
       "size": [
         216.0,
-        245.5,
+        269.0,
         20.0
       ],
       "yaw": -0.0,
       "material": "Ceiling",
       "source_id": "f7fa5c6dd0c744309e9d18babae08336",
-      "mesh": "/Game/B09/Geometry/SM_B09Block_216000_245500_20000",
+      "mesh": "/Game/B09/Geometry/SM_B09Block_216000_269000_20000",
       "material_path": "/Game/B09/Materials/M_Ceiling"
     },
     {

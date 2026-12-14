@@ -40,6 +40,7 @@ bool FHomeformDocument::Boolean(const TSharedPtr<FJsonObject>& Object, const FSt
 }
 TSharedPtr<FJsonObject> FHomeformDocument::Clone(const TSharedPtr<FJsonObject>& Object) { return ReadObject(WriteObject(Object)); }
 FString FHomeformDocument::Serialize() const { return WriteObject(Root); }
+FString FHomeformDocument::ToString(const TSharedPtr<FJsonObject>& Object) { return WriteObject(Object); }
 const TArray<TSharedPtr<FJsonValue>>& FHomeformDocument::Items() const
 {
     static const TArray<TSharedPtr<FJsonValue>> Empty;
@@ -173,6 +174,11 @@ bool FHomeformDocument::SetBoolean(const FString& Id, const FString& Field, bool
     // Switching a fixed light is allowed even when its geometry is locked.
     if (Field != TEXT("LightEnabled") && IsLocked(Item)) { Status = TEXT("此物件已凍結。"); return false; }
     BeginChange(); Item->SetBoolField(Field, Value); return CommitChange();
+}
+bool FHomeformDocument::SetRootBoolean(const FString& Field, bool Value)
+{
+    if (!Root || Boolean(Root, Field, !Value) == Value) return false;
+    BeginChange(); Root->SetBoolField(Field, Value); return CommitChange();
 }
 bool FHomeformDocument::SetPosition(const FString& Id, const FVector& Position)
 {

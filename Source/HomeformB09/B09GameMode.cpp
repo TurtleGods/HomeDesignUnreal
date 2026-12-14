@@ -20,6 +20,14 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "HomeDesignItem.h"
+#include "HomeformWorld.h"
+#include "HomeformPanel.h"
+#include "Camera/CameraActor.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/DirectionalLight.h"
+#include "Framework/Commands/InputChord.h"
+#include "HAL/FileManager.h"
 
 AB09Walker::AB09Walker()
 {
@@ -43,15 +51,52 @@ void AB09Walker::BeginPlay()
         PC->bShowMouseCursor = false;
     }
     ApplyLighting();
+    // Engine progress notes ("Preparing shaders") would otherwise print over the catalogue.
+    GAreScreenMessagesEnabled = false;
     bSmoke = FParse::Param(FCommandLine::Get(), TEXT("B09Smoke"));
     if (bSmoke && Controller) Controller->SetControlRotation(FRotator(5, -125, 0));
     bModelSmoke = FParse::Param(FCommandLine::Get(), TEXT("HomeformModelSmoke"));
+    bDesignSmoke = FParse::Param(FCommandLine::Get(), TEXT("HomeformDesignSmoke"));
+    World = GetWorld()->SpawnActor<AHomeformWorld>();
+    if (bDesignSmoke)
+    {
+        // The check installs and removes packs in a scratch folder, never in the user's own.
+        World->PackRootOverride = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/model-packs"));
+        IFileManager::Get().DeleteDirectory(*World->PackRootOverride, false, true);
+    }
+    FString Error;
+    // Automated runs always start from the shipped project, never from a user's save.
+    if (World->Initialize(!bSmoke && !bModelSmoke && !bDesignSmoke, Error))
+    {
+        UE_LOG(LogTemp, Display, TEXT("HOMEFORM_WORLD_READY items=%d baked=%d/%d runtime=%d"), World->Document.Items().Num(), World->BakedBound(), World->BakedTotal(), World->RuntimeActors());
+    }
+    else
+    {
+        Notice = Error;
+        UE_LOG(LogTemp, Error, TEXT("HOMEFORM_WORLD_FAILED %s"), *Error);
+    }
+    if (bDesignSmoke) World->SavePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/design-smoke.homeform.json"));
+    if (GEngine && GEngine->GameViewport)
+    {
+        Panel = SNew(SHomeformPanel, this);
+        GEngine->GameViewport->AddViewportWidgetContent(Panel.ToSharedRef(), 10);
+    }
     if (bModelSmoke) StartModelSmoke();
+}
+
+void AB09Walker::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if (Panel.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Panel.ToSharedRef());
+    Panel.Reset();
+    Super::EndPlay(Reason);
 }
 
 void AB09Walker::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    TickStart();
+    if (bDesign) TickDesign(DeltaSeconds); else TickWalk();
+    if (bDesignSmoke) TickDesignSmoke(DeltaSeconds);
     if (bModelSmoke) TickModelSmoke(DeltaSeconds);
     if (!bSmoke) return;
     if (bSmokeAdvance)
@@ -192,26 +237,58 @@ void AB09Walker::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::Subtract, IE_Pressed, this, &AB09Walker::Darker);
     Input->BindKey(EKeys::T, IE_Pressed, this, &AB09Walker::Temperature);
     Input->BindKey(EKeys::R, IE_Pressed, this, &AB09Walker::ResetView);
+    Input->BindKey(EKeys::Tab, IE_Pressed, this, &AB09Walker::TogglePlan);
+    Input->BindKey(EKeys::P, IE_Pressed, this, &AB09Walker::ToggleWalk);
+    Input->BindKey(EKeys::Home, IE_Pressed, this, &AB09Walker::ResetRoomView);
+    Input->BindKey(EKeys::X, IE_Pressed, this, &AB09Walker::SitKey);
+    Input->BindKey(EKeys::MiddleMouseButton, IE_Pressed, this, &AB09Walker::PanPressed);
+    Input->BindKey(EKeys::MiddleMouseButton, IE_Released, this, &AB09Walker::PanReleased);
+    Input->BindKey(EKeys::E, IE_Pressed, this, &AB09Walker::Interact);
+    Input->BindKey(EKeys::Q, IE_Pressed, this, &AB09Walker::RotateLeft);
+    Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AB09Walker::PrimaryPressed);
+    Input->BindKey(EKeys::LeftMouseButton, IE_Released, this, &AB09Walker::PrimaryReleased);
+    Input->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &AB09Walker::OrbitPressed);
+    Input->BindKey(EKeys::RightMouseButton, IE_Released, this, &AB09Walker::OrbitReleased);
+    Input->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &AB09Walker::ZoomIn);
+    Input->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &AB09Walker::ZoomOut);
+    Input->BindKey(EKeys::Delete, IE_Pressed, this, &AB09Walker::DeleteSelected);
+    Input->BindKey(EKeys::Escape, IE_Pressed, this, &AB09Walker::Cancel);
+    Input->BindKey(EKeys::K, IE_Pressed, this, &AB09Walker::ToggleItemLock);
+    Input->BindKey(EKeys::U, IE_Pressed, this, &AB09Walker::ToggleStructureLock);
+    Input->BindKey(EKeys::F, IE_Pressed, this, &AB09Walker::ToggleSelectedLight);
+    Input->BindKey(EKeys::M, IE_Pressed, this, &AB09Walker::ToggleMasterLights);
+    Input->BindKey(FInputChord(EKeys::Z, false, true, false, false), IE_Pressed, this, &AB09Walker::UndoEdit);
+    Input->BindKey(FInputChord(EKeys::Y, false, true, false, false), IE_Pressed, this, &AB09Walker::RedoEdit);
+    Input->BindKey(FInputChord(EKeys::S, false, true, false, false), IE_Pressed, this, &AB09Walker::SaveProject);
+    Input->BindKey(FInputChord(EKeys::D, false, true, false, false), IE_Pressed, this, &AB09Walker::DuplicateSelected);
 }
 
-void AB09Walker::Forward(float V) { AddMovementInput(FRotationMatrix(FRotator(0, GetControlRotation().Yaw, 0)).GetUnitAxis(EAxis::X), V); }
-void AB09Walker::Right(float V) { AddMovementInput(FRotationMatrix(FRotator(0, GetControlRotation().Yaw, 0)).GetUnitAxis(EAxis::Y), V); }
-void AB09Walker::Turn(float V) { AddControllerYawInput(V); }
-void AB09Walker::Look(float V) { AddControllerPitchInput(V); }
+void AB09Walker::Forward(float V)
+{
+    PanForward = bDesign ? V : 0;
+    if (V != 0 && !bDesign) { WalkPath.Reset(); Notice.Reset(); }
+    if (!bDesign && !bSeated) AddMovementInput(FRotationMatrix(FRotator(0, GetControlRotation().Yaw, 0)).GetUnitAxis(EAxis::X), V);
+}
+void AB09Walker::Right(float V)
+{
+    PanRight = bDesign ? V : 0;
+    if (V != 0 && !bDesign) { WalkPath.Reset(); Notice.Reset(); }
+    if (!bDesign && !bSeated) AddMovementInput(FRotationMatrix(FRotator(0, GetControlRotation().Yaw, 0)).GetUnitAxis(EAxis::Y), V);
+}
+// A placed person looks around by dragging with the right button instead (see TickWalk).
+void AB09Walker::Turn(float V) { if (!bDesign && WalkPersonId.IsEmpty()) AddControllerYawInput(V); }
+void AB09Walker::Look(float V) { if (!bDesign && WalkPersonId.IsEmpty()) AddControllerPitchInput(V); }
 void AB09Walker::ToggleCove() { bCove = !bCove; ApplyLighting(); }
 void AB09Walker::ToggleDirect() { bDirect = !bDirect; ApplyLighting(); }
 void AB09Walker::ToggleDay() { bDay = !bDay; ApplyLighting(); }
-void AB09Walker::ToggleGI()
-{
-    bGI = !bGI;
-    if (auto* PC = Cast<APlayerController>(GetController()))
-        PC->ConsoleCommand(bGI ? TEXT("r.DynamicGlobalIlluminationMethod 1") : TEXT("r.DynamicGlobalIlluminationMethod 0"), false);
-}
+void AB09Walker::ToggleGI() { SetHighQuality(!bHighQuality, !bSmoke); }
 void AB09Walker::Brighter() { Dimmer = FMath::Min(2.f, Dimmer + .1f); ApplyLighting(); }
 void AB09Walker::Darker() { Dimmer = FMath::Max(0.f, Dimmer - .1f); ApplyLighting(); }
 void AB09Walker::Temperature() { Kelvin = Kelvin < 3500 ? 4000 : Kelvin < 5000 ? 6500 : 3000; ApplyLighting(); }
 void AB09Walker::ResetView()
 {
+    if (bDesign || !WalkPersonId.IsEmpty()) return;
+    if (bSeated) Stand();
     SetActorLocation(FVector(-100, 390, 90), false, nullptr, ETeleportType::TeleportPhysics);
     GetCharacterMovement()->StopMovementImmediately();
     if (Controller) Controller->SetControlRotation(FRotator(0, -125, 0));
@@ -225,6 +302,21 @@ void AB09Walker::ApplyLighting()
         Camera->PostProcessSettings.AutoExposureBias = bDay ? -6.f : -1.f;
         Camera->PostProcessBlendWeight = 1.f;
     }
+    if (DesignCamera)
+    {
+        auto& Settings = DesignCamera->GetCameraComponent()->PostProcessSettings;
+        Settings.bOverride_AutoExposureBias = true;
+        // Seen from above the cove strips are in plain view, so the cut-away is exposed a stop lower.
+        Settings.AutoExposureBias = bDay ? -7.f : -2.f;
+        // The level grades towards warm lamps; the drawing views show colours as they are.
+        Settings.bOverride_WhiteTemp = true;
+        Settings.WhiteTemp = 6500.f;
+        DesignCamera->GetCameraComponent()->PostProcessBlendWeight = 1.f;
+    }
+    // A soft working light for the cut-away view only; it never lights the walk-through.
+    if (DesignFill) DesignFill->GetLightComponent()->SetIntensity(bDesign ? (bDay ? 160.f : 12.f) : 0.f);
+    if (World) World->SetWorkspace(bDesign, WorkspaceGlow());
+    if (Preview) Preview->SetGlow(WorkspaceGlow());
     for (TActorIterator<ALight> It(GetWorld()); It; ++It)
     {
         auto* Light = It->GetLightComponent();
@@ -258,6 +350,22 @@ void AB09HUD::DrawHUD()
     Super::DrawHUD();
     const auto* Pawn = Cast<AB09Walker>(GetOwningPawn());
     if (!Pawn || !Canvas) return;
+    if (Pawn->bDesign)
+    {
+        TArray<FVector> Corners;
+        if (Pawn->World && Pawn->World->Corners(Pawn->SelectedId(), Corners))
+        {
+            const int32 Edges[12][2] = { {0,1},{1,2},{2,3},{3,0},{4,5},{5,6},{6,7},{7,4},{0,4},{1,5},{2,6},{3,7} };
+            for (const auto& Edge : Edges)
+            {
+                const FVector A = Project(Corners[Edge[0]]), B = Project(Corners[Edge[1]]);
+                if (A.Z > 0 && B.Z > 0) DrawLine(A.X, A.Y, B.X, B.Y, FLinearColor(1.f, .72f, .2f), 2.f);
+            }
+        }
+        return;
+    }
+    // The English lighting-study panel remains only for the original lighting check.
+    if (!Pawn->LegacyHud()) return;
     DrawRect(FLinearColor(0.025f, .035f, .045f, .88f), 20, 20, 520, 142);
     DrawText(TEXT("HOMEFORM / B09F14  |  LUMEN LIGHT STUDY"), FLinearColor(.94f, .85f, .66f), 36, 32, nullptr, 1.2f);
     DrawText(FString::Printf(TEXT("[L] Cove %s   [O] Direct %s   [N] Daylight %s"), Pawn->bCove ? TEXT("ON") : TEXT("OFF"), Pawn->bDirect ? TEXT("ON") : TEXT("OFF"), Pawn->bDay ? TEXT("ON") : TEXT("OFF")), FLinearColor::White, 36, 62);

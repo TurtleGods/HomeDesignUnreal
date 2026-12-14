@@ -1,0 +1,666 @@
+#include "HomeformPacks.h"
+#include "HomeformDocument.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformFileManager.h"
+#include "IImageWrapper.h"
+#include "IImageWrapperModule.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "MeshDescription.h"
+#include "Misc/Base64.h"
+#include "Misc/Compression.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Misc/SecureHash.h"
+#include "Modules/ModuleManager.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "StaticMeshAttributes.h"
+
+namespace
+{
+const int64 MaxPackBytes = 512ll * 1024 * 1024;
+
+TSharedPtr<FJsonObject> ParseUtf8(const uint8* Data, int64 Length)
+{
+    if (Length >= 3 && Data[0] == 0xEF && Data[1] == 0xBB && Data[2] == 0xBF) { Data += 3; Length -= 3; }
+    const FUTF8ToTCHAR Text(reinterpret_cast<const ANSICHAR*>(Data), static_cast<int32>(Length));
+    TSharedPtr<FJsonObject> Result;
+    FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(FString(Text.Length(), Text.Get())), Result);
+    return Result;
+}
+
+bool IsIdentifier(const FString& Value)
+{
+    if (Value.IsEmpty() || Value.Len() > 80 || !(FChar::IsLower(Value[0]) || FChar::IsDigit(Value[0]))) return false;
+    for (const TCHAR Character : Value)
+        if (!(Character >= 'a' && Character <= 'z') && !FChar::IsDigit(Character) && Character != '.' && Character != '_' && Character != '-') return false;
+    return true;
+}
+
+bool IsVersion(const FString& Value)
+{
+    FString Core = Value, Suffix;
+    Value.Split(TEXT("-"), &Core, &Suffix);
+    TArray<FString> Numbers;
+    Core.ParseIntoArray(Numbers, TEXT("."), false);
+    if (Numbers.Num() != 3) return false;
+    for (const FString& Number : Numbers) if (Number.IsEmpty() || !Number.IsNumeric() || Number.Contains(TEXT("-"))) return false;
+    return true;
+}
+
+// Rejects absolute paths, drive letters and any way of leaving the pack folder.
+bool IsSafePath(const FString& Value)
+{
+    if (Value.IsEmpty() || Value.Contains(TEXT("\\")) || Value.Contains(TEXT(":")) || Value.StartsWith(TEXT("/"))) return false;
+    TArray<FString> Segments;
+    Value.ParseIntoArray(Segments, TEXT("/"), false);
+    for (const FString& Segment : Segments)
+    {
+        if (Segment.IsEmpty() || Segment == TEXT(".") || Segment == TEXT("..") || Segment.EndsWith(TEXT(".")) || Segment.EndsWith(TEXT(" "))) return false;
+        for (const TCHAR Character : Segment) if (Character < 32 || FString(TEXT("<>\"|?*")).Contains(FString::Chr(Character))) return false;
+    }
+    return true;
+}
+
+bool IsAllowedFile(const FString& Name)
+{
+    const FString Extension = FPaths::GetExtension(Name).ToLower();
+    for (const TCHAR* Allowed : { TEXT("json"), TEXT("glb"), TEXT("png"), TEXT("jpg"), TEXT("jpeg"), TEXT("webp"), TEXT("txt"), TEXT("md") })
+        if (Extension == Allowed) return true;
+    return false;
+}
+
+bool ReadManifest(const TSharedPtr<FJsonObject>& Object, FHomeformPack& Pack, FString& Error)
+{
+    using D = FHomeformDocument;
+    const TArray<TSharedPtr<FJsonValue>>* Models = nullptr;
+    Pack.Id = D::String(Object, TEXT("id")); Pack.Version = D::String(Object, TEXT("version")); Pack.Name = D::String(Object, TEXT("name"));
+    if (!Object || D::String(Object, TEXT("format")) != TEXT("homeform-model-pack-v1") || !IsIdentifier(Pack.Id) || !IsVersion(Pack.Version)
+        || Pack.Name.TrimStartAndEnd().IsEmpty() || Pack.Name.Len() > 200 || !Object->TryGetArrayField(TEXT("models"), Models)
+        || Models->Num() == 0 || Models->Num() > 2000)
+    { Error = TEXT("不是支援的 Homeform 模型套件，或缺少名稱、ID、版本與物件清單。"); return false; }
+    TSet<FString> Ids;
+    Pack.Models.Reset();
+    for (const auto& Value : *Models)
+    {
+        const auto Data = Value && Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        FHomeformPackModel Model;
+        Model.Id = D::String(Data, TEXT("id")); Model.Name = D::String(Data, TEXT("name")); Model.File = D::String(Data, TEXT("file"));
+        const TArray<TSharedPtr<FJsonValue>>* Dimensions = nullptr;
+        bool bValid = Data && IsIdentifier(Model.Id) && !Ids.Contains(Model.Id) && !Model.Name.TrimStartAndEnd().IsEmpty() && Model.Name.Len() <= 200
+            && IsSafePath(Model.File) && Model.File.EndsWith(TEXT(".glb"), ESearchCase::IgnoreCase)
+            && Data->TryGetArrayField(TEXT("dimensions_m"), Dimensions) && Dimensions->Num() == 3;
+        if (bValid)
+        {
+            const double Width = (*Dimensions)[0]->AsNumber(), Height = (*Dimensions)[1]->AsNumber(), Depth = (*Dimensions)[2]->AsNumber();
+            for (const double Side : { Width, Height, Depth }) bValid &= FMath::IsFinite(Side) && Side >= .001 && Side <= 30;
+            bValid &= Height <= 8;
+            Model.Size = FVector(Width, Depth, Height) * 100;
+        }
+        if (!bValid) { Error = TEXT("套件的物件 ID、檔案或尺寸資料無效。"); return false; }
+        const TSharedPtr<FJsonObject>* Properties = nullptr;
+        Model.Properties = Data->TryGetObjectField(TEXT("properties"), Properties) ? *Properties : MakeShared<FJsonObject>();
+        Ids.Add(Model.Id);
+        Pack.Models.Add(Model);
+    }
+    return true;
+}
+
+bool IsGlb(const TArray<uint8>& Bytes)
+{
+    if (Bytes.Num() < 20) return false;
+    uint32 Header[5];
+    FMemory::Memcpy(Header, Bytes.GetData(), sizeof(Header));
+    return Header[0] == 0x46546C67 && Header[1] == 2 && Header[2] == static_cast<uint32>(Bytes.Num()) && Header[4] == 0x4E4F534A && Header[3] <= static_cast<uint32>(Bytes.Num() - 20);
+}
+
+// ---- Minimal ZIP reader: stored and deflated entries, no ZIP64, no encryption ----
+struct FZipEntry { FString Name; uint16 Method = 0; uint32 Packed = 0, Size = 0, Offset = 0; };
+
+template <typename T> T ReadLE(const TArray<uint8>& Bytes, int64 Offset)
+{ T Value = 0; FMemory::Memcpy(&Value, Bytes.GetData() + Offset, sizeof(T)); return Value; }
+
+bool ReadZipDirectory(const TArray<uint8>& Zip, TArray<FZipEntry>& Entries, FString& Error)
+{
+    int64 End = -1;
+    for (int64 Offset = static_cast<int64>(Zip.Num()) - 22; Offset >= 0 && Offset >= static_cast<int64>(Zip.Num()) - 22 - 65535; --Offset)
+        if (ReadLE<uint32>(Zip, Offset) == 0x06054B50) { End = Offset; break; }
+    if (End < 0) { Error = TEXT("不是有效的 ZIP 檔案。"); return false; }
+    const int32 Count = ReadLE<uint16>(Zip, End + 10);
+    int64 Offset = ReadLE<uint32>(Zip, End + 16);
+    if (Count > 5000) { Error = TEXT("套件的檔案數量過多。"); return false; }
+    for (int32 Index = 0; Index < Count; ++Index)
+    {
+        if (Offset + 46 > Zip.Num() || ReadLE<uint32>(Zip, Offset) != 0x02014B50) { Error = TEXT("ZIP 目錄損毀。"); return false; }
+        FZipEntry Entry;
+        const uint16 Flags = ReadLE<uint16>(Zip, Offset + 8);
+        Entry.Method = ReadLE<uint16>(Zip, Offset + 10);
+        Entry.Packed = ReadLE<uint32>(Zip, Offset + 20); Entry.Size = ReadLE<uint32>(Zip, Offset + 24);
+        const int32 NameLength = ReadLE<uint16>(Zip, Offset + 28), ExtraLength = ReadLE<uint16>(Zip, Offset + 30), CommentLength = ReadLE<uint16>(Zip, Offset + 32);
+        const uint32 Attributes = ReadLE<uint32>(Zip, Offset + 38);
+        Entry.Offset = ReadLE<uint32>(Zip, Offset + 42);
+        if (Offset + 46 + NameLength > Zip.Num()) { Error = TEXT("ZIP 目錄損毀。"); return false; }
+        const FUTF8ToTCHAR Name(reinterpret_cast<const ANSICHAR*>(Zip.GetData() + Offset + 46), NameLength);
+        Entry.Name = FString(Name.Length(), Name.Get());
+        if ((Flags & 1) || Entry.Packed == 0xFFFFFFFF || Entry.Size == 0xFFFFFFFF || Entry.Offset == 0xFFFFFFFF) { Error = TEXT("不支援加密或 ZIP64 套件。"); return false; }
+        if (((Attributes >> 16) & 0xF000) == 0xA000) { Error = TEXT("套件不能包含符號連結。"); return false; }
+        Entries.Add(Entry);
+        Offset += 46 + NameLength + ExtraLength + CommentLength;
+    }
+    return true;
+}
+
+bool ReadZipEntry(const TArray<uint8>& Zip, const FZipEntry& Entry, TArray<uint8>& Out)
+{
+    if (static_cast<int64>(Entry.Offset) + 30 > Zip.Num() || ReadLE<uint32>(Zip, Entry.Offset) != 0x04034B50) return false;
+    const int64 Data = static_cast<int64>(Entry.Offset) + 30 + ReadLE<uint16>(Zip, Entry.Offset + 26) + ReadLE<uint16>(Zip, Entry.Offset + 28);
+    if (Data + Entry.Packed > Zip.Num()) return false;
+    Out.SetNumUninitialized(Entry.Size);
+    if (Entry.Method == 0) { if (Entry.Packed != Entry.Size) return false; FMemory::Memcpy(Out.GetData(), Zip.GetData() + Data, Entry.Size); return true; }
+    // Negative window bits select a raw deflate stream, which is what ZIP stores.
+    return Entry.Method == 8 && (Entry.Size == 0 || FCompression::UncompressMemory(NAME_Zlib, Out.GetData(), Entry.Size, Zip.GetData() + Data, Entry.Packed, COMPRESS_NoFlags, static_cast<uintptr_t>(-15)));
+}
+
+bool WriteFile(const FString& Filename, const TArray<uint8>& Bytes)
+{
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(Filename), true);
+    return FFileHelper::SaveArrayToFile(Bytes, *Filename);
+}
+}
+
+FString FHomeformPackStore::Sha1(const FString& Filename)
+{
+    static TMap<FString, FString> Cache;
+    const FString Key = FPaths::ConvertRelativePathToFull(Filename) + TEXT("|") + FString::Printf(TEXT("%lld|%lld"), IFileManager::Get().FileSize(*Filename), IFileManager::Get().GetTimeStamp(*Filename).GetTicks());
+    if (const FString* Found = Cache.Find(Key)) return *Found;
+    TArray<uint8> Bytes;
+    if (!FFileHelper::LoadFileToArray(Bytes, *Filename)) return TEXT("");
+    uint8 Digest[20];
+    FSHA1::HashBuffer(Bytes.GetData(), Bytes.Num(), Digest);
+    return Cache.Add(Key, BytesToHex(Digest, 20).ToLower());
+}
+
+int32 FHomeformPackStore::CompareVersions(const FString& Left, const FString& Right)
+{
+    auto Split = [](const FString& Value, TArray<int64>& Numbers, FString& Suffix)
+    {
+        FString Core = Value;
+        Value.Split(TEXT("-"), &Core, &Suffix);
+        TArray<FString> Parts;
+        Core.ParseIntoArray(Parts, TEXT("."), false);
+        for (const FString& Part : Parts) Numbers.Add(FCString::Atoi64(*Part));
+        while (Numbers.Num() < 3) Numbers.Add(0);
+    };
+    TArray<int64> A, B; FString SuffixA, SuffixB;
+    Split(Left, A, SuffixA); Split(Right, B, SuffixB);
+    for (int32 Index = 0; Index < 3; ++Index) if (A[Index] != B[Index]) return A[Index] < B[Index] ? -1 : 1;
+    // A release outranks its own pre-releases.
+    if (SuffixA.IsEmpty() != SuffixB.IsEmpty()) return SuffixA.IsEmpty() ? 1 : -1;
+    return SuffixA.Compare(SuffixB, ESearchCase::CaseSensitive);
+}
+
+TArray<FHomeformPack> FHomeformPackStore::List() const
+{
+    TArray<FHomeformPack> Result;
+    TArray<FString> Folders;
+    IFileManager::Get().FindFiles(Folders, *(Root / TEXT("*")), false, true);
+    Folders.Sort();
+    for (const FString& Folder : Folders)
+    {
+        if (Folder.StartsWith(TEXT("."))) continue;
+        TArray<FString> Versions;
+        IFileManager::Get().FindFiles(Versions, *(Root / Folder / TEXT("*")), false, true);
+        Versions.Sort();
+        for (const FString& Version : Versions)
+        {
+            TArray<uint8> Bytes;
+            FHomeformPack Pack; FString Error;
+            const FString Directory = Root / Folder / Version;
+            if (FFileHelper::LoadFileToArray(Bytes, *(Directory / TEXT("catalog.json"))) && ReadManifest(ParseUtf8(Bytes.GetData(), Bytes.Num()), Pack, Error))
+            { Pack.Directory = Directory; Result.Add(Pack); }
+        }
+    }
+    return Result;
+}
+
+TArray<FHomeformPack> FHomeformPackStore::Latest() const
+{
+    TArray<FHomeformPack> Result;
+    for (const FHomeformPack& Pack : List())
+    {
+        FHomeformPack* Existing = Result.FindByPredicate([&Pack](const FHomeformPack& Other) { return Other.Id == Pack.Id; });
+        if (!Existing) Result.Add(Pack);
+        else if (CompareVersions(Pack.Version, Existing->Version) > 0) *Existing = Pack;
+    }
+    Result.Sort([](const FHomeformPack& A, const FHomeformPack& B) { return A.Name < B.Name; });
+    return Result;
+}
+
+bool FHomeformPackStore::Install(const FString& Path, FHomeformPack& Out, FString& Error, bool bInspectOnly) const
+{
+    // name inside the pack -> bytes; filled from a ZIP or from an unpacked folder.
+    TMap<FString, TArray<uint8>> Files;
+    if (Path.EndsWith(TEXT(".zip"), ESearchCase::IgnoreCase))
+    {
+        if (IFileManager::Get().FileSize(*Path) > MaxPackBytes) { Error = TEXT("模型套件不能超過 512 MiB。"); return false; }
+        TArray<uint8> Zip;
+        TArray<FZipEntry> Entries;
+        if (!FFileHelper::LoadFileToArray(Zip, *Path)) { Error = TEXT("無法讀取套件檔案。"); return false; }
+        if (!ReadZipDirectory(Zip, Entries, Error)) return false;
+        FString Prefix; int32 Catalogs = 0; int64 Total = 0;
+        for (const FZipEntry& Entry : Entries)
+        {
+            if (Entry.Name.EndsWith(TEXT("/"))) continue;
+            if (!IsSafePath(Entry.Name)) { Error = TEXT("套件內含不安全的檔案路徑。"); return false; }
+            Total += Entry.Size;
+            if (!IsAllowedFile(Entry.Name) || Total > MaxPackBytes) { Error = TEXT("套件包含不支援的檔案，或解壓後超過 512 MiB。"); return false; }
+            if (Entry.Name == TEXT("catalog.json") || Entry.Name.EndsWith(TEXT("/catalog.json"))) { ++Catalogs; Prefix = Entry.Name.LeftChop(12); }
+        }
+        if (Catalogs != 1) { Error = TEXT("套件必須包含一份 catalog.json 清單。"); return false; }
+        for (const FZipEntry& Entry : Entries)
+        {
+            if (Entry.Name.EndsWith(TEXT("/"))) continue;
+            if (!Entry.Name.StartsWith(Prefix, ESearchCase::CaseSensitive)) { Error = TEXT("套件內含清單資料夾以外的檔案。"); return false; }
+            TArray<uint8> Bytes;
+            if (!ReadZipEntry(Zip, Entry, Bytes)) { Error = TEXT("套件檔案不完整：") + Entry.Name; return false; }
+            Files.Add(Entry.Name.RightChop(Prefix.Len()), MoveTemp(Bytes));
+        }
+    }
+    else
+    {
+        const FString Folder = FPaths::GetCleanFilename(Path) == TEXT("catalog.json") ? FPaths::GetPath(Path) : Path;
+        TArray<uint8> Bytes;
+        if (!FFileHelper::LoadFileToArray(Bytes, *(Folder / TEXT("catalog.json")))) { Error = TEXT("找不到 catalog.json。請選擇套件 ZIP 或套件資料夾內的 catalog.json。"); return false; }
+        FHomeformPack Listed;
+        if (!ReadManifest(ParseUtf8(Bytes.GetData(), Bytes.Num()), Listed, Error)) return false;
+        Files.Add(TEXT("catalog.json"), MoveTemp(Bytes));
+        for (const FHomeformPackModel& Model : Listed.Models)
+        {
+            TArray<uint8> Glb;
+            if (!FFileHelper::LoadFileToArray(Glb, *(Folder / Model.File))) { Error = TEXT("套件缺少模型：") + Model.File; return false; }
+            Files.Add(Model.File, MoveTemp(Glb));
+        }
+        for (const TCHAR* Note : { TEXT("README.md"), TEXT("LICENSE.txt"), TEXT("RELEASE-NOTES.md") })
+        {
+            TArray<uint8> Text;
+            if (FFileHelper::LoadFileToArray(Text, *(Folder / Note), FILEREAD_Silent)) Files.Add(Note, MoveTemp(Text));
+        }
+    }
+    const TArray<uint8>* Catalog = Files.Find(TEXT("catalog.json"));
+    if (!Catalog || Catalog->Num() > 1024 * 1024 || !ReadManifest(ParseUtf8(Catalog->GetData(), Catalog->Num()), Out, Error))
+    { if (Error.IsEmpty()) Error = TEXT("套件清單無效。"); return false; }
+    for (const FHomeformPackModel& Model : Out.Models)
+    {
+        const TArray<uint8>* Glb = Files.Find(Model.File);
+        if (!Glb) { Error = TEXT("套件缺少模型：") + Model.File; return false; }
+        if (!IsGlb(*Glb)) { Error = TEXT("不是有效的 GLB 模型：") + Model.Name; return false; }
+    }
+    Out.Directory = Root / Out.Id / Out.Version;
+    // An installed version is immutable; installing it again is a no-op.
+    if (bInspectOnly || IFileManager::Get().DirectoryExists(*Out.Directory)) return true;
+    const FString Staging = Root / (TEXT(".install-") + FGuid::NewGuid().ToString(EGuidFormats::Digits));
+    bool bWritten = true;
+    for (const auto& File : Files) bWritten &= WriteFile(Staging / File.Key, File.Value);
+    IFileManager::Get().MakeDirectory(*(Root / Out.Id), true);
+    if (!bWritten || !IFileManager::Get().Move(*Out.Directory, *Staging))
+    {
+        IFileManager::Get().DeleteDirectory(*Staging, false, true);
+        Error = TEXT("無法寫入套件安裝位置：") + Root;
+        return false;
+    }
+    return true;
+}
+
+bool FHomeformPackStore::Remove(const FString& Id, FString& Error) const
+{
+    if (!IsIdentifier(Id)) { Error = TEXT("套件 ID 無效。"); return false; }
+    const FString Folder = Root / Id;
+    if (IFileManager::Get().DirectoryExists(*Folder) && !IFileManager::Get().DeleteDirectory(*Folder, false, true)) { Error = TEXT("無法移除套件：") + Folder; return false; }
+    return true;
+}
+
+// ---- GLB to static mesh ----
+namespace
+{
+struct FGlbMatrix
+{
+    double M[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+    FGlbMatrix operator*(const FGlbMatrix& B) const
+    {
+        FGlbMatrix Out;
+        for (int32 Col = 0; Col < 4; ++Col) for (int32 Row = 0; Row < 4; ++Row)
+        {
+            double Sum = 0;
+            for (int32 K = 0; K < 4; ++K) Sum += M[K * 4 + Row] * B.M[Col * 4 + K];
+            Out.M[Col * 4 + Row] = Sum;
+        }
+        return Out;
+    }
+    FVector Point(const FVector& P) const
+    { return FVector(M[0] * P.X + M[4] * P.Y + M[8] * P.Z + M[12], M[1] * P.X + M[5] * P.Y + M[9] * P.Z + M[13], M[2] * P.X + M[6] * P.Y + M[10] * P.Z + M[14]); }
+    double Determinant() const
+    { return M[0] * (M[5] * M[10] - M[9] * M[6]) - M[4] * (M[1] * M[10] - M[9] * M[2]) + M[8] * (M[1] * M[6] - M[5] * M[2]); }
+    // Inverse-transpose of the upper 3x3, so normals stay perpendicular under non-uniform scale.
+    FVector Normal(const FVector& N) const
+    {
+        const double a = M[0], b = M[4], c = M[8], d = M[1], e = M[5], f = M[9], g = M[2], h = M[6], i = M[10];
+        const double Cof[9] = { e*i - f*h, f*g - d*i, d*h - e*g, c*h - b*i, a*i - c*g, b*g - a*h, b*f - c*e, c*d - a*f, a*e - b*d };
+        const double Sign = Determinant() >= 0 ? 1 : -1;
+        return (FVector(Cof[0] * N.X + Cof[1] * N.Y + Cof[2] * N.Z, Cof[3] * N.X + Cof[4] * N.Y + Cof[5] * N.Z, Cof[6] * N.X + Cof[7] * N.Y + Cof[8] * N.Z) * Sign).GetSafeNormal();
+    }
+};
+
+struct FGlbPart
+{
+    TArray<FVector> Positions, Normals;
+    TArray<FVector2f> UVs;
+    TArray<uint32> Indices;
+    int32 Material = 0;
+    bool bMirrored = false;
+};
+
+struct FGlbFile
+{
+    TSharedPtr<FJsonObject> Document;
+    const uint8* Binary = nullptr;
+    int64 BinarySize = 0;
+
+    const TArray<TSharedPtr<FJsonValue>>& Array(const TCHAR* Field) const
+    {
+        static const TArray<TSharedPtr<FJsonValue>> Empty;
+        const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+        return Document->TryGetArrayField(Field, Values) ? *Values : Empty;
+    }
+    TSharedPtr<FJsonObject> Object(const TCHAR* Field, int32 Index) const
+    {
+        const auto& Values = Array(Field);
+        return Values.IsValidIndex(Index) && Values[Index]->Type == EJson::Object ? Values[Index]->AsObject() : nullptr;
+    }
+    bool View(int32 Index, const uint8*& Data, int64& Length, int32& Stride) const
+    {
+        const auto Info = Object(TEXT("bufferViews"), Index);
+        if (!Info) return false;
+        const int64 Offset = static_cast<int64>(FHomeformDocument::Number(Info, TEXT("byteOffset")));
+        Length = static_cast<int64>(FHomeformDocument::Number(Info, TEXT("byteLength")));
+        Stride = static_cast<int32>(FHomeformDocument::Number(Info, TEXT("byteStride")));
+        if (Offset < 0 || Length < 0 || Offset + Length > BinarySize) return false;
+        Data = Binary + Offset;
+        return true;
+    }
+    // Reads any accessor as rows of doubles; integer data marked normalized becomes 0..1.
+    bool Accessor(int32 Index, int32 Components, TArray<double>& Out, int32& Count) const
+    {
+        const auto Info = Object(TEXT("accessors"), Index);
+        if (!Info || Info->HasField(TEXT("sparse"))) return false;
+        const int32 Type = static_cast<int32>(FHomeformDocument::Number(Info, TEXT("componentType")));
+        const FString Shape = FHomeformDocument::String(Info, TEXT("type"));
+        const int32 Width = Shape == TEXT("SCALAR") ? 1 : Shape == TEXT("VEC2") ? 2 : Shape == TEXT("VEC3") ? 3 : Shape == TEXT("VEC4") ? 4 : 0;
+        const int32 Bytes = Type == 5120 || Type == 5121 ? 1 : Type == 5122 || Type == 5123 ? 2 : Type == 5125 || Type == 5126 ? 4 : 0;
+        Count = static_cast<int32>(FHomeformDocument::Number(Info, TEXT("count")));
+        const uint8* Data = nullptr; int64 Length = 0; int32 Stride = 0;
+        if (Width < Components || Bytes == 0 || Count < 0 || Count > 20000000 || !View(static_cast<int32>(FHomeformDocument::Number(Info, TEXT("bufferView"), -1)), Data, Length, Stride)) return false;
+        if (Stride == 0) Stride = Width * Bytes;
+        const int64 Start = static_cast<int64>(FHomeformDocument::Number(Info, TEXT("byteOffset")));
+        if (Count > 0 && Start + static_cast<int64>(Stride) * (Count - 1) + Width * Bytes > Length) return false;
+        const bool bNormalized = FHomeformDocument::Boolean(Info, TEXT("normalized"));
+        Out.SetNumUninitialized(Count * Components);
+        for (int32 Row = 0; Row < Count; ++Row)
+            for (int32 Column = 0; Column < Components; ++Column)
+            {
+                const uint8* Source = Data + Start + static_cast<int64>(Stride) * Row + Column * Bytes;
+                double Value = 0, Scale = 1;
+                switch (Type)
+                {
+                case 5120: { int8 V; FMemory::Memcpy(&V, Source, 1); Value = V; Scale = 127; break; }
+                case 5121: { uint8 V; FMemory::Memcpy(&V, Source, 1); Value = V; Scale = 255; break; }
+                case 5122: { int16 V; FMemory::Memcpy(&V, Source, 2); Value = V; Scale = 32767; break; }
+                case 5123: { uint16 V; FMemory::Memcpy(&V, Source, 2); Value = V; Scale = 65535; break; }
+                case 5125: { uint32 V; FMemory::Memcpy(&V, Source, 4); Value = V; break; }
+                default: { float V; FMemory::Memcpy(&V, Source, 4); Value = V; break; }
+                }
+                Out[Row * Components + Column] = bNormalized && Type != 5126 && Type != 5125 ? Value / Scale : Value;
+            }
+        return true;
+    }
+    static FGlbMatrix Local(const TSharedPtr<FJsonObject>& Node)
+    {
+        FGlbMatrix Out;
+        auto Numbers = [&Node](const TCHAR* Field, int32 Count, const double* Defaults, double* Values)
+        {
+            const TArray<TSharedPtr<FJsonValue>>* Found = nullptr;
+            const bool bHas = Node->TryGetArrayField(Field, Found) && Found->Num() == Count;
+            for (int32 Index = 0; Index < Count; ++Index) Values[Index] = bHas ? (*Found)[Index]->AsNumber() : Defaults[Index];
+            return bHas;
+        };
+        if (Numbers(TEXT("matrix"), 16, Out.M, Out.M)) return Out;
+        const double NoRotation[4] = { 0, 0, 0, 1 }, One[3] = { 1, 1, 1 }, Zero[3] = { 0, 0, 0 };
+        double R[4], S[3], T[3];
+        Numbers(TEXT("rotation"), 4, NoRotation, R); Numbers(TEXT("scale"), 3, One, S); Numbers(TEXT("translation"), 3, Zero, T);
+        const double x = R[0], y = R[1], z = R[2], w = R[3];
+        const double Values[16] = { (1 - 2 * (y*y + z*z)) * S[0], 2 * (x*y + z*w) * S[0], 2 * (x*z - y*w) * S[0], 0,
+            2 * (x*y - z*w) * S[1], (1 - 2 * (x*x + z*z)) * S[1], 2 * (y*z + x*w) * S[1], 0,
+            2 * (x*z + y*w) * S[2], 2 * (y*z - x*w) * S[2], (1 - 2 * (x*x + y*y)) * S[2], 0, T[0], T[1], T[2], 1 };
+        FMemory::Memcpy(Out.M, Values, sizeof(Values));
+        return Out;
+    }
+    bool Visit(int32 Index, const FGlbMatrix& Parent, TArray<FGlbPart>& Parts, int32 Depth) const
+    {
+        const auto Node = Object(TEXT("nodes"), Index);
+        if (!Node || Depth > 64) return false;
+        const FGlbMatrix World = Parent * Local(Node);
+        if (const auto Mesh = Object(TEXT("meshes"), static_cast<int32>(FHomeformDocument::Number(Node, TEXT("mesh"), -1))))
+        {
+            const TArray<TSharedPtr<FJsonValue>>* Primitives = nullptr;
+            if (Mesh->TryGetArrayField(TEXT("primitives"), Primitives))
+                for (const auto& Value : *Primitives)
+                {
+                    const auto Primitive = Value->AsObject();
+                    const TSharedPtr<FJsonObject>* Attributes = nullptr;
+                    if (static_cast<int32>(FHomeformDocument::Number(Primitive, TEXT("mode"), 4)) != 4 || !Primitive->TryGetObjectField(TEXT("attributes"), Attributes)) continue;
+                    TArray<double> Raw; int32 Count = 0;
+                    if (!Accessor(static_cast<int32>(FHomeformDocument::Number(*Attributes, TEXT("POSITION"), -1)), 3, Raw, Count)) return false;
+                    FGlbPart Part;
+                    Part.Material = static_cast<int32>(FHomeformDocument::Number(Primitive, TEXT("material"), 0));
+                    Part.bMirrored = World.Determinant() < 0;
+                    Part.Positions.SetNumUninitialized(Count);
+                    for (int32 Vertex = 0; Vertex < Count; ++Vertex) Part.Positions[Vertex] = World.Point(FVector(Raw[Vertex * 3], Raw[Vertex * 3 + 1], Raw[Vertex * 3 + 2]));
+                    Part.Normals.Init(FVector(0, 1, 0), Count);
+                    int32 Other = 0;
+                    if ((*Attributes)->HasField(TEXT("NORMAL")) && Accessor(static_cast<int32>(FHomeformDocument::Number(*Attributes, TEXT("NORMAL"), -1)), 3, Raw, Other) && Other == Count)
+                        for (int32 Vertex = 0; Vertex < Count; ++Vertex) Part.Normals[Vertex] = World.Normal(FVector(Raw[Vertex * 3], Raw[Vertex * 3 + 1], Raw[Vertex * 3 + 2]));
+                    Part.UVs.Init(FVector2f::ZeroVector, Count);
+                    if ((*Attributes)->HasField(TEXT("TEXCOORD_0")) && Accessor(static_cast<int32>(FHomeformDocument::Number(*Attributes, TEXT("TEXCOORD_0"), -1)), 2, Raw, Other) && Other == Count)
+                        for (int32 Vertex = 0; Vertex < Count; ++Vertex) Part.UVs[Vertex] = FVector2f(Raw[Vertex * 2], Raw[Vertex * 2 + 1]);
+                    if (Primitive->HasField(TEXT("indices")))
+                    {
+                        if (!Accessor(static_cast<int32>(FHomeformDocument::Number(Primitive, TEXT("indices"), -1)), 1, Raw, Other)) return false;
+                        Part.Indices.SetNumUninitialized(Other);
+                        for (int32 Corner = 0; Corner < Other; ++Corner) Part.Indices[Corner] = static_cast<uint32>(Raw[Corner]);
+                    }
+                    else { Part.Indices.SetNumUninitialized(Count); for (int32 Corner = 0; Corner < Count; ++Corner) Part.Indices[Corner] = Corner; }
+                    Parts.Add(MoveTemp(Part));
+                }
+        }
+        const TArray<TSharedPtr<FJsonValue>>* Children = nullptr;
+        if (Node->TryGetArrayField(TEXT("children"), Children))
+            for (const auto& Child : *Children) if (!Visit(static_cast<int32>(Child->AsNumber()), World, Parts, Depth + 1)) return false;
+        return true;
+    }
+    bool ImageBytes(int32 Index, TArray<uint8>& Out) const
+    {
+        const auto Image = Object(TEXT("images"), Index);
+        if (!Image) return false;
+        if (Image->HasField(TEXT("bufferView")))
+        {
+            const uint8* Data = nullptr; int64 Length = 0; int32 Stride = 0;
+            if (!View(static_cast<int32>(FHomeformDocument::Number(Image, TEXT("bufferView"), -1)), Data, Length, Stride)) return false;
+            Out.Append(Data, static_cast<int32>(Length));
+            return true;
+        }
+        FString Uri = FHomeformDocument::String(Image, TEXT("uri")), Head, Payload;
+        return Uri.StartsWith(TEXT("data:")) && Uri.Split(TEXT(","), &Head, &Payload) && FBase64::Decode(Payload, Out);
+    }
+};
+
+UTexture2D* DecodeTexture(const TArray<uint8>& Bytes, UObject* Outer)
+{
+    IImageWrapperModule& Module = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
+    const EImageFormat Format = Module.DetectImageFormat(Bytes.GetData(), Bytes.Num());
+    if (Format == EImageFormat::Invalid) return nullptr;
+    const TSharedPtr<IImageWrapper> Wrapper = Module.CreateImageWrapper(Format);
+    TArray64<uint8> Raw;
+    if (!Wrapper || !Wrapper->SetCompressed(Bytes.GetData(), Bytes.Num()) || !Wrapper->GetRaw(ERGBFormat::BGRA, 8, Raw)) return nullptr;
+    const int32 Width = static_cast<int32>(Wrapper->GetWidth()), Height = static_cast<int32>(Wrapper->GetHeight());
+    if (Width <= 0 || Height <= 0 || Width > 8192 || Height > 8192 || Raw.Num() != static_cast<int64>(Width) * Height * 4) return nullptr;
+    UTexture2D* Texture = UTexture2D::CreateTransient(Width, Height, PF_B8G8R8A8);
+    if (!Texture) return nullptr;
+    Texture->Rename(nullptr, Outer);
+    void* Pixels = Texture->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE);
+    FMemory::Memcpy(Pixels, Raw.GetData(), Raw.Num());
+    Texture->GetPlatformData()->Mips[0].BulkData.Unlock();
+    Texture->SRGB = true;
+    Texture->UpdateResource();
+    return Texture;
+}
+}
+
+UStaticMesh* FHomeformGlb::Load(const FString& Filename, UObject* Outer, UMaterialInterface* Parent, const FVector& TargetSize, FString& Error)
+{
+    TArray<uint8> Bytes;
+    if (!FFileHelper::LoadFileToArray(Bytes, *Filename) || !IsGlb(Bytes)) { Error = TEXT("不是有效的 GLB 模型：") + Filename; return nullptr; }
+    FGlbFile File;
+    for (int64 Offset = 12; Offset + 8 <= Bytes.Num();)
+    {
+        const uint32 Length = ReadLE<uint32>(Bytes, Offset), Kind = ReadLE<uint32>(Bytes, Offset + 4);
+        if (Offset + 8 + Length > Bytes.Num()) { Error = TEXT("GLB 區塊不完整。"); return nullptr; }
+        if (Kind == 0x4E4F534A) File.Document = ParseUtf8(Bytes.GetData() + Offset + 8, Length);
+        else if (Kind == 0x004E4942) { File.Binary = Bytes.GetData() + Offset + 8; File.BinarySize = Length; }
+        Offset += 8 + static_cast<int64>(Length);
+    }
+    if (!File.Document) { Error = TEXT("GLB 沒有場景資料。"); return nullptr; }
+
+    TArray<int32> Roots;
+    const auto Scene = File.Object(TEXT("scenes"), static_cast<int32>(FHomeformDocument::Number(File.Document, TEXT("scene"))));
+    const TArray<TSharedPtr<FJsonValue>>* SceneNodes = nullptr;
+    if (Scene && Scene->TryGetArrayField(TEXT("nodes"), SceneNodes)) for (const auto& Node : *SceneNodes) Roots.Add(static_cast<int32>(Node->AsNumber()));
+    else
+    {
+        TSet<int32> Children;
+        const auto& Nodes = File.Array(TEXT("nodes"));
+        for (const auto& Node : Nodes)
+        {
+            const TArray<TSharedPtr<FJsonValue>>* Listed = nullptr;
+            if (Node->AsObject()->TryGetArrayField(TEXT("children"), Listed)) for (const auto& Child : *Listed) Children.Add(static_cast<int32>(Child->AsNumber()));
+        }
+        for (int32 Index = 0; Index < Nodes.Num(); ++Index) if (!Children.Contains(Index)) Roots.Add(Index);
+    }
+    TArray<FGlbPart> Parts;
+    for (const int32 Root : Roots) if (!File.Visit(Root, FGlbMatrix(), Parts, 0)) { Error = TEXT("無法讀取 GLB 幾何資料。"); return nullptr; }
+    FBox Bounds(ForceInit);
+    for (const FGlbPart& Part : Parts) for (const FVector& Position : Part.Positions) Bounds += Position;
+    if (!Bounds.IsValid || Bounds.GetSize().GetMin() < 0) { Error = TEXT("GLB 沒有幾何。"); return nullptr; }
+    const FVector Origin((Bounds.Min.X + Bounds.Max.X) / 2, Bounds.Min.Y, (Bounds.Min.Z + Bounds.Max.Z) / 2);
+    // glTF is metres with Y up; the scene is centimetres with Z up.
+    auto Convert = [](const FVector& V) { return FVector3f(static_cast<float>(V.X), static_cast<float>(V.Z), static_cast<float>(V.Y)); };
+    const FVector Native = Bounds.GetSize().ComponentMax(FVector(1e-5));
+    // Per-axis stretch in glTF axes (X width, Y height, Z depth) to the catalogue size.
+    const FVector Stretch(TargetSize.X / Native.X, TargetSize.Z / Native.Y, TargetSize.Y / Native.Z);
+
+    FMeshDescription Description;
+    FStaticMeshAttributes Attributes(Description);
+    Attributes.Register();
+    auto Positions = Attributes.GetVertexPositions();
+    auto Normals = Attributes.GetVertexInstanceNormals();
+    auto Tangents = Attributes.GetVertexInstanceTangents();
+    auto Signs = Attributes.GetVertexInstanceBinormalSigns();
+    auto UVs = Attributes.GetVertexInstanceUVs();
+    auto Colors = Attributes.GetVertexInstanceColors();
+    auto SlotNames = Attributes.GetPolygonGroupMaterialSlotNames();
+    TMap<int32, FPolygonGroupID> Groups;
+    TArray<int32> MaterialOrder;
+    int32 Triangles = 0;
+    for (const FGlbPart& Part : Parts)
+    {
+        FPolygonGroupID Group;
+        if (const FPolygonGroupID* Found = Groups.Find(Part.Material)) Group = *Found;
+        else
+        {
+            Group = Description.CreatePolygonGroup();
+            SlotNames[Group] = FName(*FString::Printf(TEXT("mat_%d"), Part.Material));
+            Groups.Add(Part.Material, Group); MaterialOrder.Add(Part.Material);
+        }
+        TArray<FVertexInstanceID> Instances;
+        Instances.Reserve(Part.Positions.Num());
+        for (int32 Vertex = 0; Vertex < Part.Positions.Num(); ++Vertex)
+        {
+            const FVertexID Id = Description.CreateVertex();
+            Positions[Id] = Convert((Part.Positions[Vertex] - Origin) * Stretch);
+            const FVertexInstanceID Instance = Description.CreateVertexInstance(Id);
+            const FVector3f Normal = Convert(Part.Normals[Vertex] / Stretch).GetSafeNormal(UE_SMALL_NUMBER, FVector3f::UpVector);
+            Normals[Instance] = Normal;
+            Tangents[Instance] = FVector3f::CrossProduct(Normal, FMath::Abs(Normal.Z) < .9f ? FVector3f::UpVector : FVector3f::ForwardVector).GetSafeNormal();
+            Signs[Instance] = 1.f;
+            UVs.Set(Instance, 0, Part.UVs[Vertex]);
+            Colors[Instance] = FVector4f(1, 1, 1, 1);
+            Instances.Add(Instance);
+        }
+        for (int32 Corner = 0; Corner + 2 < Part.Indices.Num(); Corner += 3)
+        {
+            const uint32 A = Part.Indices[Corner], B = Part.Indices[Corner + (Part.bMirrored ? 2 : 1)], C = Part.Indices[Corner + (Part.bMirrored ? 1 : 2)];
+            if (A == B || B == C || A == C || !Instances.IsValidIndex(A) || !Instances.IsValidIndex(B) || !Instances.IsValidIndex(C)) continue;
+            const FVertexInstanceID Triangle[3] = { Instances[A], Instances[B], Instances[C] };
+            Description.CreateTriangle(Group, Triangle);
+            ++Triangles;
+        }
+    }
+    if (Triangles == 0) { Error = TEXT("GLB 沒有三角面。"); return nullptr; }
+
+    UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer);
+    Mesh->bAllowCPUAccess = true;
+    TMap<int32, UTexture2D*> Textures;
+    for (const int32 MaterialIndex : MaterialOrder)
+    {
+        UMaterialInterface* Material = Parent;
+        if (auto* Instance = Parent ? UMaterialInstanceDynamic::Create(Parent, Mesh) : nullptr)
+        {
+            const auto Source = File.Object(TEXT("materials"), MaterialIndex);
+            const TSharedPtr<FJsonObject>* Pbr = nullptr;
+            const TSharedPtr<FJsonObject> Surface = Source && Source->TryGetObjectField(TEXT("pbrMetallicRoughness"), Pbr) ? *Pbr : nullptr;
+            FLinearColor Tint = FLinearColor::White;
+            const TArray<TSharedPtr<FJsonValue>>* Factor = nullptr;
+            if (Surface && Surface->TryGetArrayField(TEXT("baseColorFactor"), Factor) && Factor->Num() >= 3)
+                Tint = FLinearColor((*Factor)[0]->AsNumber(), (*Factor)[1]->AsNumber(), (*Factor)[2]->AsNumber());
+            Instance->SetVectorParameterValue(TEXT("Tint"), Tint);
+            Instance->SetScalarParameterValue(TEXT("Roughness"), FHomeformDocument::Number(Surface, TEXT("roughnessFactor"), 1));
+            Instance->SetScalarParameterValue(TEXT("Metallic"), FHomeformDocument::Number(Surface, TEXT("metallicFactor"), 1));
+            if (Source && Source->TryGetArrayField(TEXT("emissiveFactor"), Factor) && Factor->Num() >= 3)
+                Instance->SetVectorParameterValue(TEXT("Emissive"), FLinearColor((*Factor)[0]->AsNumber(), (*Factor)[1]->AsNumber(), (*Factor)[2]->AsNumber()));
+            const TSharedPtr<FJsonObject>* TextureInfo = nullptr;
+            if (Surface && Surface->TryGetObjectField(TEXT("baseColorTexture"), TextureInfo))
+            {
+                const auto Texture = File.Object(TEXT("textures"), static_cast<int32>(FHomeformDocument::Number(*TextureInfo, TEXT("index"), -1)));
+                const int32 Image = static_cast<int32>(FHomeformDocument::Number(Texture, TEXT("source"), -1));
+                if (!Textures.Contains(Image))
+                {
+                    TArray<uint8> Encoded;
+                    Textures.Add(Image, File.ImageBytes(Image, Encoded) ? DecodeTexture(Encoded, Mesh) : nullptr);
+                }
+                if (UTexture2D* Decoded = Textures[Image]) Instance->SetTextureParameterValue(TEXT("BaseTexture"), Decoded);
+            }
+            Material = Instance;
+        }
+        Mesh->GetStaticMaterials().Add(FStaticMaterial(Material, FName(*FString::Printf(TEXT("mat_%d"), MaterialIndex))));
+    }
+    UStaticMesh::FBuildMeshDescriptionsParams Params;
+    Params.bBuildSimpleCollision = true;
+    Params.bFastBuild = true;
+    Params.bAllowCpuAccess = true;
+    Params.bMarkPackageDirty = false;
+    Params.bCommitMeshDescription = false;
+    TArray<const FMeshDescription*> Descriptions;
+    Descriptions.Add(&Description);
+    if (!Mesh->BuildFromMeshDescriptions(Descriptions, Params)) { Error = TEXT("無法建立模型網格。"); return nullptr; }
+    return Mesh;
+}

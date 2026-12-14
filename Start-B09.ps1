@@ -1,10 +1,16 @@
 param(
-    [string]$EngineRoot = 'F:\Epic\UE_5.9',
+    [string]$EngineRoot = '',
     [switch]$BuildScene,
     [switch]$Package,
     [switch]$EditorOnly
 )
 $ErrorActionPreference = 'Stop'
+if (!$EngineRoot) {
+    # Look in the usual install locations before asking for -EngineRoot.
+    $EngineRoot = @('F:\Epic\UE_5.9', (Join-Path $env:USERPROFILE 'Epic Games\UE_5.9'), (Join-Path $env:ProgramFiles 'Epic Games\UE_5.9')) |
+        Where-Object { [IO.File]::Exists([IO.Path]::Combine($_, 'Engine\Binaries\Win64\UnrealEditor.exe')) } | Select-Object -First 1
+    if (!$EngineRoot) { throw 'Unreal Engine 5.9 not found. Pass -EngineRoot with your installation path.' }
+}
 $projectFile = Join-Path $PSScriptRoot 'HomeformB09.uproject'
 $editorExe = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor.exe'
 $commandExe = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'

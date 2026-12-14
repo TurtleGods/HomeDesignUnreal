@@ -1,8 +1,6 @@
 # Homeform B09F14 — Unreal / Lumen 原型
 
-此為獨立的 Unreal 居家設計遊戲 repository，目前是移植中的基礎版本。已帶入 174 個原模型與 PBR 材質，並加入專案資料、結構鎖定、復原及動態家具元件；正式佈置介面與使用者觸發的座位互動尚未完成。進度與已知限制請見 [MIGRATION.md](MIGRATION.md) 與 [DEVELOPMENT.md](DEVELOPMENT.md)。
-
-獨立於 Godot 的 Unreal Engine 5.9 專案。沿用`SourceAssets/Projects/B9.homeform.json`（B09F14 CAD 轉換）的牆線、四支柱、門窗、地板與 330 cm 樓高。保留暖灰白牆、米灰地板的配色；沒有移植家具編輯器。
+此為獨立的 Unreal Engine 5.9 居家設計遊戲 repository，由 Godot 版 Homeform 移植。開啟後是平面圖，操作方式沿用 Godot 版：平面圖／3D／人物視角三種視圖、滑鼠跟隨放置、分類目錄，以及以「物件套件」安裝家具。進度與已知限制請見 [MIGRATION.md](MIGRATION.md) 與 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
 ## 啟動
 
@@ -14,25 +12,67 @@
 .\Start-B09.ps1
 ```
 
-腳本先編譯，首次自動生成地圖，然後開啟可玩的視窗。預設引擎路徑為 `F:\Epic\UE_5.9`。其他位置可用 `-EngineRoot` 指定。`-EditorOnly` 開啟編輯器；`-BuildScene` 依 JSON 重新生成地圖（會取代生成地圖內的手動修改，請先備份）；`-Package` 打包至 `Saved\Packaged`。
+腳本先編譯，首次自動生成地圖，然後開啟可玩的視窗。引擎會依序在 `F:\Epic\UE_5.9`、`%USERPROFILE%\Epic Games\UE_5.9`、`%ProgramFiles%\Epic Games\UE_5.9` 尋找。其他位置可用 `-EngineRoot` 指定。`-EditorOnly` 開啟編輯器；`-BuildScene` 依 JSON 重新生成地圖（會取代生成地圖內的手動修改，請先備份）；`-Package` 打包至 `Saved\Packaged`。
 
 也可以開啟 `HomeformB09.uproject`，在 `/Game/B09/Maps/B09F14` 按 Play。`SceneBuilder.uproject` 僅供不含 C++ 的編輯器場景生成，遊戲請開啟主專案。
 
 ## 操作
 
-| 按鍵 | 功能 |
-| --- | --- |
-| WASD / 滑鼠 | 漫遊 / 視角 |
-| L | 燈槽開關 |
-| + / - | 燈槽亮度 0–200% |
-| T | 切換 3000 / 4000 / 6500 K |
-| O | 直接照明比較燈 |
-| N | 日光 / 夜間 |
-| G | 全域間接光 GI 開關比較 |
-| R | 回到客廳起點 |
-| Esc | 編輯器停止 Play；獨立視窗用 Alt+F4 關閉 |
+啟動後為平面圖。左上角三個分頁切換視圖。
 
-初始為夜間、僅燈槽、3000 K。看天花板與牆面後按 G，比較 Lumen 的反彈光；再按 L 關閉燈槽，讓 GI 累積數秒後應接近全黑。日光模式採用較低的獨立固定曝光，避免夜間曝光導致過曝；不同模式的畫面亮度不代表實際照度比例。
+| 視圖 | 說明 |
+| --- | --- |
+| 平面圖 | 正上方俯視（正交），40 m 地面與 1 m 格線 |
+| 3D | 可旋轉的剖面視角（天花板隱藏） |
+| 人物視角 | 以放在場景裡的人物眼睛高度行走 |
+
+### 平面圖／3D
+
+| 操作 | 功能 |
+| --- | --- |
+| 左鍵點選／拖曳 | 選取／在地面移動 |
+| 中鍵拖曳、滾輪 | 平移、縮放（WASD 也可平移） |
+| 右鍵拖曳 | 旋轉視角（僅 3D） |
+| Home | 回到房間 |
+| Tab、P | 平面圖↔3D、進入人物視角 |
+| Q / E | 旋轉 15° |
+| Delete、Ctrl+D | 刪除、複製 |
+| Ctrl+Z / Ctrl+Y | 復原／重做 |
+| Ctrl+S | 儲存到 `Saved\Projects`（不覆寫開啟的原檔） |
+| K、U | 鎖定選取物件、凍結／解除結構 |
+| F、M、N | 選取燈具開關、燈具總開關、日光／夜間 |
+| G | 畫質：標準／高畫質（Lumen 全域光與反射），會記住 |
+
+放置：在左側目錄點選物件後，半透明預覽跟著滑鼠，左鍵放下，右鍵／Esc 取消。目錄分為結構、家具（椅子、沙發、床、桌子、架子、收納櫃、地毯、其他配件，可收合）、廚房、燈光、人物，可用名稱搜尋。
+
+### 物件套件
+
+家具來自套件，格式與 Godot 版相同（`catalog.json`，`format: homeform-model-pack-v1`，模型為 GLB）。目錄下方：
+
+- 「可安裝的套件」列出隨專案附帶的套件（`SourceAssets\model-packs`），按「安裝」。
+- 「從檔案安裝套件…」可選套件 ZIP，或套件資料夾裡的 `catalog.json`。
+- 安裝前會顯示名稱、版本、物件數量與安裝位置；確認後才寫入 `Saved\model-packs\<id>\<版本>`。
+- 「已安裝的物件套件」可移除（需按兩次確認）。已放在場景裡的家具不會被刪除。
+
+隨附套件的模型已預先轉成 Unreal 網格；其他套件的 GLB 在執行時直接載入（只取基本色貼圖，且沒有 Lumen 距離場，間接光較粗略）。
+
+### 人物視角
+
+目錄「人物」放一個人物（只能放在可站立的地板上），選取後按 P 或「人物視角」分頁；沒有人物時會先請你放一個。
+
+| 操作 | 功能 |
+| --- | --- |
+| WASD／方向鍵 | 行走 |
+| 左鍵點地板 | 自動繞過家具走到該處 |
+| 右鍵拖曳 | 轉動視角 |
+| X | 坐到最近的座椅／起身 |
+| Esc | 回到平面圖，人物留在走到的位置 |
+
+結構預設凍結。解除後修改的牆、地板會改用執行時方塊重建，原本的預建網格隱藏；復原後自動換回。啟動時若 `Saved\Projects\B9.homeform.json` 存在會優先載入，也可用 `-HomeformProject=<路徑>` 指定專案。
+
+房間預設是空的，沒有內建燈具（原本客廳天花板的燈槽已移除）；光線來自放進去的燈具與日光（N）。修改 `SourceAssets\Projects\B9.homeform.json` 後，要執行 `.\Start-B09.ps1 -BuildScene` 與 `python Scripts\prepare_runtime.py` 重建地圖與執行時資料。
+
+下照式吊燈的光打到地板、桌面後的反彈由 Lumen 計算，需在「高畫質」才有；「標準」只有直接照到的地方會亮。
 
 ## 照明做法
 
@@ -58,4 +98,4 @@
 & 'F:\Epic\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' "$PWD\HomeformB09.uproject" /Game/B09/Maps/B09F14 -game -RenderOffscreen -B09Smoke -windowed -ResX=1280 -ResY=800 -unattended
 ```
 
-日誌完成標記為 `B09_SMOKE_COMPLETE`，截圖在 `Saved\Screenshots`。這些是功能與畫面檢查，並非照度校正或正式效能基準測試。
+日誌完成標記為 `B09_SMOKE_COMPLETE`，截圖在 `Saved\Screenshots`。把 `-B09Smoke` 換成 `-HomeformDesignSmoke` 可檢查佈置流程（放置、移動、鎖定、改牆與復原、複製刪除、存讀檔、坐下起身），完成標記為 `HOMEFORM_DESIGN_SMOKE_COMPLETE failures=0`。這些是功能與畫面檢查，並非照度校正或正式效能基準測試。

@@ -1,0 +1,573 @@
+// Home design on AB09Walker: selection, editing, the plan and 3D views, and
+// setting new pieces down with the pointer. Walking is in HomeformWalk.cpp.
+#include "B09GameMode.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GenericPlatform/GenericWindow.h"
+#include "HomeDesignItem.h"
+#include "HomeformWorld.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Widgets/SWindow.h"
+#if PLATFORM_WINDOWS
+#include "Windows/AllowWindowsPlatformTypes.h"
+#include <commdlg.h>
+#include "Windows/HideWindowsPlatformTypes.h"
+#endif
+
+namespace
+{
+float ViewportAspect()
+{
+    FVector2D Size(16, 9);
+    if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(Size);
+    return Size.Y > 1 ? static_cast<float>(Size.X / Size.Y) : 16.f / 9.f;
+}
+}
+
+FString AB09Walker::SelectedId() const { return World ? World->Document.SelectedId : FString(); }
+TSharedPtr<FJsonObject> AB09Walker::SelectedItem() const { return World ? World->Document.Find(World->Document.SelectedId) : nullptr; }
+bool AB09Walker::SelectedHasLight() const
+{
+    const auto* Actor = World ? World->FindActor(SelectedId()) : nullptr;
+    return Actor && Actor->HasLight();
+}
+FString AB09Walker::StatusText() const
+{
+    if (!World || !World->Document.Root) return Notice;
+    if (IsPlacing())
+        return FString::Printf(TEXT("正在放置「%s」：移動滑鼠預覽，左鍵放下，右鍵／Esc 取消。%s"), *FHomeformDocument::String(Pending, TEXT("Name")),
+            bPlacementValid ? TEXT("") : TEXT("（這裡放不下）"));
+    if (!Notice.IsEmpty()) return Notice;
+    if (View == EHomeView::Plan) return TEXT("左鍵拖曳物件 · 中鍵平移 · 滾輪縮放 · Home 回到房間 · Tab 切換 3D");
+    if (View == EHomeView::Orbit) return TEXT("左鍵拖曳物件 · 中鍵平移 · 右鍵環繞 · 滾輪縮放 · Home 回到房間 · Tab 切換平面圖");
+    if (WalkPersonId.IsEmpty()) return bSeated ? TEXT("按 X 起身") : TEXT("WASD 走動 · 滑鼠 視角 · X 坐下／起身");
+    if (bSeated) return TEXT("X 起身 · 右鍵拖曳轉動視角 · Esc 結束");
+    return TEXT("WASD／方向鍵行走 · X 坐下／起身 · 點地板移動 · 右鍵拖曳轉動視角 · Esc 結束");
+}
+void AB09Walker::Changed() { if (World) World->Sync(); }
+
+void AB09Walker::Select(const FString& Id)
+{
+    if (!World) return;
+    World->Document.SelectedId = Id;
+    const auto Item = SelectedItem();
+    if (!Item) { World->Document.SelectedId.Reset(); Notice.Reset(); return; }
+    Notice = FHomeformDocument::String(Item, TEXT("Name")) + (World->Document.IsLocked(Item) ? TEXT("（已凍結，無法移動）") : TEXT(""));
+}
+void AB09Walker::ClearSelection() { if (bDesign) Select(TEXT("")); }
+
+double AB09Walker::SelectedValue(const FString& Field) const
+{
+    const auto Item = SelectedItem();
+    if (!Item) return 0;
+    const double Value = FHomeformDocument::Number(Item, Field, Field == TEXT("ColorTemperatureKelvin") ? 3000 : 0);
+    if (Field == TEXT("Rotation")) return FMath::RadiansToDegrees(Value);
+    if (Field == TEXT("Brightness")) return Value * 800;
+    if (Field == TEXT("ColorTemperatureKelvin")) return Value;
+    return Value * 100;
+}
+void AB09Walker::SetSelectedValue(const FString& Field, double Value)
+{
+    if (!World || !SelectedItem()) return;
+    double Stored = Value / 100;
+    if (Field == TEXT("Rotation")) Stored = FMath::UnwindRadians(FMath::DegreesToRadians(Value));
+    else if (Field == TEXT("Brightness")) Stored = FMath::Clamp(Value, 0.0, 8000.0) / 800;
+    else if (Field == TEXT("ColorTemperatureKelvin")) Stored = FMath::Clamp(Value, 1800.0, 6500.0);
+    if (World->Document.SetNumber(SelectedId(), Field, Stored)) { Changed(); Notice = TEXT("已更新。"); }
+    else Notice = World->Document.Status;
+}
+
+// ---- Views ----
+
+float AB09Walker::WorkspaceGlow() const
+{
+    // The design camera's exposure is fixed, so the workspace colour is scaled to cancel it.
+    return 1.1f * FMath::Pow(2.f, bDay ? 7.f : 2.f);
+}
+
+void AB09Walker::TickStart()
+{
+    if (bStarted) return;
+    bStarted = true;
+    if (!World || !World->Document.Root || bSmoke || bModelSmoke) return;
+    bool bHigh = true;
+    if (!bDesignSmoke && GConfig->GetBool(TEXT("Homeform"), TEXT("HighQuality"), bHigh, GGameUserSettingsIni) && !bHigh) SetHighQuality(false, false);
+    // Like the original, a project opens on its plan.
+    ResetRoomView();
+    SetView(EHomeView::Plan);
+    Notice.Reset();
+}
+
+void AB09Walker::SetView(EHomeView NewView)
+{
+    auto* PC = Cast<APlayerController>(GetController());
+    if (!PC || !World || !World->Document.Root) return;
+    if (bDragging) PrimaryReleased();
+    bOrbit = bPan = bHadMouse = false; PanForward = PanRight = 0;
+    if (NewView == EHomeView::Walk) CancelPlacement();
+    if (View == EHomeView::Walk && NewView != EHomeView::Walk) LeaveWalk();
+    View = NewView;
+    bDesign = View != EHomeView::Walk;
+    World->SetCeilingsVisible(!bDesign);
+    if (bDesign)
+    {
+        LastDesignView = View;
+        if (!DesignCamera)
+        {
+            DesignCamera = GetWorld()->SpawnActor<ACameraActor>();
+            DesignCamera->GetCameraComponent()->bConstrainAspectRatio = false;
+            // Width and field of view are given across the screen, whatever the window's shape.
+            DesignCamera->GetCameraComponent()->bOverrideAspectRatioAxisConstraint = true;
+            DesignCamera->GetCameraComponent()->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
+        }
+        if (!DesignFill)
+        {
+            DesignFill = GetWorld()->SpawnActor<ADirectionalLight>(FVector(0, 0, 900), FRotator(-80, 30, 0));
+            DesignFill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+            DesignFill->GetLightComponent()->SetCastShadows(false);
+            DesignFill->GetLightComponent()->SetIntensity(0);
+        }
+        auto* Camera = DesignCamera->GetCameraComponent();
+        Camera->SetProjectionMode(View == EHomeView::Plan ? ECameraProjectionMode::Orthographic : ECameraProjectionMode::Perspective);
+        // 42 degrees top to bottom, as in the original's 3D view.
+        Camera->SetFieldOfView(FMath::RadiansToDegrees(2 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(21.f)) * ViewportAspect())));
+        GetCharacterMovement()->StopMovementImmediately();
+        UpdateDesignCamera();
+        PC->SetViewTarget(DesignCamera);
+    }
+    else PC->SetViewTarget(this);
+    // As a placed person the pointer stays free: click the floor to walk, hold the right button to look.
+    const bool bPointer = bDesign || !WalkPersonId.IsEmpty();
+    PC->bShowMouseCursor = bPointer;
+    if (bPointer)
+    {
+        FInputModeGameAndUI Mode;
+        Mode.SetHideCursorDuringCapture(false);
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        PC->SetInputMode(Mode);
+    }
+    else PC->SetInputMode(FInputModeGameOnly());
+    ApplyLighting();
+}
+
+void AB09Walker::ToggleDesign() { if (bDesign) ToggleWalk(); else SetView(LastDesignView); }
+
+void AB09Walker::ResetRoomView()
+{
+    FBox2D Bounds(ForceInit);
+    if (!World || !World->FloorBounds(Bounds)) Bounds = FBox2D(FVector2D(-300, -300), FVector2D(300, 300));
+    const FVector2D Size = Bounds.GetSize();
+    Focus = FVector(Bounds.GetCenter(), 0);
+    PlanSize = FMath::Clamp(static_cast<float>(FMath::Max(Size.Y, Size.X / ViewportAspect())) * 1.12f + 100.f, 200.f, 4000.f);
+    OrbitDistance = FMath::Clamp(static_cast<float>(FMath::Max(Size.X, Size.Y)) * 1.9f, 200.f, 3000.f);
+    OrbitYaw = -130; OrbitPitch = -33;
+    UpdateDesignCamera();
+}
+
+void AB09Walker::UpdateDesignCamera()
+{
+    if (!DesignCamera) return;
+    if (View == EHomeView::Plan)
+    {
+        // Straight down with the plan's -Z (Unreal -Y) at the top of the screen.
+        DesignCamera->GetCameraComponent()->SetOrthoWidth(PlanSize * ViewportAspect());
+        DesignCamera->SetActorLocationAndRotation(Focus + FVector(0, 0, 3000), FRotator(-90, -90, 0));
+        return;
+    }
+    const FRotator Rotation(OrbitPitch, OrbitYaw, 0);
+    const FVector Target = Focus + FVector(0, 0, World ? World->RoomHeight() * 30 : 100);
+    DesignCamera->SetActorLocationAndRotation(Target - Rotation.Vector() * OrbitDistance, Rotation);
+}
+
+bool AB09Walker::ScreenOnPlane(const FVector2D& Screen, double Z, FVector& Out) const
+{
+    const auto* PC = Cast<APlayerController>(GetController());
+    FVector Origin, Direction;
+    if (!PC || !PC->DeprojectScreenPositionToWorld(Screen.X, Screen.Y, Origin, Direction) || FMath::Abs(Direction.Z) < 1e-3) return false;
+    const double Distance = (Z - Origin.Z) / Direction.Z;
+    // An orthographic ray may start on either side of the plane.
+    if (Distance <= 0 && View != EHomeView::Plan) return false;
+    Out = Origin + Direction * Distance;
+    return true;
+}
+
+bool AB09Walker::CursorOnPlane(double Z, FVector& Out) const
+{
+    const auto* PC = Cast<APlayerController>(GetController());
+    float X = 0, Y = 0;
+    return PC && PC->GetMousePosition(X, Y) && ScreenOnPlane(FVector2D(X, Y), Z, Out);
+}
+
+bool AB09Walker::CursorRay(FVector& Origin, FVector& Direction) const
+{
+    const auto* PC = Cast<APlayerController>(GetController());
+    if (!PC) return false;
+    if (View != EHomeView::Plan) return PC->DeprojectMousePositionToWorld(Origin, Direction);
+    FVector Point;
+    if (!CursorOnPlane(0, Point)) return false;
+    Origin = FVector(Point.X, Point.Y, 5000); Direction = FVector(0, 0, -1);
+    return true;
+}
+
+void AB09Walker::TickDesign(float DeltaSeconds)
+{
+    auto* PC = Cast<APlayerController>(GetController());
+    if (!PC || !World) return;
+    float X = 0, Y = 0;
+    const bool bHaveMouse = PC->GetMousePosition(X, Y);
+    const FVector2D Mouse(X, Y), Previous = LastMouse;
+    const FVector2D Delta = bHaveMouse && bHadMouse ? Mouse - LastMouse : FVector2D::ZeroVector;
+    if (bHaveMouse) LastMouse = Mouse;
+    bHadMouse = bHaveMouse;
+    if (bOrbit && View == EHomeView::Orbit)
+    {
+        OrbitYaw += Delta.X * .5f;
+        OrbitPitch = FMath::Clamp(OrbitPitch - Delta.Y * .5f, -80.f, -7.f);
+    }
+    if (bPan && !Delta.IsZero())
+    {
+        // The point of the floor under the pointer stays under the pointer.
+        FVector Before, After;
+        if (ScreenOnPlane(Previous, 0, Before) && ScreenOnPlane(Mouse, 0, After)) Focus += FVector(Before.X - After.X, Before.Y - After.Y, 0);
+    }
+    const bool bControl = PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl);
+    if (!bControl && (PanForward != 0 || PanRight != 0))
+    {
+        const FRotationMatrix Heading(FRotator(0, View == EHomeView::Plan ? -90.f : OrbitYaw, 0));
+        Focus += (Heading.GetUnitAxis(EAxis::X) * PanForward + Heading.GetUnitAxis(EAxis::Y) * PanRight) * (View == EHomeView::Plan ? PlanSize : OrbitDistance) * .9f * DeltaSeconds;
+    }
+    UpdateDesignCamera();
+    FVector Point;
+    if (IsPlacing() && bHaveMouse && CursorOnPlane(0, Point)) UpdatePlacement(Point);
+    if (bDragging && bHaveMouse)
+    {
+        if (!bDragMoving && (Mouse - PressMouse).Size() > 4) bDragMoving = true;
+        if (bDragMoving && CursorOnPlane(DragPlaneZ, Point))
+        {
+            Point += DragOffset;
+            Point = FVector(FMath::RoundToDouble(Point.X), FMath::RoundToDouble(Point.Y), DragPlaneZ);
+            const FString Id = SelectedId();
+            if (World->Document.SetPosition(Id, Point))
+            {
+                // Pre-built structure has no movable actor until its first edit.
+                if (auto* Actor = World->FindActor(Id)) Actor->ApplyTransform(); else World->SyncItem(Id);
+            }
+        }
+    }
+}
+
+void AB09Walker::PrimaryPressed()
+{
+    auto* PC = Cast<APlayerController>(GetController());
+    float X = 0, Y = 0;
+    FVector Origin, Direction;
+    if (!World || !PC || !PC->GetMousePosition(X, Y)) return;
+    FHitResult Hit;
+    FCollisionQueryParams Query; Query.bTraceComplex = true; Query.AddIgnoredActor(this);
+    if (View == EHomeView::Walk)
+    {
+        if (WalkPersonId.IsEmpty() || bSeated || !CursorRay(Origin, Direction)) return;
+        if (GetWorld()->LineTraceSingleByChannel(Hit, Origin, Origin + Direction * 5000, ECC_Visibility, Query) && Hit.ImpactNormal.Z > .7) WalkTo(Hit.ImpactPoint);
+        else Notice = TEXT("點地板就能走過去。");
+        return;
+    }
+    if (IsPlacing())
+    {
+        FVector Point;
+        if (CursorOnPlane(0, Point)) ConfirmPlacementAt(Point);
+        return;
+    }
+    if (!CursorRay(Origin, Direction)) return;
+    FString Id;
+    if (GetWorld()->LineTraceSingleByChannel(Hit, Origin, Origin + Direction * 100000, ECC_Visibility, Query)) Id = World->IdOf(Hit.GetActor());
+    Select(Id);
+    const auto Item = SelectedItem();
+    FVector Point;
+    if (!Item || World->Document.IsLocked(Item)) return;
+    DragPlaneZ = AHomeDesignItem::PositionOf(Item).Z;
+    if (!CursorOnPlane(DragPlaneZ, Point)) return;
+    DragOffset = AHomeDesignItem::PositionOf(Item) - Point;
+    PressMouse = FVector2D(X, Y);
+    bDragging = true; bDragMoving = false;
+    World->Document.BeginChange();
+}
+void AB09Walker::PrimaryReleased()
+{
+    if (!bDragging || !World) return;
+    bDragging = false;
+    if (World->Document.CommitChange()) { Changed(); Notice = TEXT("已移動。Ctrl+Z 可復原。"); }
+}
+void AB09Walker::OrbitPressed()
+{
+    if (IsPlacing()) { CancelPlacement(); return; }
+    bOrbit = true; bHadMouse = false;
+}
+void AB09Walker::OrbitReleased() { bOrbit = false; }
+void AB09Walker::PanPressed() { bPan = bDesign; }
+void AB09Walker::PanReleased() { bPan = false; }
+void AB09Walker::ZoomIn()
+{
+    if (View == EHomeView::Plan) PlanSize = FMath::Max(200.f, PlanSize * .9f);
+    else if (View == EHomeView::Orbit) OrbitDistance = FMath::Max(200.f, OrbitDistance * .9f);
+}
+void AB09Walker::ZoomOut()
+{
+    if (View == EHomeView::Plan) PlanSize = FMath::Min(4000.f, PlanSize * 1.1f);
+    else if (View == EHomeView::Orbit) OrbitDistance = FMath::Min(3000.f, OrbitDistance * 1.1f);
+}
+void AB09Walker::RotateLeft() { RotateSelected(-15); }
+void AB09Walker::RotateRight() { RotateSelected(15); }
+void AB09Walker::Cancel()
+{
+    if (IsPlacing()) CancelPlacement();
+    else if (bPendingPack) CancelPendingPack();
+    else if (View == EHomeView::Walk && !WalkPersonId.IsEmpty()) SetView(LastDesignView);
+    else ClearSelection();
+}
+
+void AB09Walker::RotateSelected(float Degrees)
+{
+    if (IsPlacing())
+    {
+        Pending->SetNumberField(TEXT("Rotation"), FMath::UnwindRadians(FHomeformDocument::Number(Pending, TEXT("Rotation")) + FMath::DegreesToRadians(Degrees)));
+        if (Preview) Preview->ApplyTransform();
+        return;
+    }
+    const auto Item = SelectedItem();
+    if (!bDesign || !Item) return;
+    const double Rotation = FMath::UnwindRadians(FHomeformDocument::Number(Item, TEXT("Rotation")) + FMath::DegreesToRadians(Degrees));
+    if (World->Document.SetNumber(SelectedId(), TEXT("Rotation"), Rotation)) Changed(); else Notice = World->Document.Status;
+}
+void AB09Walker::DeleteSelected()
+{
+    if (IsPlacing()) { CancelPlacement(); return; }
+    if (!bDesign || !SelectedItem()) return;
+    if (World->Document.Remove(SelectedId())) { Changed(); Notice = TEXT("已刪除。Ctrl+Z 可復原。"); } else Notice = World->Document.Status;
+}
+void AB09Walker::DuplicateSelected()
+{
+    if (!bDesign || !SelectedItem()) return;
+    if (World->Document.Duplicate(SelectedId()).IsEmpty()) Notice = World->Document.Status; else { Changed(); Notice = TEXT("已複製。"); }
+}
+void AB09Walker::UndoEdit()
+{
+    if (IsPlacing()) { CancelPlacement(); return; }
+    if (!bDesign || !World) return;
+    bDragging = false;
+    if (World->Document.Undo()) { Changed(); Notice = World->Document.Status; } else Notice = TEXT("沒有可復原的步驟。");
+}
+void AB09Walker::RedoEdit()
+{
+    if (!bDesign || !World) return;
+    if (World->Document.Redo()) { Changed(); Notice = World->Document.Status; } else Notice = TEXT("沒有可重做的步驟。");
+}
+void AB09Walker::SaveProject()
+{
+    if (!bDesign || !World || !World->Document.Root) return;
+    World->Save();
+    Notice = World->Document.Status;
+}
+void AB09Walker::ToggleItemLock()
+{
+    const auto Item = SelectedItem();
+    if (!bDesign || !Item) return;
+    const bool bLock = !FHomeformDocument::Boolean(Item, TEXT("Locked"));
+    World->Document.SetItemLocked(SelectedId(), bLock);
+    Notice = bLock ? TEXT("已鎖定此物件。") : TEXT("已解除此物件的鎖定。");
+}
+void AB09Walker::ToggleStructureLock()
+{
+    if (!bDesign || !World || !World->Document.Root) return;
+    World->Document.SetStructuresLocked(!World->Document.StructuresLocked());
+    Notice = World->Document.Status;
+}
+void AB09Walker::ToggleSelectedLight()
+{
+    const auto Item = SelectedItem();
+    if (!Item || !SelectedHasLight()) return;
+    const bool bOn = !FHomeformDocument::Boolean(Item, TEXT("LightEnabled"), true);
+    if (World->Document.SetBoolean(SelectedId(), TEXT("LightEnabled"), bOn)) { World->ApplyLights(); Notice = bOn ? TEXT("已開燈。") : TEXT("已關燈。"); }
+}
+void AB09Walker::ToggleMasterLights()
+{
+    if (!World || !World->Document.Root) return;
+    const bool bOn = !World->MasterLights();
+    if (World->Document.SetRootBoolean(TEXT("RoomLightsEnabled"), bOn)) { World->ApplyLights(); Notice = bOn ? TEXT("燈具總開關：開。") : TEXT("燈具總開關：關。"); }
+}
+
+void AB09Walker::SetHighQuality(bool bHigh, bool bRemember)
+{
+    bHighQuality = bGI = bHigh;
+    if (auto* PC = Cast<APlayerController>(GetController()))
+    {
+        PC->ConsoleCommand(bHigh ? TEXT("r.DynamicGlobalIlluminationMethod 1") : TEXT("r.DynamicGlobalIlluminationMethod 0"), false);
+        // Without Lumen, reflections fall back to the screen-space method.
+        PC->ConsoleCommand(bHigh ? TEXT("r.ReflectionMethod 1") : TEXT("r.ReflectionMethod 2"), false);
+    }
+    if (!bRemember) return;
+    GConfig->SetBool(TEXT("Homeform"), TEXT("HighQuality"), bHigh, GGameUserSettingsIni);
+    GConfig->Flush(false, GGameUserSettingsIni);
+    Notice = bHigh ? TEXT("畫質：高畫質（完整計算反射光與反射）。") : TEXT("畫質：標準（關閉反射光計算，較省效能）。");
+}
+
+// ---- Placement ----
+
+void AB09Walker::BeginPlacement(const TSharedPtr<FJsonObject>& Item)
+{
+    if (!World || !World->Document.Root || !Item) return;
+    CancelPlacement();
+    if (!bDesign) SetView(LastDesignView);
+    if (!bDesign) return;
+    Select(TEXT(""));
+    Pending = Item;
+    Preview = GetWorld()->SpawnActor<AHomeDesignItem>();
+    Preview->bPreview = true;
+    World->BuildVisual(Preview, Pending);
+    Preview->SetGlow(WorkspaceGlow());
+    UpdatePlacement(Focus);
+}
+
+void AB09Walker::PlaceModel(const FString& ModelId)
+{
+    if (const auto* Entry = World ? World->FindModel(ModelId) : nullptr) BeginPlacement(World->NewModelItem(*Entry));
+}
+void AB09Walker::PlaceBuiltin(const FString& Kind, const FString& Name) { if (World) BeginPlacement(World->NewBuiltinItem(Kind, Name)); }
+
+bool AB09Walker::UpdatePlacement(const FVector& Location)
+{
+    if (!IsPlacing()) return false;
+    using D = FHomeformDocument;
+    const FString Kind = D::String(Pending, TEXT("Kind"));
+    const FVector2D Point(FMath::RoundToDouble(Location.X), FMath::RoundToDouble(Location.Y));
+    Pending->SetNumberField(TEXT("X"), Point.X / 100); Pending->SetNumberField(TEXT("Z"), Point.Y / 100);
+    bPlacementValid = true;
+    // Structure, ceilings and ceiling lights keep the height they are created at.
+    if (Kind == TEXT("model"))
+    {
+        const TSharedPtr<FJsonObject>* Found = nullptr;
+        const TSharedPtr<FJsonObject> Properties = Pending->TryGetObjectField(TEXT("Properties"), Found) ? *Found : nullptr;
+        const double Height = D::Number(Pending, TEXT("Height"), 1), Ceiling = World->RoomHeight();
+        double Y = 0;
+        if (D::String(Properties, TEXT("type")) == TEXT("rug")) Y = .01;
+        else if (Properties && Properties->HasTypedField<EJson::Object>(TEXT("hanging"))) Y = FMath::Max(0.0, Ceiling - Height);
+        else if (Properties && Properties->HasTypedField<EJson::Number>(TEXT("ceiling_offset_m"))) Y = FMath::Max(0.0, Ceiling - D::Number(Properties, TEXT("ceiling_offset_m")) - Height);
+        else if (D::Boolean(Properties, TEXT("rests_on_surfaces")))
+        {
+            // Small appliances sit on the table or cabinet under the pointer.
+            FHitResult Hit;
+            FCollisionQueryParams Query; Query.bTraceComplex = true; Query.AddIgnoredActor(this);
+            if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(Point.X, Point.Y, Ceiling * 100 - 5), FVector(Point.X, Point.Y, 5), ECC_Visibility, Query))
+            {
+                const auto Under = World->Document.Find(World->IdOf(Hit.GetActor()));
+                const TSharedPtr<FJsonObject>* UnderProperties = nullptr;
+                FString Type = D::String(Under, TEXT("Kind"));
+                if (Under && Type == TEXT("model") && Under->TryGetObjectField(TEXT("Properties"), UnderProperties)) Type = D::String(*UnderProperties, TEXT("type"));
+                for (const TCHAR* Surface : { TEXT("table"), TEXT("cabinet"), TEXT("tvstand"), TEXT("storage"), TEXT("shelf"), TEXT("sink"), TEXT("cooktop") })
+                    if (Type == Surface) Y = Hit.ImpactPoint.Z / 100;
+            }
+        }
+        Pending->SetNumberField(TEXT("Y"), Y);
+    }
+    else if (Kind == TEXT("person"))
+    {
+        double Floor = 0;
+        bPlacementValid = CanStandAt(Point, 0, &Floor);
+        Pending->SetNumberField(TEXT("Y"), bPlacementValid ? Floor / 100 : 0);
+    }
+    if (Preview) { Preview->Data = Pending; Preview->ApplyTransform(); }
+    return bPlacementValid;
+}
+
+bool AB09Walker::ConfirmPlacementAt(const FVector& Location)
+{
+    if (!IsPlacing()) return false;
+    if (!UpdatePlacement(Location)) { Notice = TEXT("人物需要放在沒有被擋住的地板上。"); return false; }
+    const FString Name = FHomeformDocument::String(Pending, TEXT("Name")), Kind = FHomeformDocument::String(Pending, TEXT("Kind"));
+    const bool bWalk = bWalkAfterPlace && Kind == TEXT("person");
+    const FString Id = World->AddItem(Pending);
+    CancelPlacement();
+    if (Id.IsEmpty()) { Notice = World->Document.Status; return false; }
+    Select(Id);
+    // A lamp placed while the room's master switch is off would look broken.
+    if (SelectedHasLight() && !World->MasterLights() && World->Document.SetRootBoolean(TEXT("RoomLightsEnabled"), true)) World->ApplyLights();
+    Notice = TEXT("已放置：") + Name + TEXT("。拖曳可移動，Q／E 旋轉。");
+    if (bWalk) EnterWalk(Id);
+    return true;
+}
+
+void AB09Walker::CancelPlacement()
+{
+    if (Preview) Preview->Destroy();
+    Preview = nullptr;
+    Pending.Reset();
+    bWalkAfterPlace = false;
+}
+
+// ---- Model packs ----
+
+void AB09Walker::InspectPack(const FString& Path)
+{
+    if (!World) return;
+    FString Error;
+    RemovalCandidate.Reset();
+    bPendingPack = World->Packs.Install(Path, PendingPack, Error, true);
+    PendingPackPath = Path;
+    Notice = bPendingPack ? FString() : Error;
+}
+void AB09Walker::InstallPendingPack()
+{
+    if (!World || !bPendingPack) return;
+    bPendingPack = false;
+    FHomeformPack Pack; FString Error;
+    if (!World->Packs.Install(PendingPackPath, Pack, Error)) { Notice = Error; return; }
+    World->RefreshPacks();
+    Changed();
+    Notice = FString::Printf(TEXT("已安裝「%s」%s，共 %d 個物件。"), *Pack.Name, *Pack.Version, Pack.Models.Num());
+}
+void AB09Walker::CancelPendingPack() { bPendingPack = false; }
+void AB09Walker::RemovePack(const FString& Id)
+{
+    if (!World) return;
+    if (RemovalCandidate != Id)
+    {
+        // The first press only asks; the same button then confirms.
+        RemovalCandidate = Id;
+        const int32 Used = World->CountUsing(Id);
+        Notice = Used > 0 ? FString::Printf(TEXT("專案中有 %d 個物件使用這個套件；移除後，沒有內建模型的會顯示為灰色方塊。再按一次確定移除。"), Used)
+                          : FString(TEXT("再按一次確定移除這個套件。之後可以重新安裝。"));
+        return;
+    }
+    RemovalCandidate.Reset();
+    FString Error;
+    if (!World->Packs.Remove(Id, Error)) { Notice = Error; return; }
+    CancelPlacement();
+    World->RefreshPacks();
+    Changed();
+    Notice = TEXT("已移除套件。");
+}
+void AB09Walker::BrowsePack()
+{
+#if PLATFORM_WINDOWS
+    TCHAR File[1024] = TEXT("");
+    OPENFILENAMEW Dialog;
+    FMemory::Memzero(Dialog);
+    Dialog.lStructSize = sizeof(Dialog);
+    if (GEngine && GEngine->GameViewport && GEngine->GameViewport->GetWindow().IsValid() && GEngine->GameViewport->GetWindow()->GetNativeWindow().IsValid())
+        Dialog.hwndOwner = static_cast<HWND>(GEngine->GameViewport->GetWindow()->GetNativeWindow()->GetOSWindowHandle());
+    Dialog.lpstrFilter = TEXT("Homeform 模型套件 (*.zip, catalog.json)\0*.zip;catalog.json\0所有檔案 (*.*)\0*.*\0");
+    Dialog.lpstrFile = File;
+    Dialog.nMaxFile = UE_ARRAY_COUNT(File);
+    Dialog.lpstrTitle = TEXT("選擇模型套件");
+    Dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
+    if (GetOpenFileNameW(&Dialog)) InspectPack(FString(File).Replace(TEXT("\\"), TEXT("/")));
+#else
+    Notice = TEXT("這個平台尚未提供檔案選擇視窗。");
+#endif
+}

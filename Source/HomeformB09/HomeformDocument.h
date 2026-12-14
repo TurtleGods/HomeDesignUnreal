@@ -25,6 +25,7 @@ public:
     bool SetNumber(const FString& Id, const FString& Field, double Value);
     bool SetString(const FString& Id, const FString& Field, const FString& Value);
     bool SetBoolean(const FString& Id, const FString& Field, bool Value);
+    bool SetRootBoolean(const FString& Field, bool Value);
     bool SetPosition(const FString& Id, const FVector& WorldPosition);
     FString Add(const TSharedPtr<FJsonObject>& Item);
     bool Remove(const FString& Id);
@@ -40,6 +41,7 @@ public:
     static FString String(const TSharedPtr<FJsonObject>& Object, const FString& Field, const FString& Default = TEXT(""));
     static bool Boolean(const TSharedPtr<FJsonObject>& Object, const FString& Field, bool Default = false);
     static TSharedPtr<FJsonObject> Clone(const TSharedPtr<FJsonObject>& Object);
+    static FString ToString(const TSharedPtr<FJsonObject>& Object);
 private:
     TArray<FString> UndoStates;
     TArray<FString> RedoStates;
@@ -52,8 +54,12 @@ private:
 
 struct FHomeformCatalogEntry
 {
-    FString Id, Name, MeshPath, Filename, Pack, Version, SHA1;
+    // MeshPath is a prepared asset; GlbPath is the installed pack file used when there is none.
+    FString Id, Name, MeshPath, GlbPath, Filename, Pack, Version, SHA1;
     FVector Size = FVector(100);
+    // Size the mesh was built at when it differs from the catalogue size.
+    FVector MeshSize = FVector::ZeroVector;
+    FVector NativeSize() const { return MeshSize.IsZero() ? Size : MeshSize; }
     TSharedPtr<FJsonObject> Properties;
 };
 
