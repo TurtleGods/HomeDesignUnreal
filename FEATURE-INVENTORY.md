@@ -146,7 +146,7 @@
 | Windows 打包 | 有，CI 自動建置 | ✅ | 自動（打包版） | `Scripts\package.ps1`；打包出來的程式自我檢查 0 項失敗。目前是 Development 組態（保留紀錄檔與測試參數），不是 Shipping |
 | 程式線上更新 | 有 | 🟡 | 更新器換檔、重啟、失敗還原：在打包版的副本上實測通過；從 GitHub 下載：未驗證 | 更新器解壓縮的幾十秒內程式畫面會停住。更新視窗本身（清單、下載進度、取消）沒有真人操作過 |
 | macOS 版本 | 有 | 🟡 | 未驗證 | 只有準備工作：Mac 的檔案位置、檔案對話框、更新器腳本、打包腳本與 Metal 設定都寫了，但沒有在 Mac 上編譯或執行過。Lumen 在 Mac 上需要 Apple silicon |
-| 自動化發佈流程（GitHub Actions） | 有 | 🟡 | 未驗證 | `.github\workflows\release.yml` 已寫好，需要自架的 Windows 執行機（Unreal 無法裝在 GitHub 提供的執行機上），沒有實際跑過 |
+| 自動化發佈流程（GitHub Actions） | 有 | 🟡 | 未驗證 | `.github\workflows\release.yml` 已寫好，只能手動啟動；需要自架的 Windows 執行機（Unreal 無法裝在 GitHub 提供的執行機上），沒有實際跑過 |
 
 ## 需要你實測的清單
 

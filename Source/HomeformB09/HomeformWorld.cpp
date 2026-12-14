@@ -191,7 +191,9 @@ bool AHomeformWorld::Initialize(bool bPreferUserSave, FString& Error)
     RefreshPacks();
     BuildWorkspace();
     FString Project;
-    if (!FParse::Value(FCommandLine::Get(), TEXT("HomeformProject="), Project))
+    // A project named on the command line that is not there (an updater passes on whatever was open, saved or not)
+    // must not stop the application from starting: carry on as if none was named.
+    if (!FParse::Value(FCommandLine::Get(), TEXT("HomeformProject="), Project) || !FPaths::FileExists(Project))
     {
         Project = DataDirectory / TEXT("B9.homeform.json");
         const FString UserSave = FHomeformUpdates::UserRoot() / TEXT("Projects/B9.homeform.json");

@@ -348,6 +348,8 @@ const TCHAR* WindowsScriptSwap = TEXT(R"PS(    Set-Content -LiteralPath $p.Start
     if ($parentProcess -and -not $parentProcess.WaitForExit(90000)) { throw 'Application did not exit; no files were changed.' }
     Start-Sleep -Milliseconds 500
     Get-ChildItem -LiteralPath $p.Target -Directory -Force -Filter '.homeform-backup-*' | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    # What an earlier attempt that was rolled back could not clear away.
+    Get-ChildItem -LiteralPath $p.Target -Directory -Force -Filter '.homeform-update-*' | Where-Object { $_.FullName -ne $stage } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Path $backup | Out-Null
     foreach ($name in $entries) {
         $source = Join-Path $stage $name; $destination = Join-Path $p.Target $name; $kept = Join-Path $backup $name
@@ -383,6 +385,7 @@ const TCHAR* WindowsScriptSwap = TEXT(R"PS(    Set-Content -LiteralPath $p.Start
     }
     try {
         if ($child -and -not $child.HasExited) { $child.Kill(); $child.WaitForExit() }
+        Start-Sleep -Seconds 2
         foreach ($name in $installed) { Move-Item -LiteralPath (Join-Path $p.Target $name) -Destination (Join-Path $stage $name) }
         foreach ($name in $moved) { Move-Item -LiteralPath (Join-Path $backup $name) -Destination (Join-Path $p.Target $name) }
         Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue

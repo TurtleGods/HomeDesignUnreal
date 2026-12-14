@@ -85,10 +85,12 @@ void AB09Walker::BeginPlay()
     }
     FString Error;
     // Automated runs always start from the shipped project, never from a user's save.
-    if (World->Initialize(!bSmoke && !bModelSmoke && !bDesignSmoke && !bPackagedSmoke, Error))
+    const bool bWorldReady = World->Initialize(!bSmoke && !bModelSmoke && !bDesignSmoke && !bPackagedSmoke, Error);
+    // An updater that has just installed this version is waiting to hear that it starts. A project that will not
+    // open is reported on screen; it is no reason to throw the new version away.
+    FHomeformUpdates::AcknowledgeStartup();
+    if (bWorldReady)
     {
-        // An updater that has just installed this version is waiting to hear that it starts.
-        FHomeformUpdates::AcknowledgeStartup();
         Notice = FHomeformUpdates::TakeLastResult();
         UE_LOG(LogTemp, Display, TEXT("HOMEFORM_WORLD_READY items=%d baked=%d/%d runtime=%d"), World->Document.Items().Num(), World->BakedBound(), World->BakedTotal(), World->RuntimeActors());
     }

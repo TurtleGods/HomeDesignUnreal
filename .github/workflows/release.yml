@@ -2,6 +2,11 @@
 #   tag vX.Y.Z                 -> Homeform-Windows.zip (+ .sha256)
 #   tag models-<slug>-vX.Y.Z   -> homeform-<slug>-X.Y.Z.zip (+ .sha256)
 #
+# Started by hand only (Actions > Release > Run workflow, giving the tag to
+# publish): pushing a tag does not start it, so releases made by hand with
+# Scripts/package.ps1 and "gh release create" leave no queued run behind.
+# It builds the commit it is run on and creates the tag there.
+#
 # Unreal Engine cannot be installed on GitHub's hosted runners, so this needs a
 # self-hosted Windows runner labelled "unreal" with Unreal Engine 5.9, Visual
 # Studio 2022 (Game development with C++) and the GitHub CLI (gh).
@@ -12,17 +17,23 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+'
-      - 'models-*-v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to publish: vX.Y.Z or models-<slug>-vX.Y.Z'
+        required: true
+        type: string
+
+# The tag is typed in by whoever starts the run: steps read it from the environment, never pasted into a script.
+env:
+  TAG: ${{ inputs.tag }}
 
 permissions:
   contents: write
 
 jobs:
   application:
-    if: startsWith(github.ref_name, 'v')
+    if: startsWith(inputs.tag, 'v')
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 180
     steps:
@@ -31,7 +42,8 @@ jobs:
         shell: pwsh
         run: |
           $version = (Select-String -Path Config/DefaultGame.ini -Pattern '^ProjectVersion=(.+)$').Matches[0].Groups[1].Value.Trim()
-          if ("v$version" -ne '${{ github.ref_name }}') { throw "Tag ${{ github.ref_name }} does not match ProjectVersion $version in Config/DefaultGame.ini." }
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw 'The tag must be vX.Y.Z.' }
+          if ("v$version" -ne $env:TAG) { throw "Tag $env:TAG does not match ProjectVersion $version in Config/DefaultGame.ini." }
       - name: Package
         shell: pwsh
         run: |
@@ -50,10 +62,10 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create '${{ github.ref_name }}' Saved/Release/Homeform-Windows.zip Saved/Release/Homeform-Windows.zip.sha256 --title 'Homeform ${{ github.ref_name }}' --generate-notes
+        run: gh release create $env:TAG Saved/Release/Homeform-Windows.zip Saved/Release/Homeform-Windows.zip.sha256 --target '${{ github.sha }}' --title "Homeform $env:TAG" --generate-notes
 
   pack:
-    if: startsWith(github.ref_name, 'models-')
+    if: startsWith(inputs.tag, 'models-')
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 120
     steps:
@@ -62,7 +74,7 @@ jobs:
         id: build
         shell: pwsh
         run: |
-          if ('${{ github.ref_name }}' -notmatch '^models-([a-z0-9-]+)-v(\d+\.\d+\.\d+)$') { throw 'Unexpected tag.' }
+          if ($env:TAG -notmatch '^models-([a-z0-9-]+)-v(\d+\.\d+\.\d+)$') { throw 'Unexpected tag.' }
           $id = 'homeform-' + $Matches[1]; $version = $Matches[2]
           $folder = Get-ChildItem SourceAssets/model-packs -Directory | Where-Object {
               $catalog = Join-Path $_.FullName 'catalog.json'
@@ -78,4 +90,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create '${{ github.ref_name }}' '${{ steps.build.outputs.zip }}' '${{ steps.build.outputs.zip }}.sha256' --title '${{ github.ref_name }}' --notes 'Object pack. Install it from the update window inside the application.'
+        run: gh release create $env:TAG '${{ steps.build.outputs.zip }}' '${{ steps.build.outputs.zip }}.sha256' --target '${{ github.sha }}' --title $env:TAG --notes 'Object pack. Install it from the update window inside the application.'

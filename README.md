@@ -147,7 +147,9 @@
 
 結果寫在 `Saved\Packaged\Windows\HomeformB09\Saved\Logs\HomeformB09.log`，成功標記為 `HOMEFORM_PACKAGED_READY … failures=0`。
 
-`.github\workflows\release.yml` 會在推送上述標籤時自動打包並建立 Release。Unreal 無法安裝在 GitHub 提供的執行機上，所以它需要一台自架的 Windows 執行機（標籤 `unreal`）；這個流程目前**尚未實際跑過**。
+目前的發佈方式是手動：打包後用 `gh release create <標籤> <ZIP> <ZIP>.sha256` 建立 Release。
+
+`.github\workflows\release.yml` 可以代替這兩步（打包並建立 Release），但只能在 GitHub 的 Actions 頁面手動啟動並輸入標籤，推送標籤不會觸發它。Unreal 無法安裝在 GitHub 提供的執行機上，所以它需要一台自架的 Windows 執行機（標籤 `unreal`）；這個流程目前**尚未實際跑過**。
 
 macOS：程式裡已加入 Mac 的路徑與更新器分支，但這台機器無法編譯或驗證，狀態見 [FEATURE-INVENTORY.md](FEATURE-INVENTORY.md)。
 

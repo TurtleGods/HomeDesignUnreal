@@ -193,7 +193,7 @@ void AB09Walker::ApplyUpdate(const FHomeUpdate& Update, const FString& File)
     // The application: keep the user's work first, then let the updater take over and close.
     if (World->Document.IsDirty() && !SaveProjectNow()) { IFileManager::Get().Delete(*File); UpdateStatus = TEXT("目前的專案無法儲存，已取消更新。"); return; }
     FString Error;
-    if (!FHomeformUpdates::StartApplicationUpdate(File, World->SavePath, Error)) { IFileManager::Get().Delete(*File); UpdateStatus = Error; return; }
+    if (!FHomeformUpdates::StartApplicationUpdate(File, FPaths::FileExists(World->SavePath) ? World->SavePath : FString(), Error)) { IFileManager::Get().Delete(*File); UpdateStatus = Error; return; }
     UpdateStatus = TEXT("更新器已接手，程式即將關閉並重新啟動。");
     bQuitConfirmed = true;
     UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false);
