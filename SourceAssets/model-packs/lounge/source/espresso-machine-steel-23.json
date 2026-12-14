@@ -1,0 +1,8 @@
+{
+  "id": "espresso-machine-steel-23",
+  "name": "不鏽鋼義式咖啡機 23 cm",
+  "size_m": [0.228, 0.294, 0.270],
+  "reference": "Three user-supplied product photos; 228 mm wide, 270 mm deep, 294 mm high",
+  "accuracy": "Independent visual approximation without brand markings. The 228 mm width includes the steam knob and wand; the body is 200 mm wide. Internal proportions, the water tank and the portafilter length are inferred from the photos.",
+  "properties": {"type": "object", "can_sit": false, "rests_on_surfaces": true, "category": "kitchen"}
+}

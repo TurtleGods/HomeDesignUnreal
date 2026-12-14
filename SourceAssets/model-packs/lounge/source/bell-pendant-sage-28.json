@@ -1,0 +1,14 @@
+{
+  "id": "bell-pendant-sage-28",
+  "name": "灰綠色鐘形吊燈 28 cm",
+  "shade_diameter_m": 0.28,
+  "shade_height_m": 0.29,
+  "cord_length_m": 0.6,
+  "reference": "User-supplied grey-green bell pendant product photo; 28 cm shade diameter",
+  "accuracy": "Independent visual approximation. Only the diameter was supplied: shade height, profile, brass fittings, canopy size and initial light settings are inferred from the photo.",
+  "properties": {
+    "type": "lamp",
+    "can_sit": false,
+    "light": {"enabled": true, "kind": "spot", "lumens": 600, "range_m": 5, "color_temperature_kelvin": 3000, "spot_angle_degrees": 55}
+  }
+}

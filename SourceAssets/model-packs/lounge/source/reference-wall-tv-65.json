@@ -1,0 +1,21 @@
+{
+  "id": "reference-wall-tv-65",
+  "name": "F04 黑色細框壁掛電視 65 吋",
+  "dimensions_m": [
+    1.45,
+    0.84,
+    0.05
+  ],
+  "properties": {
+    "can_sit": false,
+    "type": "object",
+    "default_elevation_m": 0.8
+  },
+  "accuracy": "visual approximation",
+  "reference": "User-selected reference living room; proposed real-world dimensions, not image measurements",
+  "construction": {
+    "version": 1,
+    "front": "+Z",
+    "origin": "bottom center"
+  }
+}

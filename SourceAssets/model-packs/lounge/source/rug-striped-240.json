@@ -1,0 +1,10 @@
+{
+  "id": "striped-rug-black-white-240x170",
+  "name": "黑白錯位條紋地毯 240 × 170 cm",
+  "dimensions_m": [1.70, 0.006, 2.40],
+  "area_m2": 4.08,
+  "reference": "User-supplied photograph of a three-column black/off-white striped flatwoven rug",
+  "accuracy": "Independently authored geometric and woven pattern approximation from the supplied image",
+  "construction": {"stripe_pairs": 23, "columns": 3, "middle_column_half_cycle_shift": true},
+  "properties": {"type": "rug", "can_sit": false}
+}

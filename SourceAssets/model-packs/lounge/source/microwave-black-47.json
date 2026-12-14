@@ -1,0 +1,9 @@
+{
+  "id": "microwave-black-47",
+  "name": "黑色微波爐 47 cm",
+  "size_m": [0.466, 0.295, 0.393],
+  "body_depth_m": 0.353,
+  "reference": "Two user-supplied product photos; 466 mm wide, 295 mm high, 393 mm deep with the handle and 353 mm without",
+  "accuracy": "Independent visual approximation without brand markings. The door, window, control panel and foot proportions are inferred from the photos.",
+  "properties": {"type": "object", "can_sit": false, "rests_on_surfaces": true, "category": "kitchen"}
+}

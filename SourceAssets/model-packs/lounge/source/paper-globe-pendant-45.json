@@ -1,0 +1,14 @@
+{
+  "id": "paper-globe-pendant-45",
+  "name": "紙球吊燈 45 cm",
+  "shade_diameter_m": 0.45,
+  "shade_height_m": 0.45,
+  "cord_length_m": 0.4,
+  "reference": "User-supplied paper globe pendant product photo and 45 cm diameter",
+  "accuracy": "Independent visual approximation. Canopy size, rib count and initial light settings are inferred.",
+  "properties": {
+    "type": "lamp",
+    "can_sit": false,
+    "light": {"enabled": true, "kind": "omni", "lumens": 600, "range_m": 5, "color_temperature_kelvin": 3000}
+  }
+}

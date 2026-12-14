@@ -1,0 +1,9 @@
+{
+  "id": "storage-cabinet-white-doors-70",
+  "name": "白色雙門收納櫃 70 cm",
+  "dimensions_m": [0.70, 0.70, 0.35],
+  "reference": "User-provided photo and dimension drawing of a white two-door cabinet",
+  "accuracy": "Independent visual approximation; panel thickness and hidden hardware inferred.",
+  "construction": {"kind": "doors", "doors": 2, "interior_shelves": 1, "white_finish": true},
+  "properties": {"type": "storage", "can_sit": false}
+}

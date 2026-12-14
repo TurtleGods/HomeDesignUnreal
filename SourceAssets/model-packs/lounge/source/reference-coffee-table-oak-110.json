@@ -1,0 +1,21 @@
+{
+  "id": "reference-coffee-table-oak-110",
+  "name": "F02 淺橡木茶几 110 cm",
+  "dimensions_m": [
+    1.1,
+    0.38,
+    0.55
+  ],
+  "properties": {
+    "can_sit": false,
+    "type": "table",
+    "support_surface_height_m": 0.38
+  },
+  "accuracy": "visual approximation",
+  "reference": "User-selected reference living room; proposed real-world dimensions, not image measurements",
+  "construction": {
+    "version": 1,
+    "front": "+Z",
+    "origin": "bottom center"
+  }
+}
