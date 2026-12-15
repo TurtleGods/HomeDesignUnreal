@@ -1,5 +1,6 @@
 #include "HomeDesignItem.h"
 #include "HomeformPacks.h"
+#include "HomeformWorld.h"
 #include "Engine/Texture.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -28,12 +29,41 @@ void AHomeDesignItem::ClearGeometry()
 {
     for (UStaticMeshComponent* Component : Geometry) if (Component) Component->DestroyComponent();
     for (ULightComponent* Component : Sources) if (Component) Component->DestroyComponent();
+    FinishLabels.Reset();
     Geometry.Reset(); Sources.Reset(); Properties.Reset(); bMissingModel = false;
 }
 void AHomeDesignItem::ApplyTransform()
 {
     SetActorLocationAndRotation(PositionOf(Data), FRotator(0, -FMath::RadiansToDegrees(Doc::Number(Data, TEXT("Rotation"))), 0));
 }
+static void ApplyFinish(UStaticMeshComponent* Component, int32 Slot, const FHomeformPart& Part, const FTransform& Transform)
+{
+    if (auto* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Homeform/Materials/M_Surface.M_Surface")))
+    {
+        auto* Material = UMaterialInstanceDynamic::Create(Parent, Component);
+        const FVector Box = Transform.GetScale3D() * 100, Centre = Transform.GetLocation();
+        Material->SetVectorParameterValue(TEXT("BoxSize"), FLinearColor(Box.X, Box.Y, Box.Z, 0));
+        Material->SetVectorParameterValue(TEXT("Offset"), FLinearColor(Centre.X, Centre.Y, Centre.Z, 0));
+        Material->SetScalarParameterValue(TEXT("Roughness"), Part.Roughness);
+        const FHomeformSurface* Finish = Part.Surface;
+        Material->SetVectorParameterValue(TEXT("Tint"), Finish ? FLinearColor::White : Part.Tint);
+        Material->SetVectorParameterValue(TEXT("Layout"), FLinearColor(Part.Repeat.X, Part.Repeat.Y, FMath::DegreesToRadians(Part.SurfaceRotation), Finish && Finish->bMirror ? 1.f : 0.f));
+        if (Finish)
+        {
+            if (auto* Map = FHomeformPackStore::SurfaceMap(Finish->Color, true)) Material->SetTextureParameterValue(TEXT("ColorMap"), Map);
+            if (auto* Map = FHomeformPackStore::SurfaceMap(Finish->Normal, false)) { Material->SetTextureParameterValue(TEXT("NormalMap"), Map); Material->SetScalarParameterValue(TEXT("NormalDepth"), Finish->NormalDepth); }
+            if (auto* Map = FHomeformPackStore::SurfaceMap(Finish->Roughness, false))
+            {
+                Material->SetTextureParameterValue(TEXT("RoughnessMap"), Map);
+                Material->SetScalarParameterValue(TEXT("RoughnessScale"), Finish->RoughnessScale);
+                Material->SetScalarParameterValue(TEXT("MapWeight"), 1);
+            }
+            Material->SetVectorParameterValue(TEXT("Region"), Finish->Region);
+        }
+        Component->SetMaterial(Slot, Material);
+    }
+}
+
 void AHomeDesignItem::AddPart(const FHomeformPart& Part, const FVector& Scale)
 {
     auto* Component = NewObject<UStaticMeshComponent>(this);
@@ -55,33 +85,7 @@ void AHomeDesignItem::AddPart(const FHomeformPart& Part, const FVector& Scale)
     Component->SetCastShadow(!bPreview);
     if (!Part.MaterialPath.IsEmpty())
         if (auto* Material = LoadObject<UMaterialInterface>(nullptr, *Part.MaterialPath)) Component->SetMaterial(0, Material);
-    if (Part.bSurface)
-    {
-        if (auto* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Homeform/Materials/M_Surface.M_Surface")))
-        {
-            auto* Material = UMaterialInstanceDynamic::Create(Parent, Component);
-            const FVector Box = Transform.GetScale3D() * 100, Centre = Transform.GetLocation();
-            Material->SetVectorParameterValue(TEXT("BoxSize"), FLinearColor(Box.X, Box.Y, Box.Z, 0));
-            Material->SetVectorParameterValue(TEXT("Offset"), FLinearColor(Centre.X, Centre.Y, Centre.Z, 0));
-            Material->SetScalarParameterValue(TEXT("Roughness"), Part.Roughness);
-            const FHomeformSurface* Finish = Part.Surface;
-            Material->SetVectorParameterValue(TEXT("Tint"), Finish ? FLinearColor::White : Part.Tint);
-            Material->SetVectorParameterValue(TEXT("Layout"), FLinearColor(Part.Repeat.X, Part.Repeat.Y, FMath::DegreesToRadians(Part.SurfaceRotation), Finish && Finish->bMirror ? 1.f : 0.f));
-            if (Finish)
-            {
-                if (auto* Map = FHomeformPackStore::SurfaceMap(Finish->Color, true)) Material->SetTextureParameterValue(TEXT("ColorMap"), Map);
-                if (auto* Map = FHomeformPackStore::SurfaceMap(Finish->Normal, false)) { Material->SetTextureParameterValue(TEXT("NormalMap"), Map); Material->SetScalarParameterValue(TEXT("NormalDepth"), Finish->NormalDepth); }
-                if (auto* Map = FHomeformPackStore::SurfaceMap(Finish->Roughness, false))
-                {
-                    Material->SetTextureParameterValue(TEXT("RoughnessMap"), Map);
-                    Material->SetScalarParameterValue(TEXT("RoughnessScale"), Finish->RoughnessScale);
-                    Material->SetScalarParameterValue(TEXT("MapWeight"), 1);
-                }
-                Material->SetVectorParameterValue(TEXT("Region"), Finish->Region);
-            }
-            Component->SetMaterial(0, Material);
-        }
-    }
+    if (Part.bSurface) ApplyFinish(Component, 0, Part, Transform);
     else if (Part.bTint)
         if (auto* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Homeform/Materials/M_PackModel.M_PackModel")))
         {
@@ -266,3 +270,97 @@ FVector AHomeDesignItem::SeatPosition() const
     return GetActorTransform().TransformPosition(FVector(0, SizeOf(Data).Y * Hip, SeatHeight() - GetActorLocation().Z));
 }
 FVector AHomeDesignItem::Facing() const { return GetActorRotation().RotateVector(FVector(0, 1, 0)); }
+
+namespace
+{
+// Prepared meshes use M_<source index> and runtime GLBs use mat_<source index>.
+// Never persist the section order: importers can reorder or omit unused slots.
+int32 SourceMaterialIndex(const FStaticMaterial& Material, int32 Fallback)
+{
+    FString Name = Material.MaterialSlotName.ToString();
+    if (Name.RemoveFromStart(TEXT("mat_")) && Name.IsNumeric()) return FCString::Atoi(*Name);
+    if (Material.MaterialInterface)
+    {
+        Name = Material.MaterialInterface->GetName();
+        if (Name.RemoveFromStart(TEXT("M_")) && Name.IsNumeric()) return FCString::Atoi(*Name);
+    }
+    return Fallback;
+}
+
+FString FurnitureLabel(const FString& Id, int32 Index)
+{
+    static const TMap<FString, TArray<FString>> Labels = {
+        { TEXT("homeform-lounge/round-table-oak-black-105"), { TEXT("桌面"), TEXT("桌腳與桌緣") } },
+        { TEXT("homeform-lounge/reference-coffee-table-oak-110"), { TEXT("桌體"), TEXT("底座") } },
+        { TEXT("homeform-lounge/soft-sofa-charcoal-230"), { TEXT("沙發布面"), TEXT("滾邊"), TEXT("沙發腳") } },
+        { TEXT("homeform-lounge/shell-chair-oak-black-52"), { TEXT("椅面"), TEXT("椅緣"), TEXT("椅腳") } },
+        { TEXT("homeform-lounge/office-chair-cognac-64"), { TEXT("椅面"), TEXT("椅架"), TEXT("升降桿") } },
+        { TEXT("homeform-lounge/desk-white-two-drawers-142"), { TEXT("白色板件"), TEXT("框架與五金"), TEXT("木層板"), TEXT("線孔飾框"), TEXT("收邊") } }
+    };
+    const auto* Names = Labels.Find(Id);
+    if (Names && Names->IsValidIndex(Index)) return (*Names)[Index];
+    return FString::Printf(TEXT("材質區 %d"), Index + 1);
+}
+}
+
+void AHomeDesignItem::ApplyFurnitureFinishes(const AHomeformWorld& Scene)
+{
+    if (Geometry.IsEmpty() || bMissingModel || bPreview) return;
+    const auto Styles = Doc::Child(Data, TEXT("PartFinishes"));
+    auto Bind = [&](UStaticMeshComponent* Component, int32 Slot, const FString& Key, const FString& Label)
+    {
+        FinishLabels.Add(Key, Label);
+        const auto Group = Doc::Child(Styles, Key);
+        if (!Group) return;
+        FHomeformPart Part;
+        Scene.Dress(Part, Doc::Child(Group, TEXT("Surface")));
+        // Leave original model materials intact for reset and missing packs.
+        if (Part.Surface) ApplyFinish(Component, Slot, Part, Component->GetRelativeTransform());
+    };
+    const FString Kind = Doc::String(Data, TEXT("Kind"));
+    if (Kind == TEXT("model"))
+    {
+        // BuildModel appends the model after any procedural pendant cord.
+        auto* Component = Geometry.Last().Get();
+        const UStaticMesh* Mesh = Component->GetStaticMesh();
+        if (!Mesh) return;
+        const FString Id = Doc::String(Data, TEXT("ModelId"));
+        const auto& Slots = Mesh->GetStaticMaterials();
+        for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+        {
+            const int32 Index = SourceMaterialIndex(Slots[Slot], Slot);
+            Bind(Component, Slot, FString::Printf(TEXT("mat_%d"), Index), FurnitureLabel(Id, Index));
+        }
+        return;
+    }
+
+    // Groups follow the component order of the procedural furniture in BuildVisual.
+    auto Group = [&](int32 First, int32 End, const TCHAR* Key, const TCHAR* Label)
+    {
+        for (int32 I = First; I < End && I < Geometry.Num(); ++I) Bind(Geometry[I], 0, Key, Label);
+    };
+    if (Kind == TEXT("table"))
+    {
+        Group(0, 1, TEXT("Top"), TEXT("桌面"));
+        Group(1, 5, TEXT("Legs"), TEXT("桌腳"));
+    }
+    else if (Kind == TEXT("chair") || Kind == TEXT("sofa"))
+    {
+        Group(0, 1, TEXT("Seat"), TEXT("座面"));
+        Group(1, 2, TEXT("Back"), TEXT("靠背"));
+        if (Kind == TEXT("chair")) Group(2, 6, TEXT("Legs"), TEXT("椅腳"));
+        else Group(2, 4, TEXT("Arms"), TEXT("扶手"));
+    }
+    else if (Kind == TEXT("bed"))
+    {
+        Group(0, 1, TEXT("Base"), TEXT("床身"));
+        Group(1, 2, TEXT("Headboard"), TEXT("床頭板"));
+        Group(2, 3, TEXT("Pillow"), TEXT("枕頭"));
+    }
+    else if (Kind == TEXT("sink") || Kind == TEXT("cooktop"))
+    {
+        Group(0, 1, TEXT("Base"), TEXT("櫃體"));
+        Group(1, 2, TEXT("Top"), TEXT("檯面"));
+        Group(2, 3, TEXT("Insert"), Kind == TEXT("sink") ? TEXT("水槽") : TEXT("爐面"));
+    }
+}

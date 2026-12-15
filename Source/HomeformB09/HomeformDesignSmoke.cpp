@@ -6,6 +6,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture.h"
+#include "Materials/MaterialInterface.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -175,6 +176,67 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         PlaceBuiltin(TEXT("table"), TEXT("桌子"));
         ConfirmPlacementAt(FVector(-300, 340, 0));
         Check(World->FindActor(SelectedId()) && FHomeformDocument::String(SelectedItem(), TEXT("Kind")) == TEXT("table"), TEXT("a built-in table can be placed"));
+        if (World->Surfaces.Num() >= 2)
+        {
+            const FString Top = TEXT("PartFinishes.Top.Surface"), Legs = TEXT("PartFinishes.Legs.Surface");
+            const FString A = World->Surfaces[0].Key, B = World->Surfaces[1].Key;
+            auto CountMaps = [&](const FString& Key)
+            {
+                int32 Matches = 0;
+                const auto* Surface = World->FindSurface(Key);
+                auto* Expected = Surface ? FHomeformPackStore::SurfaceMap(Surface->Color, true) : nullptr;
+                auto* Furniture = World->FindActor(SelectedId());
+                if (!Expected || !Furniture) return 0;
+                TArray<UStaticMeshComponent*> Meshes;
+                Furniture->GetComponents(Meshes);
+                for (auto* Mesh : Meshes)
+                    for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+                    {
+                        UTexture* Map = nullptr;
+                        auto* Mat = Mesh->GetMaterial(Slot);
+                        if (Mat && Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("ColorMap")), Map) && Map == Expected) ++Matches;
+                    }
+                return Matches;
+            };
+            ChooseSurface(Top, A);
+            ChooseSurface(Legs, B);
+            Check(CountMaps(A) == 1 && CountMaps(B) == 4, TEXT("tabletop and four legs have separate finishes"));
+            ChooseSurface(Top, FString());
+            Check(CountMaps(A) == 0 && CountMaps(B) == 4, TEXT("resetting tabletop preserves the legs"));
+            UndoEdit();
+            Check(CountMaps(A) == 1 && CountMaps(B) == 4, TEXT("undo restores tabletop independently"));
+            const FString TableId = SelectedId();
+            DuplicateSelected();
+            const FString OtherTable = SelectedId();
+            Check(!OtherTable.IsEmpty() && OtherTable != TableId, TEXT("table duplicate has its own identity"));
+            if (!OtherTable.IsEmpty() && OtherTable != TableId)
+            {
+                ChooseSurface(Legs, A);
+                Check(CountMaps(A) == 5, TEXT("a duplicate can be refinished separately"));
+                Select(TableId);
+                Check(CountMaps(A) == 1 && CountMaps(B) == 4, TEXT("the original table retains both finishes"));
+                Document.Remove(OtherTable);
+                Changed();
+            }
+            const auto* Round = World->FindModel(TEXT("homeform-lounge/round-table-oak-black-105"));
+            Check(Round != nullptr, TEXT("round table available for material test"));
+            if (Round)
+            {
+                const FString Id = Document.Add(World->NewModelItem(*Round));
+                Changed();
+                Select(Id);
+                ChooseSurface(TEXT("PartFinishes.mat_0.Surface"), A);
+                ChooseSurface(TEXT("PartFinishes.mat_1.Surface"), B);
+                Check(CountMaps(A) == 1 && CountMaps(B) == 1, TEXT("prepared round table supports separate slots"));
+                World->bPreferPackFiles = true;
+                World->RefreshPacks(); Changed();
+                Check(CountMaps(A) == 1 && CountMaps(B) == 1, TEXT("runtime GLB restores both slots"));
+                Document.Remove(Id);
+                World->bPreferPackFiles = false;
+                World->RefreshPacks(); Changed();
+                Select(TableId);
+            }
+        }
         Select(SmokeSofa);
         {
             TArray<FHomeClearance> Gaps;
@@ -428,6 +490,29 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         SetSelectedValue(TEXT("Room.Openings.1.Center"), 90);
         Check(FMath::IsNearlyEqual(SelectedValue(TEXT("Room.Openings.1.Center")), 90.0, .01), TEXT("room walls take door and window openings"));
         ShowOrbit();
+        if (World->FindSurface(TEXT("homeform-wood@1.0.0/dark_wood")) && World->FindSurface(TEXT("homeform-tiles@1.0.0/marble_01")))
+        {
+            PlaceBuiltin(TEXT("table"), TEXT("桌子"));
+            Check(ConfirmPlacementAt(FVector(40, 175, 0)), TEXT("sample furniture placed"));
+            const FString Top = TEXT("PartFinishes.Top.Surface"), Legs = TEXT("PartFinishes.Legs.Surface");
+            const FString Id = SelectedId();
+            ChooseSurface(Top, TEXT("homeform-tiles@1.0.0/marble_01"));
+            ChooseSurface(Legs, TEXT("homeform-wood@1.0.0/dark_wood"));
+            SetSelectedValue(Top + TEXT(".RotationDegrees"), 45);
+            const FString Sample = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/furniture-finishes.homeform.json"));
+            const bool bLoaded = World->SaveAs(Sample) && World->LoadProject(Sample);
+            Select(Id);
+            Check(bLoaded && SelectedText(Top + TEXT(".Material")) == TEXT("homeform-tiles@1.0.0/marble_01") &&
+                SelectedText(Legs + TEXT(".Material")) == TEXT("homeform-wood@1.0.0/dark_wood") &&
+                SelectedValue(Top + TEXT(".RotationDegrees")) == 45 && SelectedValue(Legs + TEXT(".RotationDegrees")) == 0,
+                TEXT("different furniture finishes and rotation survive file reload"));
+            ShowOrbit();
+            Focus = FVector(40, 175, 0);
+            OrbitYaw = -115;
+            OrbitPitch = -25;
+            OrbitDistance = 340;
+            UpdateDesignCamera();
+        }
         Capture(TEXT("design-06-empty-room"));
         break;
     }

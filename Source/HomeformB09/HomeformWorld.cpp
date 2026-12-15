@@ -476,6 +476,7 @@ void AHomeformWorld::SyncObject(const TSharedPtr<FJsonObject>& Item, bool bInter
     if (!Actor) { Actor = GetWorld()->SpawnActor<AHomeDesignItem>(); Actors.Add(Id, Actor); }
     Signatures.Add(Id, Signature);
     BuildVisual(Actor, Item, bBaked, bJoined ? &Wall->Parts : nullptr);
+    Actor->ApplyFurnitureFinishes(*this);
     Actor->SetCeilingsVisible(bCeilings);
     Actor->SetShown(Id != WalkerId);
 }

@@ -49,6 +49,7 @@ public:
     // A plain room draws its own floor, back and left walls and ceiling from the Room record.
     bool HasShell() const;
     // Finishes that can be laid on floors and walls, by key "pack@version/material".
+    void Dress(FHomeformPart& Part, const TSharedPtr<FJsonObject>& Style) const;
     TArray<FHomeformSurface> Surfaces;
     TMap<FString, FString> MaterialVersions;
     const FHomeformSurface* FindSurface(const FString& Key) const { return Surfaces.FindByPredicate([&Key](const FHomeformSurface& S) { return S.Key == Key; }); }
@@ -147,7 +148,6 @@ private:
     TMap<FString, TPair<FString, FVector2D>> SeatStamp;
     TSet<FString> BakedOnly;
     void LoadSurfaces(const FString& Filename, const FString& PackKey = FString());
-    void Dress(FHomeformPart& Part, const TSharedPtr<FJsonObject>& Style) const;
     void Opened();
     void Forget(const FString& Id);
     void BuildWorkspace();

@@ -3,6 +3,7 @@
 #include "B09GameMode.h"
 #include "HomeformPanelStyle.h"
 #include "HomeformWorld.h"
+#include "HomeDesignItem.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
@@ -70,7 +71,11 @@ FString SHomeformPanel::InspectorState(const AB09Walker& Walker)
     Walker.Clearances(Gaps);
     int32 Sides = 0;
     for (const auto& Gap : Gaps) Sides |= 1 << Gap.Side;
-    return FString::Printf(TEXT("%s|%s|%s|%s|%d%d%d%d|%d"), *Walker.SelectedId(), *D::String(Item, TEXT("Kind")), *D::String(D::Child(Item, TEXT("Surface")), TEXT("Material")),
+    FString Parts;
+    if (const auto* Actor = Walker.World->FindActor(Walker.SelectedId()))
+        for (const auto& Group : Actor->FinishLabels)
+            Parts += TEXT("|") + Group.Key + TEXT("=") + Walker.SelectedText(TEXT("PartFinishes.") + Group.Key + TEXT(".Surface.Material"));
+    return Parts + FString::Printf(TEXT("%s|%s|%s|%s|%d%d%d%d|%d"), *Walker.SelectedId(), *D::String(Item, TEXT("Kind")), *D::String(D::Child(Item, TEXT("Surface")), TEXT("Material")),
         *D::String(Properties, TEXT("type")), D::Boolean(Properties, TEXT("can_sit")), Walker.SelectedHasLight(), D::Child(Properties, TEXT("hanging")).IsValid(),
         Properties.IsValid(), Sides);
 }
@@ -107,7 +112,7 @@ void SHomeformPanel::RebuildInspector()
                 Target.ChooseSurface(Path, Key);
             }) ];
         };
-        Option(TEXT("純色"), FString(), FString());
+        Option(Path.StartsWith(TEXT("PartFinishes.")) ? TEXT("還原原始材質") : TEXT("純色"), FString(), FString());
         for (const auto& FinishItem : Walker->World->Surfaces) Option(FinishItem.Name, FinishItem.Key, FinishItem.Color);
         Row(Picker);
         if (Walker->SelectedText(Path + TEXT(".Material")).IsEmpty()) return;
@@ -189,6 +194,13 @@ void SHomeformPanel::RebuildInspector()
         Head(TEXT("外觀"));
         Row(TextRow(TEXT("顏色"), TEXT("Color"), TEXT("#RRGGBB")));
         if (AHomeformWorld::HasSurface(Item)) Finish(TEXT("材質"), TEXT("Surface"));
+    }
+    const auto* Furniture = Walker->World->FindActor(Walker->SelectedId());
+    if (Furniture && !Furniture->FinishLabels.IsEmpty())
+    {
+        Head(TEXT("分部位材質"));
+        for (const auto& Group : Furniture->FinishLabels)
+            Finish(Group.Value, TEXT("PartFinishes.") + Group.Key + TEXT(".Surface"));
     }
     if (Kind == TEXT("person"))
     {

@@ -300,7 +300,7 @@ void AB09Walker::SetSelectedFlag(const FString& Field, bool bValue)
 FString AB09Walker::SurfaceLabel(const FString& Holder) const
 {
     const FString Key = SelectedText(Holder + TEXT(".Material"));
-    if (Key.IsEmpty() || !World) return TEXT("純色（不使用貼圖）");
+    if (Key.IsEmpty() || !World) return Holder.StartsWith(TEXT("PartFinishes.")) ? TEXT("原始材質") : TEXT("純色（不使用貼圖）");
     const auto* Found = World->FindSurface(Key);
     return Found ? Found->Name : FString(TEXT("材質包未安裝（保留設定）"));
 }

@@ -38,6 +38,9 @@ public:
     // A placement preview: see-through, no collision, no light source.
     bool bPreview = false;
     void BuildModel(const TSharedPtr<FJsonObject>& Item, const FHomeformCatalogEntry* Model, UStaticMesh* RuntimeMesh = nullptr);
+    // One control per group. All four legs of a built-in table share one key.
+    TMap<FString, FString> FinishLabels;
+    void ApplyFurnitureFinishes(const class AHomeformWorld& Scene);
     void SetGlow(float Glow);
     void SetShown(bool bShown);
     FString Type() const;
