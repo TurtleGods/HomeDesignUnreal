@@ -88,7 +88,7 @@ void AB09Walker::RequestUpdatePage(int32 Page)
 
 void AB09Walker::ListUpdates()
 {
-    TMap<FString, FString> Have;
+    TMap<FString, FString> Have = World->MaterialVersions;
     for (const FHomeformPack& Pack : World->Packs.Latest()) Have.Add(TEXT("models:") + Pack.Id, Pack.Version);
     FHomeformUpdates::Select(UpdatePages, FHomeformUpdates::Platform(), Have, FHomeformUpdates::CurrentVersion(), Updates);
     UpdatePages.Reset(); UpdateRequest.Reset();
@@ -178,16 +178,16 @@ void AB09Walker::ApplyUpdate(const FHomeUpdate& Update, const FString& File)
 {
     UpdateRequest.Reset();
     bUpdateBusy = false; UpdateProgress = -1;
-    if (Update.Kind == TEXT("models"))
+    if (Update.Kind == TEXT("models") || Update.Kind == TEXT("materials"))
     {
         FHomeformPack Pack; FString Error;
-        const bool bInstalled = World->Packs.Install(File, Pack, Error);
+        const bool bInstalled = World->Packs.Install(File, Pack, Error, false, Update.Kind + TEXT(":") + Update.Id + TEXT("@") + Update.Version);
         IFileManager::Get().Delete(*File);
         if (!bInstalled) { UpdateStatus = TEXT("套件沒有安裝：") + Error; return; }
         World->RefreshPacks();
         Changed();
         Updates.RemoveAll([&Update](const FHomeUpdate& Other) { return Other.Kind == Update.Kind && Other.Id == Update.Id; });
-        UpdateStatus = FString::Printf(TEXT("已安裝「%s」%s，共 %d 個物件。"), *Pack.Name, *Pack.Version, Pack.Models.Num());
+        UpdateStatus = TEXT("已安裝 ") + Pack.Summary();
         return;
     }
     // The application: keep the user's work first, then let the updater take over and close.

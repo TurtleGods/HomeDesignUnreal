@@ -35,16 +35,19 @@ bool FHomeformUpdateSelection::RunTest(const FString& Parameters)
     Installed.Add(TEXT("models:homeform-lounge"), TEXT("1.8.0"));
     TArray<FHomeUpdate> Found;
     TestTrue(TEXT("The release list parses"), FHomeformUpdates::Select(Feed, TEXT("Windows"), Installed, TEXT("1.0.0"), Found));
-    TestEqual(TEXT("One application, one pack update and one new pack are offered"), Found.Num(), 3);
-    if (Found.Num() == 3)
+    TestEqual(TEXT("Application, two model packs and a material pack"), Found.Num(), 4);
+    if (Found.Num() == 4)
     {
+        TestTrue(TEXT("Material releases use a separate namespace"), Found.ContainsByPredicate([](const FHomeUpdate& U) { return U.Kind == TEXT("materials") && U.Id == TEXT("homeform-starter"); }));
         TestEqual(TEXT("The application comes first, at its newest published version"), Found[0].Kind + Found[0].Version, FString(TEXT("app1.10.0")));
         TestEqual(TEXT("The Windows attachment is chosen"), Found[0].AssetName, FString(TEXT("Homeform-Windows.zip")));
         const FHomeUpdate* Lounge = Found.FindByPredicate([](const FHomeUpdate& Update) { return Update.Id == TEXT("homeform-lounge"); });
         TestTrue(TEXT("A newer pack is offered with its checksum file"), Lounge && Lounge->Version == TEXT("1.9.0") && Lounge->Digest.IsEmpty() && FHomeformUpdates::ValidUrl(Lounge->ChecksumUrl));
         TestTrue(TEXT("A pack that is not installed can be added"), Found.ContainsByPredicate([](const FHomeUpdate& Update) { return Update.Id == TEXT("homeform-office"); }));
     }
+    Installed.Add(TEXT("materials:homeform-starter"), TEXT("1.1.0"));
     FHomeformUpdates::Select(Feed, TEXT("Windows"), Installed, TEXT("1.10.0"), Found);
+    TestFalse(TEXT("Installed material releases are skipped"), Found.ContainsByPredicate([](const FHomeUpdate& U) { return U.Kind == TEXT("materials"); }));
     TestFalse(TEXT("An up-to-date application is not offered"), Found.ContainsByPredicate([](const FHomeUpdate& Update) { return Update.Kind == TEXT("app"); }));
     FHomeformUpdates::Select(Feed, TEXT("macOS"), Installed, TEXT("1.0.0"), Found);
     TestTrue(TEXT("Each platform gets its own attachment"), Found.Num() > 0 && Found[0].Version == TEXT("1.2.0") && Found[0].AssetName == TEXT("Homeform-macOS.zip"));

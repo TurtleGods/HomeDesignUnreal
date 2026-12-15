@@ -350,7 +350,16 @@ void AB09Walker::ApplyLighting()
         DesignCamera->GetCameraComponent()->PostProcessBlendWeight = 1.f;
     }
     // A soft working light for the cut-away view only; it never lights the walk-through.
-    if (DesignFill) DesignFill->GetLightComponent()->SetIntensity(bDesign ? (bDay ? 160.f : 12.f) : 0.f);
+    const bool bStandardOrbit = View == EHomeView::Orbit && !bHighQuality;
+    const float WorkIntensity = bDay ? 160.f : 12.f;
+    if (DesignFill) DesignFill->GetLightComponent()->SetIntensity(bDesign && !bStandardOrbit ? WorkIntensity : 0.f);
+    if (DesignCamera)
+    {
+        // 3 * sin(28 degrees) * 0.70 keeps floor illumination close to the original.
+        const float Intensity = bStandardOrbit && !LightsOnly() ? WorkIntensity * .70f : 0.f;
+        TInlineComponentArray<UDirectionalLightComponent*> Fills(DesignCamera);
+        for (auto* Fill : Fills) Fill->SetIntensity(Intensity);
+    }
     if (WalkFill) WalkFill->SetIntensity(bDesign || LightsOnly() ? 0.f : (bDay ? 130.f : 4.f));
     // Outside the windows an ordinary walk shows the same pale surroundings as the drawing.
     if (World) World->SetWorkspace(bDesign || !LightsOnly(), WorkspaceGlow(), bDesign);

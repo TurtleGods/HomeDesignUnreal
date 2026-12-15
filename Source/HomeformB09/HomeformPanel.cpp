@@ -261,7 +261,7 @@ void SHomeformPanel::Tick(const FGeometry& Geometry, const double Time, const fl
     SCompoundWidget::Tick(Geometry, Time, DeltaTime);
     const auto* Walker = Owner.Get();
     if (!Walker || !Walker->World) return;
-    const FString Key = InspectorState(*Walker);
+    const FString Key = InspectorState(*Walker) + TEXT("|") + FString::FromInt(Walker->World->CatalogRevision);
     if (Key != InspectorKey) { InspectorKey = Key; RebuildInspector(); }
     if (LeftTab != 0)
     {
@@ -385,8 +385,8 @@ void SHomeformPanel::Rebuild()
             [ Button(Have ? TEXT("更新") : TEXT("安裝"), [Path](AB09Walker& Target) { Target.InspectPack(Path); }) ]
         ];
     }
-    Catalog->AddSlot().AutoHeight().Padding(0, 8, 0, 2) [ Button(TEXT("從檔案安裝套件…"), [](AB09Walker& Target) { Target.BrowsePack(); }) ];
-    Catalog->AddSlot().AutoHeight().Padding(0, 2, 0, 8) [ Note(TEXT("可選擇套件 ZIP，或套件資料夾裡的 catalog.json。\n安裝位置：") + World.Packs.Root) ];
+    Catalog->AddSlot().AutoHeight().Padding(0, 8, 0, 2) [ Button(TEXT("安裝物件或材質包…"), [](AB09Walker& Target) { Target.BrowsePack(); }) ];
+    Catalog->AddSlot().AutoHeight().Padding(0, 2, 0, 8) [ Note(TEXT("材質包請選 ZIP。物件包可選 ZIP 或 catalog.json。\n安裝位置：") + World.Packs.Root) ];
 }
 
 namespace
@@ -395,7 +395,7 @@ FString UpdateLine(const AB09Walker& Walker, int32 Index)
 {
     if (!Walker.Updates.IsValidIndex(Index)) return FString();
     const FHomeUpdate& Update = Walker.Updates[Index];
-    return FString::Printf(TEXT("%s　%s %s（%.1f MB）"), Update.Kind == TEXT("app") ? TEXT("主程式") : TEXT("物件套件"), *Update.Name, *Update.Version, Update.Size / 1048576.0);
+    return FString::Printf(TEXT("%s　%s %s（%.1f MB）"), Update.Kind == TEXT("app") ? TEXT("主程式") : Update.Kind == TEXT("materials") ? TEXT("材質包") : TEXT("物件套件"), *Update.Name, *Update.Version, Update.Size / 1048576.0);
 }
 }
 
@@ -530,7 +530,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                 SNew(SBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f, .035f, .045f, .98f)).Padding(18)
                 [
                     SNew(SVerticalBox)
-                    + SVerticalBox::Slot().AutoHeight() [ Caption(TEXT("安裝物件套件")) ]
+                    + SVerticalBox::Slot().AutoHeight() [ Caption(TEXT("安裝物件或材質包")) ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 10)
                     [
                         SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true)
@@ -539,8 +539,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                             auto* Walker = Owner.Get();
                             if (!Walker || !Walker->World) return FText::GetEmpty();
                             const FHomeformPack& Pack = Walker->PendingPack;
-                            return FText::FromString(FString::Printf(TEXT("%s\n版本：%s\n物件數量：%d\n安裝位置：%s"), *Pack.Name, *Pack.Version, Pack.Models.Num(),
-                                *(Walker->World->Packs.Root / Pack.Id / Pack.Version)));
+                            return FText::FromString(Pack.Summary() + TEXT("\n安裝位置：") + Pack.Directory);
                         })
                     ]
                     + SVerticalBox::Slot().AutoHeight()

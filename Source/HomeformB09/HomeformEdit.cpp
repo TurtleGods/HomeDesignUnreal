@@ -313,6 +313,14 @@ void AB09Walker::CycleSurface(const FString& Holder)
     const int32 Current = World->Surfaces.IndexOfByPredicate([&Key](const FHomeformSurface& S) { return S.Key == Key; });
     const FHomeformSurface* Next = Key.IsEmpty() ? (World->Surfaces.IsEmpty() ? nullptr : &World->Surfaces[0])
         : World->Surfaces.IsValidIndex(Current + 1) && Current != INDEX_NONE ? &World->Surfaces[Current + 1] : nullptr;
+    ChooseSurface(Holder, Next ? Next->Key : FString());
+}
+
+void AB09Walker::ChooseSurface(const FString& Holder, const FString& Key)
+{
+    if (!World) return;
+    const auto* Next = World->FindSurface(Key);
+    if (!Key.IsEmpty() && !Next) return;
     EditField(Holder + TEXT(".Material"), [&](FJsonObject& Style, const FString& Name)
     {
         Style.SetStringField(Name, Next ? Next->Key : FString());

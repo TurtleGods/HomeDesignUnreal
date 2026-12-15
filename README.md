@@ -81,7 +81,14 @@
 
 ### 材質
 
-隨程式附「白色粉刷牆面」與「白色瓷磚・無縫連續面」兩種材質，依實際尺寸鋪貼（紋理寬／長以公分計）。專案裡若指定了沒有安裝的材質，設定會保留並標示「材質包未安裝」。目前不能在程式裡另外安裝材質包；新材質隨主程式更新提供。
+內建白色粉刷牆面和白色瓷磚。從「安裝物件或材質包」選擇 Homeform 材質 ZIP，確認名稱、版本和數量後安裝。選取牆、地板或支援飾面的物件，用右側材質選單查看色樣、切換材質或還原純色。紋理寬高採公分，方向採角度。色樣顯示原始底色，場景中還會受到物件顏色和照明影響。
+
+材質包按版本分開存放在 \`model-packs/.materials\`。專案記錄完整材質鍵，移至另一台電腦時需安裝相同版本的材質包。缺少時仍會保留設定。物件 GLB 的部位換材質尚未開放。
+
+- 在 Windows 執行 \`python -X utf8 Scripts/build_surfaces.py\`，從 [Poly Haven](https://polyhaven.com/license) 取得 CC0 貼圖，在 \`Saved/Materials\` 建立木作、牆面、磚石三包及 SHA-256 檔，每包 10 款。需 Python 3、curl.exe 和網路。每款含 2K 底色、OpenGL 法線和粗糙度，來源列在包內 LICENSE.txt。
+- 自製材質包請參照 \`SourceAssets/material-packs/starter/catalog.json\` 的 homeform-material-pack-v1 結構。ZIP 根目錄放 catalog.json、引用的 JPG 或 PNG（每邊最多 4096 像素），可附 LICENSE.txt 與 README.md。每個檔案需符合清單 SHA-256。原始貼圖 ZIP 需先轉換。
+- 更新中心辨識 \`materials-wood-v1.0.0\` 形式的 GitHub Release，對應 ID \`homeform-wood\` 和版本 \`1.0.0\`。每個 Release 提供一個 ZIP 及同名 .sha256，與主程式更新分開。
+- 設計流程測試加上 \`-HomeformMaterialTest=<材質包資料夾絕對路徑>\` 可驗證這三個 ZIP、材質套用與存檔重載。
 
 ### 物件套件
 

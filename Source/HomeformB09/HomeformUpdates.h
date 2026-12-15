@@ -4,7 +4,7 @@
 
 struct FHomeUpdate
 {
-    // Kind is "app" for the application itself or "models" for an object pack.
+    // Kind is "app" for the application itself "models" for furniture or "materials" for finishes.
     FString Kind, Id, Version, Name, Notes, AssetName, Url, Digest, ChecksumUrl;
     int64 Size = 0, ChecksumSize = 0;
 };

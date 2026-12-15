@@ -100,6 +100,7 @@ public:
     void ToggleSelectedSeat();
     FString SurfaceLabel(const FString& Owner) const;
     void CycleSurface(const FString& Owner);
+    void ChooseSurface(const FString& Holder, const FString& Key);
     void CycleFurnitureType();
     static FString FurnitureTypeName(const FString& Type);
     void Clearances(TArray<FHomeClearance>& Out) const;

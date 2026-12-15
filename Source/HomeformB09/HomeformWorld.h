@@ -50,6 +50,7 @@ public:
     bool HasShell() const;
     // Finishes that can be laid on floors and walls, by key "pack@version/material".
     TArray<FHomeformSurface> Surfaces;
+    TMap<FString, FString> MaterialVersions;
     const FHomeformSurface* FindSurface(const FString& Key) const { return Surfaces.FindByPredicate([&Key](const FHomeformSurface& S) { return S.Key == Key; }); }
     static bool HasSurface(const TSharedPtr<FJsonObject>& Item);
     static const TCHAR* ShellId() { return TEXT("__room"); }
@@ -145,7 +146,7 @@ private:
     TSet<FString> MountedPaks;
     TMap<FString, TPair<FString, FVector2D>> SeatStamp;
     TSet<FString> BakedOnly;
-    void LoadSurfaces(const FString& Filename);
+    void LoadSurfaces(const FString& Filename, const FString& PackKey = FString());
     void Dress(FHomeformPart& Part, const TSharedPtr<FJsonObject>& Style) const;
     void Opened();
     void Forget(const FString& Id);

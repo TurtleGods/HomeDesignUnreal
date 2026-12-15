@@ -15,7 +15,9 @@ struct FHomeformPackModel
 struct FHomeformPack
 {
     FString Id, Version, Name, Directory;
+    int32 MaterialCount = 0;
     TArray<FHomeformPackModel> Models;
+    FString Summary() const;
 };
 
 // The same data-only packs the original application installs: a catalog.json
@@ -26,11 +28,13 @@ class FHomeformPackStore
 {
 public:
     FString Root;
+    FString SurfaceRoot() const { return Root / TEXT(".materials"); }
+    static class UTexture* SurfaceMap(const FString& Path, bool bColor);
     TArray<FHomeformPack> List() const;
     TArray<FHomeformPack> Latest() const;
     // Path is a pack ZIP, a pack folder, or the catalog.json inside one.
     // bInspectOnly validates everything and reports the pack without writing.
-    bool Install(const FString& Path, FHomeformPack& Out, FString& Error, bool bInspectOnly = false) const;
+    bool Install(const FString& Path, FHomeformPack& Out, FString& Error, bool bInspectOnly = false, const FString& Expected = FString()) const;
     bool Remove(const FString& Id, FString& Error) const;
     static int32 CompareVersions(const FString& Left, const FString& Right);
     static FString Sha1(const FString& Filename);

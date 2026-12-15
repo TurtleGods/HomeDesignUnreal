@@ -1,4 +1,5 @@
 #include "HomeDesignItem.h"
+#include "HomeformPacks.h"
 #include "Engine/Texture.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -68,9 +69,9 @@ void AHomeDesignItem::AddPart(const FHomeformPart& Part, const FVector& Scale)
             Material->SetVectorParameterValue(TEXT("Layout"), FLinearColor(Part.Repeat.X, Part.Repeat.Y, FMath::DegreesToRadians(Part.SurfaceRotation), Finish && Finish->bMirror ? 1.f : 0.f));
             if (Finish)
             {
-                if (auto* Map = LoadObject<UTexture>(nullptr, *Finish->Color)) Material->SetTextureParameterValue(TEXT("ColorMap"), Map);
-                if (auto* Map = LoadObject<UTexture>(nullptr, *Finish->Normal)) { Material->SetTextureParameterValue(TEXT("NormalMap"), Map); Material->SetScalarParameterValue(TEXT("NormalDepth"), Finish->NormalDepth); }
-                if (auto* Map = LoadObject<UTexture>(nullptr, *Finish->Roughness))
+                if (auto* Map = FHomeformPackStore::SurfaceMap(Finish->Color, true)) Material->SetTextureParameterValue(TEXT("ColorMap"), Map);
+                if (auto* Map = FHomeformPackStore::SurfaceMap(Finish->Normal, false)) { Material->SetTextureParameterValue(TEXT("NormalMap"), Map); Material->SetScalarParameterValue(TEXT("NormalDepth"), Finish->NormalDepth); }
+                if (auto* Map = FHomeformPackStore::SurfaceMap(Finish->Roughness, false))
                 {
                     Material->SetTextureParameterValue(TEXT("RoughnessMap"), Map);
                     Material->SetScalarParameterValue(TEXT("RoughnessScale"), Finish->RoughnessScale);

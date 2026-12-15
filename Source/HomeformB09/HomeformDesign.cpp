@@ -113,6 +113,20 @@ void AB09Walker::SetView(EHomeView NewView)
             DesignFill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
             DesignFill->GetLightComponent()->SetCastShadows(false);
             DesignFill->GetLightComponent()->SetIntensity(0);
+            // Standard orbit has no bounced light. Three fixed directions cover
+            // all vertical normals without rotating the highlights with the view.
+            for (double Yaw : { 0., 120., 240. })
+            {
+                auto* Fill = NewObject<UDirectionalLightComponent>(DesignCamera);
+                Fill->SetMobility(EComponentMobility::Movable);
+                Fill->SetupAttachment(DesignCamera->GetRootComponent());
+                Fill->SetAbsolute(false, true, false);
+                Fill->SetWorldRotation(FRotator(-28., Yaw, 0.));
+                Fill->SetCastShadows(false);
+                Fill->SetSpecularScale(0.f);
+                Fill->SetIntensity(0.f);
+                Fill->RegisterComponent();
+            }
         }
         auto* Camera = DesignCamera->GetCameraComponent();
         Camera->SetProjectionMode(View == EHomeView::Plan ? ECameraProjectionMode::Orthographic : ECameraProjectionMode::Perspective);
@@ -405,6 +419,7 @@ void AB09Walker::SetHighQuality(bool bHigh, bool bRemember)
         // Without Lumen, reflections fall back to the screen-space method.
         PC->ConsoleCommand(bHigh ? TEXT("r.ReflectionMethod 1") : TEXT("r.ReflectionMethod 2"), false);
     }
+    if (View == EHomeView::Orbit) ApplyLighting();
     if (!bRemember) return;
     GConfig->SetBool(TEXT("Homeform"), TEXT("HighQuality"), bHigh, GGameUserSettingsIni);
     GConfig->Flush(false, GGameUserSettingsIni);
@@ -523,7 +538,7 @@ void AB09Walker::InstallPendingPack()
     if (!World->Packs.Install(PendingPackPath, Pack, Error)) { Notice = Error; return; }
     World->RefreshPacks();
     Changed();
-    Notice = FString::Printf(TEXT("已安裝「%s」%s，共 %d 個物件。"), *Pack.Name, *Pack.Version, Pack.Models.Num());
+    Notice = TEXT("已安裝 ") + Pack.Summary();
 }
 void AB09Walker::CancelPendingPack() { bPendingPack = false; }
 void AB09Walker::RemovePack(const FString& Id)
@@ -555,14 +570,14 @@ void AB09Walker::BrowsePack()
     Dialog.lStructSize = sizeof(Dialog);
     if (GEngine && GEngine->GameViewport && GEngine->GameViewport->GetWindow().IsValid() && GEngine->GameViewport->GetWindow()->GetNativeWindow().IsValid())
         Dialog.hwndOwner = static_cast<HWND>(GEngine->GameViewport->GetWindow()->GetNativeWindow()->GetOSWindowHandle());
-    Dialog.lpstrFilter = TEXT("Homeform 模型套件 (*.zip, catalog.json)\0*.zip;catalog.json\0所有檔案 (*.*)\0*.*\0");
+    Dialog.lpstrFilter = TEXT("Homeform 物件或材質包 (*.zip, catalog.json)\0*.zip;catalog.json\0所有檔案 (*.*)\0*.*\0");
     Dialog.lpstrFile = File;
     Dialog.nMaxFile = UE_ARRAY_COUNT(File);
-    Dialog.lpstrTitle = TEXT("選擇模型套件");
+    Dialog.lpstrTitle = TEXT("選擇物件或材質包");
     Dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
     if (GetOpenFileNameW(&Dialog)) InspectPack(FString(File).Replace(TEXT("\\"), TEXT("/")));
 #elif PLATFORM_MAC
-    const FString Chosen = FHomeformUpdates::MacChooseFile(false, TEXT("選擇模型套件（ZIP 或 catalog.json）"), FString());
+    const FString Chosen = FHomeformUpdates::MacChooseFile(false, TEXT("選擇物件或材質包（ZIP 或 catalog.json）"), FString());
     if (!Chosen.IsEmpty()) InspectPack(Chosen);
 #else
     Notice = TEXT("這個平台尚未提供檔案選擇視窗。");

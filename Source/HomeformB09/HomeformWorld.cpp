@@ -182,7 +182,6 @@ bool AHomeformWorld::Initialize(bool bPreferUserSave, FString& Error)
     const FString DataDirectory = FPaths::ProjectContentDir() / TEXT("Homeform/Data");
     if (!Catalog.Load(DataDirectory / TEXT("catalog.json"), Error)) return false;
     LoadBaked(DataDirectory / TEXT("architecture.json"));
-    LoadSurfaces(DataDirectory / TEXT("materials.json"));
     // Installed packs live with the user's data. -HomeformPackRoot= points automated runs at a scratch folder.
     FString PackRoot = PackRootOverride;
     if (PackRoot.IsEmpty() && !FParse::Value(FCommandLine::Get(), TEXT("HomeformPackRoot="), PackRoot)) PackRoot = FHomeformUpdates::UserRoot() / TEXT("model-packs");
@@ -206,14 +205,13 @@ bool AHomeformWorld::Initialize(bool bPreferUserSave, FString& Error)
     return true;
 }
 
-void AHomeformWorld::LoadSurfaces(const FString& Filename)
+void AHomeformWorld::LoadSurfaces(const FString& Filename, const FString& PackKey)
 {
-    Surfaces.Reset();
     FString Json;
     TSharedPtr<FJsonObject> Object;
     const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
     if (!FFileHelper::LoadFileToString(Json, *Filename) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object)
-        || !Object || !Object->TryGetArrayField(TEXT("materials"), Values)) return;
+        || !Object || !Object->TryGetArrayField(PackKey.IsEmpty() ? TEXT("materials") : TEXT("Materials"), Values)) return;
     using D = FHomeformDocument;
     for (const auto& Value : *Values)
     {
@@ -222,6 +220,16 @@ void AHomeformWorld::LoadSurfaces(const FString& Filename)
         FHomeformSurface Surface;
         Surface.Key = D::String(Entry, TEXT("Key")); Surface.Name = D::String(Entry, TEXT("Name"));
         Surface.Color = D::String(Entry, TEXT("Color")); Surface.Normal = D::String(Entry, TEXT("Normal")); Surface.Roughness = D::String(Entry, TEXT("Roughness"));
+        if (!PackKey.IsEmpty())
+        {
+            const FString Dir = FPaths::GetPath(Filename);
+            auto Safe = [](const FString& File) { return !File.IsEmpty() && File == FPaths::GetCleanFilename(File) && !File.Contains(TEXT(":")) && !File.Contains(TEXT("\\")); };
+            if (!Safe(Surface.Color) || !Safe(Surface.Normal) || !Safe(Surface.Roughness)) continue;
+            Surface.Key = PackKey / D::String(Entry, TEXT("Id"));
+            Surface.Color = Dir / Surface.Color;
+            Surface.Normal = Dir / Surface.Normal;
+            Surface.Roughness = Dir / Surface.Roughness;
+        }
         Surface.DefaultSize = FMath::Clamp(D::Number(Entry, TEXT("DefaultSize"), 1), .05, 20.0);
         Surface.NormalDepth = FMath::Clamp(D::Number(Entry, TEXT("NormalDepth"), .3), 0.0, 2.0);
         Surface.RoughnessScale = FMath::Clamp(D::Number(Entry, TEXT("RoughnessScale"), 1), .05, 2.0);
@@ -229,7 +237,7 @@ void AHomeformWorld::LoadSurfaces(const FString& Filename)
         const TArray<TSharedPtr<FJsonValue>>* Region;
         if (Entry->TryGetArrayField(TEXT("SampleRegion"), Region) && Region->Num() == 4)
             Surface.Region = FLinearColor((*Region)[0]->AsNumber(), (*Region)[1]->AsNumber(), (*Region)[2]->AsNumber(), (*Region)[3]->AsNumber());
-        if (!Surface.Key.IsEmpty() && !Surface.Name.IsEmpty()) Surfaces.Add(Surface);
+        if (!Surface.Key.IsEmpty() && !Surface.Name.IsEmpty() && !FindSurface(Surface.Key)) Surfaces.Add(Surface);
     }
 }
 
@@ -620,6 +628,21 @@ void AHomeformWorld::SetCeilingsVisible(bool bVisible)
 
 void AHomeformWorld::RefreshPacks()
 {
+    Surfaces.Reset();
+    MaterialVersions.Reset();
+    LoadSurfaces(FPaths::ProjectContentDir() / TEXT("Homeform/Data/materials.json"));
+    TArray<FString> Folders;
+    IFileManager::Get().FindFiles(Folders, *(Packs.SurfaceRoot() / TEXT("*")), false, true);
+    Folders.Sort();
+    for (const FString& Folder : Folders)
+    {
+        FString Id, Version;
+        if (!Folder.Split(TEXT("@"), &Id, &Version)) continue;
+        LoadSurfaces(Packs.SurfaceRoot() / Folder / TEXT("catalog.json"), Folder);
+        FString& Latest = MaterialVersions.FindOrAdd(TEXT("materials:") + Id);
+        if (Latest.IsEmpty() || FHomeformPackStore::CompareVersions(Version, Latest) > 0) Latest = Version;
+    }
+    Signatures.Remove(ShellId());
     Installed.Reset();
     for (const FHomeformPack& Pack : Packs.Latest())
     {

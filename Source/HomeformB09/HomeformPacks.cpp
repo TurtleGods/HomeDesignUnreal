@@ -1,5 +1,6 @@
 #include "HomeformPacks.h"
 #include "HomeformDocument.h"
+#include "HomeformUpdates.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "HAL/FileManager.h"
@@ -238,13 +239,80 @@ TArray<FHomeformPack> FHomeformPackStore::Latest() const
     return Result;
 }
 
-bool FHomeformPackStore::Install(const FString& Path, FHomeformPack& Out, FString& Error, bool bInspectOnly) const
+FString FHomeformPack::Summary() const
 {
+    return FString::Printf(TEXT("%s %s · %d %s"), *Name, *Version, MaterialCount ? MaterialCount : Models.Num(),
+        MaterialCount ? TEXT("款材質") : TEXT("個物件"));
+}
+
+static bool ReadSurfacePack(const TSharedPtr<FJsonObject>& Manifest, TMap<FString, TArray<uint8>>& Files, FHomeformPack& Pack, bool bInspectOnly)
+{
+    using D = FHomeformDocument;
+    Pack.Id = D::String(Manifest, TEXT("Id"));
+    Pack.Version = D::String(Manifest, TEXT("Version"));
+    Pack.Name = D::String(Manifest, TEXT("Name"));
+    const TArray<TSharedPtr<FJsonValue>>* Entries = nullptr;
+    if (!IsIdentifier(Pack.Id) || !IsVersion(Pack.Version) || !IsIdentifier(Pack.Version) || Pack.Name.IsEmpty()
+        || !Manifest->TryGetArrayField(TEXT("Materials"), Entries) || Entries->IsEmpty() || Entries->Num() > 100) return false;
+    TSet<FString> Ids, Used;
+    TMap<FString, TArray<uint8>> Thumbnails;
+    auto& Module = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
+    for (const auto& Value : *Entries)
+    {
+        if (Value->Type != EJson::Object) return false;
+        const auto Item = Value->AsObject();
+        const FString Id = D::String(Item, TEXT("Id"));
+        if (!IsIdentifier(Id) || Ids.Contains(Id) || D::String(Item, TEXT("Name")).IsEmpty()) return false;
+        Ids.Add(Id);
+        const auto Hashes = D::Child(Item, TEXT("Sha256"));
+        if (!Hashes) return false;
+        for (const TCHAR* Kind : { TEXT("Color"), TEXT("Normal"), TEXT("Roughness") })
+        {
+            const FString File = D::String(Item, Kind);
+            const auto* Bytes = Files.Find(File);
+            if (!Bytes || Bytes->IsEmpty() || File.Contains(TEXT("/")) || !IsSafePath(File)
+                || !(File.EndsWith(TEXT(".jpg")) || File.EndsWith(TEXT(".jpeg")) || File.EndsWith(TEXT(".png")))) return false;
+            if (FHomeformUpdates::Sha256(Bytes->GetData(), Bytes->Num()) != D::String(Hashes, *File).ToLower()) return false;
+            if (Used.Contains(File)) continue;
+            Used.Add(File);
+            const EImageFormat Format = Module.DetectImageFormat(Bytes->GetData(), Bytes->Num());
+            if (Format != EImageFormat::JPEG && Format != EImageFormat::PNG) return false;
+            auto Image = Module.CreateImageWrapper(Format);
+            TArray64<uint8> Raw;
+            if (!Image || !Image->SetCompressed(Bytes->GetData(), Bytes->Num()) || Image->GetWidth() > 4096 || Image->GetHeight() > 4096
+                || Image->GetWidth() < 1 || Image->GetHeight() < 1) return false;
+            if (bInspectOnly) continue;
+            if (!Image->GetRaw(ERGBFormat::BGRA, 8, Raw)) return false;
+            if (FCString::Strcmp(Kind, TEXT("Color")) == 0)
+            {
+                // Cache a small BGRA swatch without keeping the source texture resident.
+                auto& Thumb = Thumbnails.Add(File + TEXT(".thumb"));
+                Thumb.SetNumUninitialized(64 * 64 * 4);
+                const int32 W = Image->GetWidth(), H = Image->GetHeight();
+                for (int32 Y = 0; Y < 64; ++Y)
+                    for (int32 X = 0; X < 64; ++X)
+                    {
+                        const int32 Pixel = ((2 * Y + 1) * H / 128) * W + (2 * X + 1) * W / 128;
+                        FMemory::Memcpy(Thumb.GetData() + (Y * 64 + X) * 4, Raw.GetData() + Pixel * 4, 4);
+                    }
+            }
+        }
+    }
+    for (const auto& Pair : Files)
+        if (Pair.Key != TEXT("catalog.json") && Pair.Key != TEXT("LICENSE.txt") && Pair.Key != TEXT("README.md") && !Used.Contains(Pair.Key)) return false;
+    Files.Append(MoveTemp(Thumbnails));
+    Pack.MaterialCount = Ids.Num();
+    return true;
+}
+
+bool FHomeformPackStore::Install(const FString& Path, FHomeformPack& Out, FString& Error, bool bInspectOnly, const FString& Expected) const
+{
+    Out = FHomeformPack();
     // name inside the pack -> bytes; filled from a ZIP or from an unpacked folder.
     TMap<FString, TArray<uint8>> Files;
     if (Path.EndsWith(TEXT(".zip"), ESearchCase::IgnoreCase))
     {
-        if (IFileManager::Get().FileSize(*Path) > MaxPackBytes) { Error = TEXT("模型套件不能超過 512 MiB。"); return false; }
+        if (IFileManager::Get().FileSize(*Path) > MaxPackBytes) { Error = TEXT("套件不能超過 512 MiB。"); return false; }
         TArray<uint8> Zip;
         TArray<FZipEntry> Entries;
         if (!FFileHelper::LoadFileToArray(Zip, *Path)) { Error = TEXT("無法讀取套件檔案。"); return false; }
@@ -266,7 +334,9 @@ bool FHomeformPackStore::Install(const FString& Path, FHomeformPack& Out, FStrin
             if (!Prefix.IsEmpty() && !Entry.Name.StartsWith(Prefix, ESearchCase::CaseSensitive)) { Error = TEXT("套件內含清單資料夾以外的檔案。"); return false; }
             TArray<uint8> Bytes;
             if (!ReadZipEntry(Zip, Entry, Bytes)) { Error = TEXT("套件檔案不完整：") + Entry.Name; return false; }
-            Files.Add(Entry.Name.RightChop(Prefix.Len()), MoveTemp(Bytes));
+            const FString Relative = Entry.Name.RightChop(Prefix.Len());
+            if (Files.Contains(Relative)) { Error = TEXT("套件有重複檔名。"); return false; }
+            Files.Add(Relative, MoveTemp(Bytes));
         }
     }
     else
@@ -291,21 +361,37 @@ bool FHomeformPackStore::Install(const FString& Path, FHomeformPack& Out, FStrin
         }
     }
     const TArray<uint8>* Catalog = Files.Find(TEXT("catalog.json"));
-    if (!Catalog || Catalog->Num() > 1024 * 1024 || !ReadManifest(ParseUtf8(Catalog->GetData(), Catalog->Num()), Out, Error))
-    { if (Error.IsEmpty()) Error = TEXT("套件清單無效。"); return false; }
+    if (!Catalog || Catalog->Num() > 1024 * 1024) { Error = TEXT("套件清單無效。"); return false; }
+    const auto Manifest = ParseUtf8(Catalog->GetData(), Catalog->Num());
+    const bool bMaterial = Manifest && FHomeformDocument::String(Manifest, TEXT("Format")) == TEXT("homeform-material-pack-v1");
+    if (bMaterial)
+    {
+        if (!ReadSurfacePack(Manifest, Files, Out, bInspectOnly)) { Error = TEXT("材質包清單、貼圖或 SHA-256 驗證失敗。"); return false; }
+    }
+    else if (!ReadManifest(Manifest, Out, Error)) return false;
+    const FString Identity = FString(bMaterial ? TEXT("materials:") : TEXT("models:")) + Out.Id + TEXT("@") + Out.Version;
+    if (!Expected.IsEmpty() && Expected != Identity) { Error = TEXT("套件與所選更新不符。"); return false; }
     for (const FHomeformPackModel& Model : Out.Models)
     {
         const TArray<uint8>* Glb = Files.Find(Model.File);
         if (!Glb) { Error = TEXT("套件缺少模型：") + Model.File; return false; }
         if (!IsGlb(*Glb)) { Error = TEXT("不是有效的 GLB 模型：") + Model.Name; return false; }
     }
-    Out.Directory = Root / Out.Id / Out.Version;
+    Out.Directory = bMaterial ? SurfaceRoot() / (Out.Id + TEXT("@") + Out.Version) : Root / Out.Id / Out.Version;
     // An installed version is immutable; installing it again is a no-op.
-    if (bInspectOnly || IFileManager::Get().DirectoryExists(*Out.Directory)) return true;
+    if (bInspectOnly) return true;
+    if (IFileManager::Get().DirectoryExists(*Out.Directory))
+    {
+        if (!bMaterial) return true;
+        TArray<uint8> Existing;
+        if (FFileHelper::LoadFileToArray(Existing, *(Out.Directory / TEXT("catalog.json"))) && Existing == Files.FindChecked(TEXT("catalog.json"))) return true;
+        Error = TEXT("相同版本已有不同的材質內容，請使用新版本。");
+        return false;
+    }
     const FString Staging = Root / (TEXT(".install-") + FGuid::NewGuid().ToString(EGuidFormats::Digits));
     bool bWritten = true;
     for (const auto& File : Files) bWritten &= WriteFile(Staging / File.Key, File.Value);
-    IFileManager::Get().MakeDirectory(*(Root / Out.Id), true);
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(Out.Directory), true);
     if (!bWritten || !IFileManager::Get().Move(*Out.Directory, *Staging))
     {
         IFileManager::Get().DeleteDirectory(*Staging, false, true);
@@ -506,14 +592,14 @@ struct FGlbFile
     }
 };
 
-UTexture2D* DecodeTexture(const TArray<uint8>& Bytes, UObject* Outer)
+UTexture2D* DecodeTexture(const TArray<uint8>& Bytes, UObject* Outer, bool bColor = true)
 {
     IImageWrapperModule& Module = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
     const EImageFormat Format = Module.DetectImageFormat(Bytes.GetData(), Bytes.Num());
     if (Format == EImageFormat::Invalid) return nullptr;
     const TSharedPtr<IImageWrapper> Wrapper = Module.CreateImageWrapper(Format);
     TArray64<uint8> Raw;
-    if (!Wrapper || !Wrapper->SetCompressed(Bytes.GetData(), Bytes.Num()) || !Wrapper->GetRaw(ERGBFormat::BGRA, 8, Raw)) return nullptr;
+    if (!Wrapper || !Wrapper->SetCompressed(Bytes.GetData(), Bytes.Num()) || Wrapper->GetWidth() > 8192 || Wrapper->GetHeight() > 8192 || !Wrapper->GetRaw(ERGBFormat::BGRA, 8, Raw)) return nullptr;
     const int32 Width = static_cast<int32>(Wrapper->GetWidth()), Height = static_cast<int32>(Wrapper->GetHeight());
     if (Width <= 0 || Height <= 0 || Width > 8192 || Height > 8192 || Raw.Num() != static_cast<int64>(Width) * Height * 4) return nullptr;
     UTexture2D* Texture = UTexture2D::CreateTransient(Width, Height, PF_B8G8R8A8);
@@ -522,7 +608,7 @@ UTexture2D* DecodeTexture(const TArray<uint8>& Bytes, UObject* Outer)
     void* Pixels = Texture->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE);
     FMemory::Memcpy(Pixels, Raw.GetData(), Raw.Num());
     Texture->GetPlatformData()->Mips[0].BulkData.Unlock();
-    Texture->SRGB = true;
+    Texture->SRGB = bColor;
     Texture->UpdateResource();
     return Texture;
 }
@@ -665,4 +751,17 @@ UStaticMesh* FHomeformGlb::Load(const FString& Filename, UObject* Outer, UMateri
     Descriptions.Add(&Description);
     if (!Mesh->BuildFromMeshDescriptions(Descriptions, Params)) { Error = TEXT("無法建立模型網格。"); return nullptr; }
     return Mesh;
+}
+
+UTexture* FHomeformPackStore::SurfaceMap(const FString& Path, bool bColor)
+{
+    if (Path.StartsWith(TEXT("/Game/"))) return LoadObject<UTexture>(nullptr, *Path);
+    static TMap<FString, TWeakObjectPtr<UTexture2D>> Cache;
+    const FString Key = (bColor ? TEXT("color:") : TEXT("linear:")) + Path;
+    if (auto* Existing = Cache.FindRef(Key).Get()) return Existing;
+    TArray<uint8> Bytes;
+    if (!FFileHelper::LoadFileToArray(Bytes, *Path)) return nullptr;
+    UTexture2D* Map = DecodeTexture(Bytes, GetTransientPackage(), bColor);
+    Cache.Add(Key, Map);
+    return Map;
 }

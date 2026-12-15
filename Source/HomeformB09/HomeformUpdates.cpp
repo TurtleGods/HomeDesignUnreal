@@ -43,12 +43,14 @@ bool IsVersion(const FString& Text)
 bool ReadTag(const FString& Tag, FString& Kind, FString& Id, FString& Version)
 {
     if (Tag.StartsWith(TEXT("v"), ESearchCase::CaseSensitive)) { Kind = TEXT("app"); Id = TEXT("app"); Version = Tag.RightChop(1); return IsVersion(Version); }
-    if (!Tag.StartsWith(TEXT("models-"), ESearchCase::CaseSensitive)) return false;
+    const bool bMaterials = Tag.StartsWith(TEXT("materials-"), ESearchCase::CaseSensitive);
+    if (!bMaterials && !Tag.StartsWith(TEXT("models-"), ESearchCase::CaseSensitive)) return false;
+    const int32 Start = bMaterials ? 10 : 7;
     const int32 Mark = Tag.Find(TEXT("-v"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
-    if (Mark <= 7) return false;
-    const FString Slug = Tag.Mid(7, Mark - 7);
+    if (Mark <= Start) return false;
+    const FString Slug = Tag.Mid(Start, Mark - Start);
     for (const TCHAR Letter : Slug) if (!((Letter >= 'a' && Letter <= 'z') || (Letter >= '0' && Letter <= '9') || Letter == '-')) return false;
-    Kind = TEXT("models"); Id = TEXT("homeform-") + Slug; Version = Tag.RightChop(Mark + 2);
+    Kind = bMaterials ? TEXT("materials") : TEXT("models"); Id = TEXT("homeform-") + Slug; Version = Tag.RightChop(Mark + 2);
     return IsVersion(Version);
 }
 
@@ -220,7 +222,7 @@ void FHomeformUpdates::Select(const TArray<TSharedPtr<FJsonValue>>& Releases, co
         if (!Same) Out.Add(Update);
         else if (FHomeformPackStore::CompareVersions(Update.Version, Same->Version) > 0) *Same = Update;
     }
-    Out.Sort([](const FHomeUpdate& A, const FHomeUpdate& B) { return A.Kind != B.Kind ? A.Kind == TEXT("app") : A.Name < B.Name; });
+    Out.Sort([](const FHomeUpdate& A, const FHomeUpdate& B) { return A.Kind != B.Kind ? A.Kind < B.Kind : A.Name < B.Name; });
 }
 
 // ---- Replacing the application ----

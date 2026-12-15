@@ -5,6 +5,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -37,6 +38,47 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (PendingCapture + TEXT(".png")), true, false);
         PendingCapture.Reset();
     }
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformFillSmoke")))
+    {
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 4.f) return;
+        DesignElapsed = 0;
+        switch (DesignStep++)
+        {
+        case 0:
+            RequestProject(TEXT("new:empty"));
+            if (PendingProject == TEXT("new:empty")) ConfirmProject(false);
+            ShowOrbit();
+            SetHighQuality(false, false);
+            Check(World->HasShell() && View == EHomeView::Orbit && !bHighQuality && !LightsOnly(), TEXT("standard orbit with ordinary lighting"));
+            PendingCapture = TEXT("fill-standard");
+            break;
+        case 1:
+            OrbitYaw += 180;
+            UpdateDesignCamera();
+            PendingCapture = TEXT("fill-reverse");
+            break;
+        case 2:
+            OrbitYaw -= 180;
+            UpdateDesignCamera();
+            ToggleLightsOnly();
+            PendingCapture = TEXT("fill-only");
+            break;
+        case 3:
+            ToggleLightsOnly();
+            SetHighQuality(true, false);
+            SetHighQuality(false, false);
+            PendingCapture = TEXT("fill-restored");
+            break;
+        default:
+            bDesignSmoke = false;
+            UE_LOG(LogTemp, Display, TEXT("HOMEFORM_FILL_COMPLETE failures=%d"), DesignFailures);
+            FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+            return;
+        }
+        CaptureIn = 1.5f;
+        return;
+    }
     const float Waits[] = { 12.f, 14.f, 8.f, 8.f, 8.f, 8.f, 8.f, 6.f, 8.f, 8.f, 8.f };
     DesignElapsed += DeltaSeconds;
     if (DesignStep > 10 || DesignElapsed < Waits[DesignStep]) return;
@@ -61,13 +103,25 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         Check(View == EHomeView::Plan && bDesign, TEXT("the project opens on its plan"));
         Check(World->Installed.IsEmpty(), TEXT("no furniture is offered before a pack is installed"));
 
+        FString MaterialFolder;
+        if (FParse::Value(FCommandLine::Get(), TEXT("HomeformMaterialTest="), MaterialFolder))
+        {
+            for (const TCHAR* Slug : { TEXT("wood"), TEXT("tiles"), TEXT("walls") })
+            {
+                InspectPack(MaterialFolder / FString::Printf(TEXT("Homeform-%s-1.0.0.zip"), Slug));
+                Check(bPendingPack && PendingPack.MaterialCount == 10, TEXT("residential material ZIP validates"));
+                InstallPendingPack();
+            }
+            World->RefreshPacks();
+            Check(World->Surfaces.Num() == 32 && World->Installed.IsEmpty(), TEXT("30 additional finishes persist separately from furniture"));
+        }
         const FString Lounge = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("SourceAssets/model-packs/lounge"));
         InspectPack(Lounge);
-        Check(bPendingPack && PendingPack.Id == TEXT("homeform-lounge") && PendingPack.Models.Num() == 31
+        Check(bPendingPack && PendingPack.Id == TEXT("homeform-lounge") && PendingPack.Models.Num() == 38
             && !IFileManager::Get().DirectoryExists(*(World->Packs.Root / TEXT("homeform-lounge"))), TEXT("a pack is checked and shown before anything is written"));
         InstallPendingPack();
         const auto* Sofa = World->FindModel(SofaModel);
-        Check(World->Installed.Num() == 31 && Sofa && !Sofa->MeshPath.IsEmpty(), TEXT("installing the pack offers its 31 models with their prepared meshes"));
+        Check(World->Installed.Num() == 38 && Sofa && !Sofa->MeshPath.IsEmpty(), TEXT("installing the pack offers its 38 models with their prepared meshes"));
         InspectPack(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Config")));
         Check(!bPendingPack, TEXT("a folder without a pack manifest is refused"));
         FString Zip;
@@ -265,7 +319,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         Check(World->Installed.Num() == Offered && RemovalCandidate == TEXT("homeform-lounge"), TEXT("removing a pack asks first"));
         RemovePack(TEXT("homeform-lounge"));
         const auto* Sofa = World->FindActor(SmokeSofa);
-        Check(!World->FindModel(SofaModel) && World->Installed.Num() == Offered - 31, TEXT("a removed pack leaves the catalogue"));
+        Check(!World->FindModel(SofaModel) && World->Installed.Num() == Offered - 38, TEXT("a removed pack leaves the catalogue"));
         Check(Sofa && !Sofa->bMissingModel, TEXT("furniture already placed keeps its prepared model"));
         break;
     }
@@ -354,6 +408,20 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         CycleSurface(TEXT("Room.WallSurface"));
         Check(World->Surfaces.Num() >= 2 && World->FindSurface(SelectedText(TEXT("Room.FloorSurface.Material"))) && SelectedText(TEXT("Room.FloorSurface.Material")) != SelectedText(TEXT("Room.WallSurface.Material")),
             TEXT("bundled finishes can be laid on the room's floor and walls"));
+        if (World->FindSurface(TEXT("homeform-wood@1.0.0/oak_wood_planks")))
+        {
+            const FString Key = TEXT("homeform-wood@1.0.0/oak_wood_planks");
+            ChooseSurface(TEXT("Room.FloorSurface"), Key);
+            ChooseSurface(TEXT("Room.WallSurface"), TEXT("homeform-walls@1.0.0/clay_plaster"));
+            const auto* Oak = World->FindSurface(Key);
+            Check(IFileManager::Get().FileSize(*(Oak->Color + TEXT(".thumb"))) == 64 * 64 * 4, TEXT("installed oak has a lightweight swatch"));
+            auto* ColorMap = FHomeformPackStore::SurfaceMap(Oak->Color, true);
+            auto* NormalMap = FHomeformPackStore::SurfaceMap(Oak->Normal, false);
+            auto* RoughMap = FHomeformPackStore::SurfaceMap(Oak->Roughness, false);
+            Check(ColorMap && ColorMap->SRGB && NormalMap && !NormalMap->SRGB && RoughMap && !RoughMap->SRGB, TEXT("material maps use sRGB color and linear normals and roughness"));
+            FHomeformDocument Copy;
+            Check(Copy.LoadJson(FHomeformDocument::ToString(Document.Root)) && FHomeformDocument::String(FHomeformDocument::Child(Copy.Room(), TEXT("FloorSurface")), TEXT("Material")) == Key, TEXT("project round-trip preserves the versioned oak key"));
+        }
         SetSelectedValue(TEXT("Room.FloorSurface.Width"), 80);
         Check(FMath::IsNearlyEqual(SelectedValue(TEXT("Room.FloorSurface.Width")), 80.0, .01), TEXT("a finish's repeat size can be set"));
         AddRoomOpening(TEXT("Back"), true); AddRoomOpening(TEXT("Left"), false);
