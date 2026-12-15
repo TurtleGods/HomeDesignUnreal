@@ -123,6 +123,31 @@ public:
     void ShowOrbit() { SetView(EHomeView::Orbit); }
     void TogglePlan() { SetView(View == EHomeView::Plan ? EHomeView::Orbit : EHomeView::Plan); }
     void ToggleWalk();
+    bool bFreeWalk = false;
+    double FreeHeight = 160;
+    void AdjustFreeHeight(double Delta);
+    void ResetFreeWalk();
+    bool bPhoto = false, bHidePhotoUI = false, bLevelPhoto = false;
+    int32 Lens = 0, Exposure = 0, WhiteK = 0, FocusCm = 0, PhotoSize = 0, PhotoSlot = 1;
+    void TogglePhoto();
+    void TogglePhotoUI();
+    void ShootPhoto();
+    void PhotoBookmark(bool bSave);
+    bool HasPhotoBookmark() const;
+    FString PhotoSetting(int32 Index) const;
+    void ChangePhotoSetting(int32 Index, int32 Direction);
+    void OpenPhotos();
+private:
+    void ApplyPhoto();
+    void TickPhoto();
+    bool bPriorQuality = true;
+    FString PendingPhoto, PriorFilename;
+    double PhotoDeadline = 0;
+    int32 Warmup = 0;
+    bool bHaveFreeView = false;
+    FVector FreePosition = FVector::ZeroVector;
+    FRotator FreeRotation = FRotator::ZeroRotator;
+public:
     void ResetRoomView();
     bool LegacyHud() const { return bSmoke; }
 
@@ -222,7 +247,7 @@ private:
     EHomeView LastDesignView = EHomeView::Plan;
     TSharedPtr<FJsonObject> Pending;
     UPROPERTY() TObjectPtr<AHomeDesignItem> Preview;
-    bool bWalkAfterPlace = false, bPlacementValid = false;
+    bool bPlacementValid = false;
     TArray<FVector> WalkPath;
     float PathStall = 0;
     double PathRemaining = 0;

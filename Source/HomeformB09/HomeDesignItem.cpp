@@ -290,6 +290,7 @@ int32 SourceMaterialIndex(const FStaticMaterial& Material, int32 Fallback)
 FString FurnitureLabel(const FString& Id, int32 Index)
 {
     static const TMap<FString, TArray<FString>> Labels = {
+        { TEXT("homeform-art/white-dog"), { TEXT("畫芯"), TEXT("橡木外框") } },
         { TEXT("homeform-lounge/round-table-oak-black-105"), { TEXT("桌面"), TEXT("桌腳與桌緣") } },
         { TEXT("homeform-lounge/reference-coffee-table-oak-110"), { TEXT("桌體"), TEXT("底座") } },
         { TEXT("homeform-lounge/soft-sofa-charcoal-230"), { TEXT("沙發布面"), TEXT("滾邊"), TEXT("沙發腳") } },

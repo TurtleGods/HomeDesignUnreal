@@ -90,6 +90,11 @@ void AB09Walker::ProjectOpened()
 {
     CancelPlacement();
     bDragging = bSeated = false;
+    if (bPhoto) TogglePhoto();
+    Lens = Exposure = WhiteK = FocusCm = PhotoSize = 0;
+    PhotoSlot = 1;
+    bLevelPhoto = false;
+    bFreeWalk = bHaveFreeView = false;
     WalkPersonId.Reset(); WalkPath.Reset();
     ResetRoomView();
     SetView(EHomeView::Plan);

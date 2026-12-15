@@ -205,6 +205,7 @@ void SHomeformPanel::RebuildInspector()
     if (Kind == TEXT("person"))
     {
         Head(TEXT("人物"));
+        Row(Button(TEXT("進入人物視角"), [](AB09Walker& Target) { Target.EnterWalk(Target.SelectedId()); }));
         Row(Button([](AB09Walker& Target) { return FString(Target.SelectedSeated() ? TEXT("站起來") : TEXT("坐到最近的座位")); }, [](AB09Walker& Target) { Target.ToggleSelectedSeat(); }));
         Row(Note(TEXT("把人物移到椅子、沙發或床旁邊（1 公尺內）再坐下。")));
     }

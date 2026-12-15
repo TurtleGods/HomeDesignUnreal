@@ -39,6 +39,132 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (PendingCapture + TEXT(".png")), true, false);
         PendingCapture.Reset();
     }
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformPhotoSmoke")))
+    {
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 3.f || Warmup || !PendingPhoto.IsEmpty()) return;
+        DesignElapsed = 0;
+        switch (DesignStep++)
+        {
+        case 0:
+        {
+            RequestProject(TEXT("new:empty"));
+            if (PendingProject == TEXT("new:empty")) ConfirmProject(false);
+            SetRoomValue(TEXT("Width"), 540);
+            SetRoomValue(TEXT("Depth"), 500);
+            FString MaterialFolder;
+            if (FParse::Value(FCommandLine::Get(), TEXT("HomeformMaterialTest="), MaterialFolder))
+            {
+                InspectPack(MaterialFolder / TEXT("Homeform-wood-1.0.0.zip"));
+                InstallPendingPack();
+            }
+            FString WarmPack;
+            const bool bWarm = FParse::Value(FCommandLine::Get(), TEXT("HomeformWarmLiving="), WarmPack);
+            if (bWarm)
+            {
+                InspectPack(WarmPack);
+                Check(bPendingPack && PendingPack.MaterialCount == 4, TEXT("Warm Living ZIP contains four validated materials"));
+                InstallPendingPack();
+            }
+            InspectPack(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("SourceAssets/model-packs/lounge")));
+            InstallPendingPack();
+            World->RefreshPacks();
+            ClearSelection();
+            ChooseSurface(TEXT("Room.FloorSurface"), TEXT("homeform-wood@1.0.0/oak_wood_planks"));
+            CycleSurface(TEXT("Room.WallSurface"));
+            AddRoomOpening(TEXT("Left"), true);
+            auto Finish = [&](const TCHAR* Id, const TCHAR* Holder = TEXT("PartFinishes.mat_0.Surface"))
+            {
+                if (!bWarm) return;
+                const FString Key = FString(TEXT("homeform-warm-living@1.0.0/")) + Id;
+                ChooseSurface(Holder, Key);
+                Check(World->FindSurface(Key) && SelectedText(FString(Holder) + TEXT(".Material")) == Key, Id);
+            };
+            Finish(TEXT("cream_plaster"), TEXT("Room.WallSurface"));
+            auto Place = [&](const TCHAR* Name, double X, double Y)
+            {
+                PlaceModel(FString(TEXT("homeform-lounge/")) + Name);
+                Check(ConfirmPlacementAt(FVector(X, Y, 0)), Name);
+            };
+            Place(TEXT("soft-sofa-charcoal-230"), 0, -170);
+            Finish(TEXT("charcoal_weave"));
+            Place(TEXT("reference-coffee-table-oak-110"), 0, -48);
+            Finish(TEXT("natural_oak"));
+            Place(TEXT("floor-lamp-blue-182"), 145, -170);
+            Place(TEXT("reference-indoor-tree-150"), -170, -168);
+            Place(TEXT("corduroy-swivel-chair-orange-63"), -142, -38);
+            Finish(TEXT("caramel_velvet"));
+            RotateSelected(105);
+            FString Poster;
+            if (FParse::Value(FCommandLine::Get(), TEXT("HomeformPoster="), Poster))
+            {
+                InspectPack(Poster);
+                Check(bPendingPack && PendingPack.Models.Num() == 1, TEXT("wall art pack validated"));
+                InstallPendingPack();
+                World->RefreshPacks();
+                PlaceModel(TEXT("homeform-art/white-dog"));
+                Check(ConfirmPlacementAt(FVector(0,-245,0)), TEXT("wall art placed"));
+                const auto* Art = World->FindActor(SelectedId());
+                Check(Art && !Art->bMissingModel && Art->FinishLabels.Num() == 2 &&
+                      FMath::IsNearlyEqual(SelectedValue(TEXT("Y")),135.,.01), TEXT("framed print has two slots and correct elevation"));
+            }
+            ClearSelection();
+            SetHighQuality(false, false);
+            ToggleWalk();
+            SetActorLocation(FVector(112, 185, 160));
+            Controller->SetControlRotation(FRotator(-12, -110, 0));
+            TogglePhoto();
+            Check(bPhoto && bHighQuality && GetActorLocation().Equals(FVector(112,185,160)), TEXT("photo mode preserves eye and enables Lumen"));
+            ChangePhotoSetting(0, 1);
+            ChangePhotoSetting(1, 1);
+            ChangePhotoSetting(3, 1);
+            ChangePhotoSetting(7, 1);
+            Check(FMath::IsNearlyZero(GetControlRotation().Pitch) && FocusCm == 50 && Exposure == 1, TEXT("level, focus and exposure"));
+            ChangePhotoSetting(8, 1);
+            Lens = 3;
+            ApplyPhoto();
+            PhotoBookmark(true);
+            AdjustFreeHeight(-40);
+            ChangePhotoSetting(0, 1);
+            PhotoBookmark(false);
+            Check(Lens == 3 && FreeHeight == 160 && HasPhotoBookmark(), TEXT("bookmark restores lens and height"));
+            FHomeformDocument Reload;
+            Check(Reload.LoadJson(FHomeformDocument::ToString(World->Document.Root)) && Reload.Root->HasTypedField<EJson::Object>(TEXT("PhotoView1")), TEXT("project round trip keeps camera bookmark"));
+            AdjustFreeHeight(-30);
+            Controller->SetControlRotation(FRotator(-12, -110, 0));
+            if (bWarm) PhotoBookmark(true);
+            if (bWarm)
+                Check(World->SaveAs(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (Poster.IsEmpty() ? TEXT("Tests/WarmLiving.homeform.json") : TEXT("Tests/WarmLiving-Art.homeform.json")))), TEXT("save warm living example"));
+            PendingCapture = !Poster.IsEmpty() ? TEXT("poster-controls") : bWarm ? TEXT("warm-living-controls") : TEXT("photo-controls");
+            CaptureIn = 1.f;
+            break;
+        }
+        case 1: case 2: case 3:
+            if (DesignStep > 2) Check(Notice.StartsWith(TEXT("已輸出")), TEXT("PNG was saved"));
+            PhotoSize = DesignStep - 2;
+            ShootPhoto();
+            break;
+        default:
+            Check(Notice.StartsWith(TEXT("已輸出")), TEXT("4K PNG was saved"));
+            if (DesignStep == 5 && World->FindModel(TEXT("homeform-art/white-dog")))
+            {
+                AdjustFreeHeight(158.245 - FreeHeight);
+                SetActorLocation(FVector(0,-140,FreeHeight));
+                Controller->SetControlRotation(FRotator(0,-90,0));
+                Lens = 4;
+                PhotoSize = 0;
+                ApplyPhoto();
+                ShootPhoto();
+                return;
+            }
+            Cancel();
+            Check(!bPhoto && bFreeWalk && !bHighQuality && FindComponentByClass<UCameraComponent>()->FieldOfView == 80.f, TEXT("Esc restores walk and prior quality"));
+            bDesignSmoke = false;
+            UE_LOG(LogTemp, Display, TEXT("HOMEFORM_PHOTO_COMPLETE failures=%d"), DesignFailures);
+            FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+        }
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformFillSmoke")))
     {
         DesignElapsed += DeltaSeconds;
@@ -307,12 +433,16 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
     case 2:
     {
         ShowPlan();
+        const int32 BeforeWalk = Document.Items().Num();
+        ToggleWalk();
+        Check(bFreeWalk && !IsPlacing() && Document.Items().Num() == BeforeWalk, TEXT("free walk requires no person"));
+        Cancel();
         PlaceBuiltin(TEXT("person"), TEXT("人物 170 cm"));
         Check(!ConfirmPlacementAt(FVector(2500, 2500, 0)) && IsPlacing(), TEXT("a person cannot be set down off the floor"));
         Check(ConfirmPlacementAt(FVector(-100, 250, 0)), TEXT("a person can be set down on free floor"));
         SmokePerson = SelectedId();
         SetSelectedValue(TEXT("Height"), 187);
-        ToggleWalk();
+        EnterWalk(SmokePerson);
         Check(View == EHomeView::Walk && WalkPersonId == SmokePerson && !bDesign, TEXT("the view switches to the person's eyes"));
         Check(FMath::IsNearlyEqual(FindComponentByClass<UCameraComponent>()->GetRelativeLocation().Z, 88.0, .01), TEXT("187 cm standing eyes scale by ten percent"));
         Check(GetActorLocation().Z > 80 && GetActorLocation().Z < 100 && FVector::Dist2D(GetActorLocation(), FVector(-100, 250, 0)) < 2, TEXT("the walker stands where the person was placed"));
@@ -336,6 +466,35 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         Check(Sit(World->FindActor(SmokeSofa)) && bSeated && GetCharacterMovement()->MovementMode == MOVE_None, TEXT("the player can sit on the sofa"));
         if (const auto* Seat = World->FindActor(SmokeSofa))
             Check(FMath::IsNearlyEqual(FindComponentByClass<UCameraComponent>()->GetComponentLocation().Z, Seat->SeatHeight() + 77.0, .5), TEXT("187 cm seated eyes scale above the sofa"));
+        Cancel();
+        const FString SeatedState = FHomeformDocument::ToString(Document.Find(SmokePerson));
+        const auto* Sofa = World->FindActor(SmokeSofa);
+        const FVector Front = Sofa ? Sofa->GetActorLocation() + Sofa->Facing() * (AHomeDesignItem::SizeOf(Sofa->Data).Y / 2 + 35) : FVector::ZeroVector;
+        const FString Obstacle = Document.Add(World->NewBuiltinItem(TEXT("table"), TEXT("Seat blocker")));
+        Document.SetPosition(Obstacle, Front);
+        Changed();
+        ToggleWalk();
+        const auto* Reference = World->FindActor(SmokePerson);
+        Check(bFreeWalk && Reference && GetCapsuleComponent()->GetCollisionEnabled() == ECollisionEnabled::NoCollision && !Reference->IsHidden(), TEXT("ghost camera leaves seated person visible"));
+        ZoomOut();
+        SetActorLocation(FVector(Front.X, Front.Y, FreeHeight));
+        Forward(1);
+        TickWalk();
+        Forward(0);
+        const FVector SavedEye = GetActorLocation();
+        Check(FVector::Dist2D(SavedEye, Front) > 0 && FMath::IsNearlyEqual(SavedEye.Z, 155.), TEXT("free camera moves over table at chosen height"));
+        Cancel();
+        ToggleWalk();
+        Check(GetActorLocation().Equals(SavedEye), TEXT("free camera resumes at saved position"));
+        Cancel();
+        Check(SeatedState == FHomeformDocument::ToString(Document.Find(SmokePerson)), TEXT("free walk preserves seated reference"));
+        Check(!CanStandAt(FVector2D(Front), Front.Z), TEXT("table blocks the old standing spot"));
+        Check(EnterWalk(SmokePerson) && bSeated, TEXT("seated view opens with a table in front"));
+        Cancel();
+        Check(SeatedState == FHomeformDocument::ToString(Document.Find(SmokePerson)), TEXT("exiting seated view preserves seat and position"));
+        Document.Remove(Obstacle);
+        Changed();
+        Check(EnterWalk(SmokePerson) && bSeated, TEXT("person remains seated on re-entry"));
         Capture(TEXT("design-04-seated"));
         break;
     }

@@ -48,6 +48,8 @@ FString AB09Walker::StatusText() const
     if (!Notice.IsEmpty()) return Notice;
     if (View == EHomeView::Plan) return TEXT("左鍵拖曳物件 · 中鍵平移 · 滾輪縮放 · Home 回到房間 · Tab 切換 3D");
     if (View == EHomeView::Orbit) return TEXT("左鍵拖曳物件 · 中鍵平移 · 右鍵環繞 · 滾輪縮放 · Home 回到房間 · Tab 切換平面圖");
+    if (bPhoto) return FString::Printf(TEXT("攝影 · 高度 %.0f cm · H 隱藏面板 · 空白鍵拍照 · Esc 返回漫遊"), FreeHeight);
+    if (bFreeWalk) return FString::Printf(TEXT("自由漫遊 · 高度 %.0f cm · WASD 移動 · 右鍵拖曳轉向 · 滾輪升降 · C 攝影 · Home 重設 · Esc 返回"), FreeHeight);
     if (WalkPersonId.IsEmpty()) return bSeated ? TEXT("按 X 起身") : TEXT("WASD 走動 · 滑鼠 視角 · X 坐下／起身");
     if (bSeated) return TEXT("X 起身 · 右鍵拖曳轉動視角 · Esc 結束");
     return TEXT("WASD／方向鍵行走 · X 坐下／起身 · 點地板移動 · 右鍵拖曳轉動視角 · B 補光 · Esc 結束");
@@ -138,7 +140,7 @@ void AB09Walker::SetView(EHomeView NewView)
     }
     else PC->SetViewTarget(this);
     // As a placed person the pointer stays free: click the floor to walk, hold the right button to look.
-    const bool bPointer = bDesign || !WalkPersonId.IsEmpty();
+    const bool bPointer = bDesign || bFreeWalk || !WalkPersonId.IsEmpty();
     PC->bShowMouseCursor = bPointer;
     if (bPointer)
     {
@@ -155,6 +157,7 @@ void AB09Walker::ToggleDesign() { if (bDesign) ToggleWalk(); else SetView(LastDe
 
 void AB09Walker::ResetRoomView()
 {
+    if (bFreeWalk) { ResetFreeWalk(); return; }
     FBox2D Bounds(ForceInit);
     if (!World || !World->FloorBounds(Bounds)) Bounds = FBox2D(FVector2D(-300, -300), FVector2D(300, 300));
     const FVector2D Size = Bounds.GetSize();
@@ -310,21 +313,24 @@ void AB09Walker::PanPressed() { bPan = bDesign; }
 void AB09Walker::PanReleased() { bPan = false; }
 void AB09Walker::ZoomIn()
 {
-    if (View == EHomeView::Plan) PlanSize = FMath::Max(200.f, PlanSize * .9f);
+    if (bFreeWalk) AdjustFreeHeight(5);
+    else if (View == EHomeView::Plan) PlanSize = FMath::Max(200.f, PlanSize * .9f);
     else if (View == EHomeView::Orbit) OrbitDistance = FMath::Max(200.f, OrbitDistance * .9f);
 }
 void AB09Walker::ZoomOut()
 {
-    if (View == EHomeView::Plan) PlanSize = FMath::Min(4000.f, PlanSize * 1.1f);
+    if (bFreeWalk) AdjustFreeHeight(-5);
+    else if (View == EHomeView::Plan) PlanSize = FMath::Min(4000.f, PlanSize * 1.1f);
     else if (View == EHomeView::Orbit) OrbitDistance = FMath::Min(3000.f, OrbitDistance * 1.1f);
 }
 void AB09Walker::RotateLeft() { RotateSelected(-15); }
 void AB09Walker::RotateRight() { RotateSelected(15); }
 void AB09Walker::Cancel()
 {
+    if (bPhoto) { TogglePhoto(); return; }
     if (IsPlacing()) CancelPlacement();
     else if (bPendingPack) CancelPendingPack();
-    else if (View == EHomeView::Walk && !WalkPersonId.IsEmpty()) SetView(LastDesignView);
+    else if (View == EHomeView::Walk && (bFreeWalk || !WalkPersonId.IsEmpty())) SetView(LastDesignView);
     else ClearSelection();
 }
 
@@ -366,7 +372,7 @@ void AB09Walker::RedoEdit()
 }
 void AB09Walker::SaveProject()
 {
-    if (!bDesign || !World || !World->Document.Root) return;
+    if ((!bDesign && !bPhoto) || !World || !World->Document.Root) return;
     // Ctrl+Shift+S always asks for a name.
     const auto* PC = Cast<APlayerController>(Controller);
     if (PC && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift))) SaveProjectAs(); else SaveProjectNow();
@@ -463,7 +469,7 @@ bool AB09Walker::UpdatePlacement(const FVector& Location)
         const TSharedPtr<FJsonObject>* Found = nullptr;
         const TSharedPtr<FJsonObject> Properties = Pending->TryGetObjectField(TEXT("Properties"), Found) ? *Found : nullptr;
         const double Height = D::Number(Pending, TEXT("Height"), 1), Ceiling = World->RoomHeight();
-        double Y = 0;
+        double Y = FMath::Clamp(D::Number(Properties, TEXT("default_elevation_m")), 0., FMath::Max(0., Ceiling - Height));
         if (D::String(Properties, TEXT("type")) == TEXT("rug")) Y = .01;
         else if (Properties && Properties->HasTypedField<EJson::Object>(TEXT("hanging"))) Y = FMath::Max(0.0, Ceiling - Height);
         else if (Properties && Properties->HasTypedField<EJson::Number>(TEXT("ceiling_offset_m"))) Y = FMath::Max(0.0, Ceiling - D::Number(Properties, TEXT("ceiling_offset_m")) - Height);
@@ -498,8 +504,7 @@ bool AB09Walker::ConfirmPlacementAt(const FVector& Location)
 {
     if (!IsPlacing()) return false;
     if (!UpdatePlacement(Location)) { Notice = TEXT("人物需要放在沒有被擋住的地板上。"); return false; }
-    const FString Name = FHomeformDocument::String(Pending, TEXT("Name")), Kind = FHomeformDocument::String(Pending, TEXT("Kind"));
-    const bool bWalk = bWalkAfterPlace && Kind == TEXT("person");
+    const FString Name = FHomeformDocument::String(Pending, TEXT("Name"));
     const FString Id = World->AddItem(Pending);
     CancelPlacement();
     if (Id.IsEmpty()) { Notice = World->Document.Status; return false; }
@@ -507,7 +512,6 @@ bool AB09Walker::ConfirmPlacementAt(const FVector& Location)
     // A lamp placed while the room's master switch is off would look broken.
     if (SelectedHasLight() && !World->MasterLights() && World->Document.SetRootBoolean(TEXT("RoomLightsEnabled"), true)) World->ApplyLights();
     Notice = TEXT("已放置：") + Name + TEXT("。拖曳可移動，Q／E 旋轉。");
-    if (bWalk) EnterWalk(Id);
     return true;
 }
 
@@ -516,7 +520,6 @@ void AB09Walker::CancelPlacement()
     if (Preview) Preview->Destroy();
     Preview = nullptr;
     Pending.Reset();
-    bWalkAfterPlace = false;
 }
 
 // ---- Model packs ----

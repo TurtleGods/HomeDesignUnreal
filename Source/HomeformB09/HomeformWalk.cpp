@@ -114,7 +114,7 @@ bool AB09Walker::FindPath(const FVector& From, const FVector& To, TArray<FVector
 
 bool AB09Walker::WalkTo(const FVector& Target)
 {
-    if (View != EHomeView::Walk || bSeated) return false;
+    if (View != EHomeView::Walk || bFreeWalk || bSeated) return false;
     const FVector Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.4);
     TArray<FVector> Path;
     if (!FindPath(Feet, Target, Path)) { Notice = TEXT("那裡走不過去。"); return false; }
@@ -128,24 +128,58 @@ void AB09Walker::ToggleWalk()
 {
     if (!World || !World->Document.Root) return;
     if (View == EHomeView::Walk) { SetView(LastDesignView); return; }
-    FString Id;
-    if (FHomeformDocument::String(SelectedItem(), TEXT("Kind")) == TEXT("person")) Id = SelectedId();
+    bFreeWalk = true;
+    WalkPath.Reset();
+    SitTarget = nullptr;
+    GetCharacterMovement()->StopMovementImmediately();
+    GetCharacterMovement()->SetMovementMode(MOVE_None);
+    GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    FindComponentByClass<UCameraComponent>()->SetRelativeLocation(FVector::ZeroVector);
+    if (!bHaveFreeView) ResetFreeWalk();
     else
-        for (const auto& Value : World->Document.Items())
-            if (FHomeformDocument::String(Value->AsObject(), TEXT("Kind")) == TEXT("person")) { Id = FHomeformDocument::String(Value->AsObject(), TEXT("Id")); break; }
-    if (!Id.IsEmpty()) { EnterWalk(Id); return; }
-    // No one to be yet: set a person down first, then step into their view.
-    PlaceBuiltin(TEXT("person"), TEXT("人物 170 cm"));
-    bWalkAfterPlace = IsPlacing();
+    {
+        SetActorLocation(FreePosition);
+        Controller->SetControlRotation(FreeRotation);
+    }
+    SetView(EHomeView::Walk);
+    Notice.Reset();
+}
+
+void AB09Walker::ResetFreeWalk()
+{
+    FreeHeight = 160;
+    SetActorLocation(FVector(Focus.X, Focus.Y, FreeHeight));
+    Controller->SetControlRotation(FRotator(0, LastDesignView == EHomeView::Orbit ? OrbitYaw : -90, 0));
+}
+
+void AB09Walker::AdjustFreeHeight(double Delta)
+{
+    if (!bFreeWalk) return;
+    FreeHeight = FMath::Clamp(FreeHeight + Delta, 10., 500.);
+    FVector Eye = GetActorLocation();
+    Eye.Z = FreeHeight;
+    SetActorLocation(Eye);
 }
 
 bool AB09Walker::EnterWalk(const FString& PersonId)
 {
     const auto Item = World ? World->Document.Find(PersonId) : nullptr;
     if (!Item || FHomeformDocument::String(Item, TEXT("Kind")) != TEXT("person") || View == EHomeView::Walk) return false;
-    // Someone seated gets up to walk, and is seated again as the walk begins.
-    const FString SeatId = World->SeatOf(Item) ? FHomeformDocument::String(Item, TEXT("SeatId")) : FString();
-    if (!SeatId.IsEmpty()) StandPerson(PersonId);
+    // A seated view needs no standing clearance in front of the seat.
+    if (const auto Seat = World->SeatOf(Item))
+    {
+        auto* Actor = World->FindActor(FHomeformDocument::String(Seat, TEXT("Id")));
+        if (!Actor || !Actor->CanSit()) return false;
+        WalkPersonId = PersonId;
+        World->SetWalker(PersonId);
+        SetView(EHomeView::Walk);
+        FindComponentByClass<UCameraComponent>()->SetRelativeLocation(FVector(0, 0, 160 * WalkScale() - GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+        if (Sit(Actor)) return true;
+        WalkPersonId.Reset();
+        World->SetWalker(TEXT(""));
+        SetView(LastDesignView);
+        return false;
+    }
     const FVector Position = AHomeDesignItem::PositionOf(Item);
     double Floor = 0;
     // The person's own body must not count as an obstacle.
@@ -169,15 +203,24 @@ bool AB09Walker::EnterWalk(const FString& PersonId)
     WalkPath.Reset();
     SetView(EHomeView::Walk);
     Notice.Reset();
-    if (!SeatId.IsEmpty()) Sit(World->FindActor(SeatId));
     return true;
 }
 
 void AB09Walker::LeaveWalk()
 {
-    // Leaving the walk while seated leaves the person on that seat.
+    if (bPhoto) TogglePhoto();
+    if (bFreeWalk)
+    {
+        FreePosition = GetActorLocation();
+        FreeRotation = GetControlRotation();
+        bHaveFreeView = true;
+        bFreeWalk = false;
+        FindComponentByClass<UCameraComponent>()->SetRelativeLocation(FVector(0, 0, 72));
+        return;
+    }
     const FString SeatId = bSeated && SitTarget.IsValid() && SitTarget->Data ? FHomeformDocument::String(SitTarget->Data, TEXT("Id")) : FString();
-    if (bSeated) Stand();
+    bSeated = false;
+    SitTarget = nullptr;
     WalkPath.Reset();
     GetCharacterMovement()->StopMovementImmediately();
     if (WalkPersonId.IsEmpty() || !World) return;
@@ -186,20 +229,28 @@ void AB09Walker::LeaveWalk()
     WalkPersonId.Reset();
     FindComponentByClass<UCameraComponent>()->SetRelativeLocation(FVector(0, 0, 72));
     World->SetWalker(TEXT(""));
+    if (!SeatId.IsEmpty())
+    {
+        if (FHomeformDocument::String(World->Document.Find(Id), TEXT("SeatId")) != SeatId)
+            SitPerson(Id, SeatId);
+        return;
+    }
     const FVector Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.4);
     auto& Document = World->Document;
     Document.BeginChange();
-    Document.SetPosition(Id, FVector(FMath::RoundToDouble(Feet.X), FMath::RoundToDouble(Feet.Y), FMath::RoundToDouble(Feet.Z)));
+    if (Document.SetPosition(Id, FVector(FMath::RoundToDouble(Feet.X), FMath::RoundToDouble(Feet.Y), FMath::RoundToDouble(Feet.Z))) && World->SeatOf(Document.Find(Id)))
+        Document.Find(Id)->SetStringField(TEXT("SeatId"), TEXT(""));
     Document.SetNumber(Id, TEXT("Rotation"), FMath::UnwindRadians(FMath::DegreesToRadians(-(GetControlRotation().Yaw + 90))));
     Document.CommitChange();
     Changed();
-    if (!SeatId.IsEmpty()) SitPerson(Id, SeatId);
+
 }
 
 void AB09Walker::TickWalk()
 {
     auto* PC = Cast<APlayerController>(GetController());
     if (!World || !PC) return;
+    if (bPhoto && Warmup > 0) return;
     const float DeltaSeconds = GetWorld()->GetDeltaSeconds();
     float X = 0, Y = 0;
     const bool bHaveMouse = PC->GetMousePosition(X, Y);
@@ -208,11 +259,18 @@ void AB09Walker::TickWalk()
     if (bHaveMouse) LastMouse = Mouse;
     bHadMouse = bHaveMouse;
     FRotator Rotation = PC->GetControlRotation();
-    if (!WalkPersonId.IsEmpty() && bOrbit)
+    if ((bFreeWalk || !WalkPersonId.IsEmpty()) && bOrbit)
     {
         Rotation.Yaw += Delta.X * .34f;
         Rotation.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Rotation.Pitch) - Delta.Y * .34f, -69.f, 69.f);
+        if (bPhoto && bLevelPhoto) Rotation.Pitch = 0;
         PC->SetControlRotation(Rotation);
+    }
+    if (bFreeWalk)
+    {
+        const FVector Input = FVector(PanForward, PanRight, 0).GetClampedToMaxSize(1.);
+        AddActorWorldOffset(FRotator(0, Rotation.Yaw, 0).RotateVector(Input) * (180. * DeltaSeconds));
+        return;
     }
     if (!WalkPath.IsEmpty() && !bSeated)
     {
@@ -250,7 +308,7 @@ void AB09Walker::SitKey() { if (!bDesign) SitOrStand(); }
 
 void AB09Walker::SitOrStand()
 {
-    if (bDesign) return;
+    if (bDesign || bFreeWalk) return;
     if (bSeated) { Stand(); return; }
     AHomeDesignItem* Seat = SitTarget.Get();
     double Nearest = 170;
@@ -266,7 +324,7 @@ void AB09Walker::SitOrStand()
 
 bool AB09Walker::Sit(AHomeDesignItem* Item)
 {
-    if (bSeated || bDesign || !Item || !Item->Data || !Item->CanSit()) return false;
+    if (bFreeWalk || bSeated || bDesign || !Item || !Item->Data || !Item->CanSit()) return false;
     StandFallback = GetActorLocation();
     SitTarget = Item;
     WalkPath.Reset();
@@ -287,6 +345,7 @@ bool AB09Walker::Stand()
     const float Radius = GetCapsuleComponent()->GetUnscaledCapsuleRadius(), HalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
     FCollisionQueryParams Query; Query.AddIgnoredActor(this);
     FVector Target = StandFallback;
+    bool bFound = false;
     if (const auto* Item = SitTarget.Get())
     {
         const FVector Centre = Item->GetActorLocation(), Front = Item->Facing(), Size = AHomeDesignItem::SizeOf(Item->Data);
@@ -294,7 +353,7 @@ bool AB09Walker::Stand()
         Candidates.Add(Centre + Front * (Size.Y / 2 + Radius + 18));
         const double Ring = FMath::Max(Size.X, Size.Y) / 2 + Radius + 23;
         for (int32 Step = 0; Step < 8; ++Step) Candidates.Add(Centre + FRotator(0, 45 * Step, 0).RotateVector(Front) * Ring);
-        Candidates.Add(StandFallback);
+        if (WalkPersonId.IsEmpty() || !World->SeatOf(World->Document.Find(WalkPersonId))) Candidates.Add(StandFallback);
         for (const FVector& Candidate : Candidates)
         {
             // Needs floor at the furniture's own level and room for the whole body.
@@ -305,10 +364,17 @@ bool AB09Walker::Stand()
             const FVector Standing(Candidate.X, Candidate.Y, Floor.ImpactPoint.Z + HalfHeight + 2.4);
             Query.bTraceComplex = false;
             if (GetWorld()->OverlapBlockingTestByChannel(Standing, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(Radius, HalfHeight), Query)) continue;
+            bFound = true;
             Target = Standing;
             break;
         }
     }
+    if (!bFound)
+    {
+        Notice = TEXT("座位周圍沒有站立空間，請按 Esc 返回編輯。");
+        return false;
+    }
+    Notice.Reset();
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     SetActorLocation(Target, false, nullptr, ETeleportType::TeleportPhysics);
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);

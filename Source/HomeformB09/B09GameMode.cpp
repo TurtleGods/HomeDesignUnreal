@@ -118,6 +118,7 @@ void AB09Walker::BeginPlay()
 
 void AB09Walker::EndPlay(const EEndPlayReason::Type Reason)
 {
+    if (bPhoto) TogglePhoto();
     if (Panel.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Panel.ToSharedRef());
     Panel.Reset();
     Super::EndPlay(Reason);
@@ -128,6 +129,7 @@ void AB09Walker::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     TickStart();
     if (bDesign) TickDesign(DeltaSeconds); else TickWalk();
+    if (bPhoto || !PendingPhoto.IsEmpty()) TickPhoto();
     if (bDesignSmoke) TickDesignSmoke(DeltaSeconds);
     if (bPackagedSmoke) TickPackagedSmoke(DeltaSeconds);
     if (bModelSmoke) TickModelSmoke(DeltaSeconds);
@@ -271,6 +273,9 @@ void AB09Walker::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::T, IE_Pressed, this, &AB09Walker::Temperature);
     Input->BindKey(EKeys::R, IE_Pressed, this, &AB09Walker::ResetView);
     Input->BindKey(EKeys::Tab, IE_Pressed, this, &AB09Walker::TogglePlan);
+    Input->BindKey(EKeys::C, IE_Pressed, this, &AB09Walker::TogglePhoto);
+    Input->BindKey(EKeys::H, IE_Pressed, this, &AB09Walker::TogglePhotoUI);
+    Input->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AB09Walker::ShootPhoto);
     Input->BindKey(EKeys::P, IE_Pressed, this, &AB09Walker::ToggleWalk);
     Input->BindKey(EKeys::Home, IE_Pressed, this, &AB09Walker::ResetRoomView);
     Input->BindKey(EKeys::X, IE_Pressed, this, &AB09Walker::SitKey);
@@ -301,28 +306,29 @@ void AB09Walker::SetupPlayerInputComponent(UInputComponent* Input)
 
 void AB09Walker::Forward(float V)
 {
-    PanForward = bDesign ? V : 0;
+    PanForward = (bDesign || bFreeWalk) ? V : 0;
     if (V != 0 && !bDesign) { WalkPath.Reset(); Notice.Reset(); }
-    if (!bDesign && !bSeated) AddMovementInput(FRotationMatrix(FRotator(0, GetControlRotation().Yaw, 0)).GetUnitAxis(EAxis::X), V);
+    if (!bDesign && !bFreeWalk && !bSeated) AddMovementInput(FRotationMatrix(FRotator(0, GetControlRotation().Yaw, 0)).GetUnitAxis(EAxis::X), V);
 }
 void AB09Walker::Right(float V)
 {
-    PanRight = bDesign ? V : 0;
+    PanRight = (bDesign || bFreeWalk) ? V : 0;
     if (V != 0 && !bDesign) { WalkPath.Reset(); Notice.Reset(); }
-    if (!bDesign && !bSeated) AddMovementInput(FRotationMatrix(FRotator(0, GetControlRotation().Yaw, 0)).GetUnitAxis(EAxis::Y), V);
+    if (!bDesign && !bFreeWalk && !bSeated) AddMovementInput(FRotationMatrix(FRotator(0, GetControlRotation().Yaw, 0)).GetUnitAxis(EAxis::Y), V);
 }
 // A placed person looks around by dragging with the right button instead (see TickWalk).
-void AB09Walker::Turn(float V) { if (!bDesign && WalkPersonId.IsEmpty()) AddControllerYawInput(V); }
-void AB09Walker::Look(float V) { if (!bDesign && WalkPersonId.IsEmpty()) AddControllerPitchInput(V); }
+void AB09Walker::Turn(float V) { if (!bDesign && !bFreeWalk && WalkPersonId.IsEmpty()) AddControllerYawInput(V); }
+void AB09Walker::Look(float V) { if (!bDesign && !bFreeWalk && WalkPersonId.IsEmpty()) AddControllerPitchInput(V); }
 void AB09Walker::ToggleCove() { bCove = !bCove; ApplyLighting(); }
 void AB09Walker::ToggleDirect() { bDirect = !bDirect; ApplyLighting(); }
 void AB09Walker::ToggleDay() { bDay = !bDay; ApplyLighting(); }
-void AB09Walker::ToggleGI() { SetHighQuality(!bHighQuality, !bSmoke); }
+void AB09Walker::ToggleGI() { if (!bPhoto) SetHighQuality(!bHighQuality, !bSmoke); }
 void AB09Walker::Brighter() { Dimmer = FMath::Min(2.f, Dimmer + .1f); ApplyLighting(); }
 void AB09Walker::Darker() { Dimmer = FMath::Max(0.f, Dimmer - .1f); ApplyLighting(); }
 void AB09Walker::Temperature() { Kelvin = Kelvin < 3500 ? 4000 : Kelvin < 5000 ? 6500 : 3000; ApplyLighting(); }
 void AB09Walker::ResetView()
 {
+    if (bFreeWalk) { ResetFreeWalk(); return; }
     if (bDesign || !WalkPersonId.IsEmpty()) return;
     if (bSeated) Stand();
     SetActorLocation(FVector(-100, 390, 90), false, nullptr, ETeleportType::TeleportPhysics);
@@ -335,7 +341,7 @@ void AB09Walker::ApplyLighting()
     if (auto* Camera = FindComponentByClass<UCameraComponent>())
     {
         Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
-        Camera->PostProcessSettings.AutoExposureBias = bDay ? -6.f : -1.f;
+        Camera->PostProcessSettings.AutoExposureBias = (bDay ? -6.f : -1.f) + (bPhoto ? Exposure * .5f : 0.f);
         Camera->PostProcessBlendWeight = 1.f;
     }
     if (DesignCamera)

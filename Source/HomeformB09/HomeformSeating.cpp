@@ -134,7 +134,10 @@ FVector AB09Walker::SeatedEyes(const AHomeDesignItem* Seat) const
     const double Eyes = .70 * Scale;
     const double Forward = Shape.HipLine(Scale) + HipsBack * Scale - Eyes * FMath::Sin(Shape.Tilt);
     const double Height = Shape.HipHeight(Scale) + Eyes * FMath::Cos(Shape.Tilt);
-    return Seat->GetActorTransform().TransformPosition(FVector(0, Forward * 100, Height * 100));
+    const auto Person = World->Document.Find(WalkPersonId);
+    const double Side = !Shape.bSingle && Person && World->SeatOf(Person) == Seat->Data
+        ? FMath::Clamp(D::Number(Person, TEXT("SeatOffset")), -Shape.HalfWidth, Shape.HalfWidth) : 0.;
+    return Seat->GetActorTransform().TransformPosition(FVector(Side * 100, Forward * 100, Height * 100));
 }
 
 bool AB09Walker::SelectedSeated() const { return World && World->SeatOf(SelectedItem()).IsValid(); }
@@ -157,7 +160,7 @@ bool AB09Walker::SitPerson(const FString& PersonId, const FString& OnSeat)
         if (Distance <= Nearest || !OnSeat.IsEmpty()) { Nearest = Distance; Seat = Item; }
     }
     if (!Seat) { Notice = TEXT("附近沒有可以坐的椅子、沙發或床，請先把人物移到座位旁邊。"); return false; }
-    const double Offset = Turned(Here.X - D::Number(Seat, TEXT("X")), Here.Y - D::Number(Seat, TEXT("Z")), -D::Number(Seat, TEXT("Rotation"))).X;
+    const double Offset = !OnSeat.IsEmpty() ? 0. : Turned(Here.X - D::Number(Seat, TEXT("X")), Here.Y - D::Number(Seat, TEXT("Z")), -D::Number(Seat, TEXT("Rotation"))).X;
     const FString SeatId = D::String(Seat, TEXT("Id"));
     if (!World->Document.Edit(PersonId, [&](const TSharedPtr<FJsonObject>& Target) { Target->SetStringField(TEXT("SeatId"), SeatId); Target->SetNumberField(TEXT("SeatOffset"), Offset); })) return false;
     Changed();

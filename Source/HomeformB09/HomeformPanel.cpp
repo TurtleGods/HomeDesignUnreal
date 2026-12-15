@@ -450,7 +450,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
 {
     Owner = InOwner;
     const auto DesignOnly = [this]() { auto* Walker = Owner.Get(); return Walker && Walker->bDesign ? EVisibility::Visible : EVisibility::Collapsed; };
-    const auto WalkOnly = [this]() { auto* Walker = Owner.Get(); return Walker && !Walker->bDesign && !Walker->WalkPersonId.IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed; };
+    const auto WalkOnly = [this]() { auto* Walker = Owner.Get(); return Walker && !Walker->bDesign && (Walker->bFreeWalk || !Walker->WalkPersonId.IsEmpty()) ? EVisibility::Visible : EVisibility::Collapsed; };
     const auto PackOnly = [this]() { auto* Walker = Owner.Get(); return Walker && Walker->bPendingPack ? EVisibility::Visible : EVisibility::Collapsed; };
     const auto HasSelection = [this]() { auto* Walker = Owner.Get(); return Walker && Walker->SelectedItem().IsValid(); };
     const auto LightOnly = [this]() { auto* Walker = Owner.Get(); return Walker && Walker->SelectedHasLight() ? EVisibility::Visible : EVisibility::Collapsed; };
@@ -458,9 +458,44 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
     auto ViewTab = [this](const FString& Label, EHomeView Which, TFunction<void(AB09Walker&)> Action)
     { return Button([Label, Which](AB09Walker& Walker) { return (Walker.View == Which ? TEXT("● ") : TEXT("")) + Label; }, Action); };
 
+    auto StepButton = [this](int32 Index, int32 Direction)
+    {
+        return SNew(SButton).IsFocusable(false).ContentPadding(FMargin(0, 2)).HAlign(HAlign_Center)
+            .OnClicked_Lambda([this, Index, Direction]()
+            {
+                if (auto* W = Owner.Get()) W->ChangePhotoSetting(Index, Direction);
+                return FReply::Handled();
+            })
+            [ SNew(STextBlock).Font(PanelFont()).Text(FText::FromString(Direction > 0 ? TEXT("+") : TEXT("-"))) ];
+    };
+    auto PhotoControls = SNew(SVerticalBox);
+    for (int32 Index = 0; Index < 7; ++Index)
+    {
+        PhotoControls->AddSlot().AutoHeight().Padding(0, Index == 5 ? 9 : 2, 0, 2)
+        [
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth() [ SNew(SBox).WidthOverride(32) [ StepButton(Index, -1) ] ]
+            + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+            [
+                SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).Justification(ETextJustify::Center)
+                .Text_Lambda([this, Index]() { return Owner.IsValid() ? FText::FromString(Owner->PhotoSetting(Index)) : FText::GetEmpty(); })
+            ]
+            + SHorizontalBox::Slot().AutoWidth() [ SNew(SBox).WidthOverride(32) [ StepButton(Index, 1) ] ]
+        ];
+    }
+    PhotoControls->AddSlot().AutoHeight().Padding(0, 4)
+    [
+        SNew(SHorizontalBox)
+        + SHorizontalBox::Slot().FillWidth(1) [ Button([](AB09Walker& W) { return FString(W.HasPhotoBookmark() ? TEXT("覆寫機位") : TEXT("記錄機位")); }, [](AB09Walker& W) { W.PhotoBookmark(true); }) ]
+        + SHorizontalBox::Slot().FillWidth(1).Padding(4,0,0,0) [ Button(TEXT("套用機位"), [](AB09Walker& W) { W.PhotoBookmark(false); }) ]
+    ];
+    PhotoControls->AddSlot().AutoHeight().Padding(0, 2) [ Button([](AB09Walker& W) { return FString(W.bLevelPhoto ? TEXT("垂直校正 · 開") : TEXT("垂直校正 · 關")); }, [](AB09Walker& W) { W.ChangePhotoSetting(7, 1); }) ];
+    PhotoControls->AddSlot().AutoHeight().Padding(0, 2) [ Button(TEXT("重設鏡頭與色調"), [](AB09Walker& W) { W.ChangePhotoSetting(8, 1); }) ];
+    PhotoControls->AddSlot().AutoHeight().Padding(0, 10, 0, 2) [ Button(TEXT("輸出 PNG  ·  空白鍵"), [](AB09Walker& W) { W.ShootPhoto(); }) ];
+    PhotoControls->AddSlot().AutoHeight().Padding(0, 2) [ Button(TEXT("開啟照片資料夾"), [](AB09Walker& W) { W.OpenPhotos(); }) ];
     ChildSlot
     [
-        SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
+        SNew(SOverlay).Visibility_Lambda([this]() { return Owner.IsValid() && Owner->bHidePhotoUI ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
         + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(12, 12, 12, 56)
         [
             SNew(SBox).WidthOverride(312).Visibility_Lambda(DesignOnly)
@@ -488,7 +523,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         SNew(SHorizontalBox)
                         + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 2, 0) [ ViewTab(TEXT("平面圖"), EHomeView::Plan, [](AB09Walker& Walker) { Walker.ShowPlan(); }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ ViewTab(TEXT("3D"), EHomeView::Orbit, [](AB09Walker& Walker) { Walker.ShowOrbit(); }) ]
-                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ ViewTab(TEXT("人物視角"), EHomeView::Walk, [](AB09Walker& Walker) { Walker.ToggleWalk(); }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ ViewTab(TEXT("自由漫遊"), EHomeView::Walk, [](AB09Walker& Walker) { Walker.ToggleWalk(); }) ]
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
                     [
@@ -508,12 +543,22 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
         ]
         + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(12)
         [
-            SNew(SBox).WidthOverride(200).Visibility_Lambda(WalkOnly)
+            SNew(SBox).WidthOverride(240).Visibility_Lambda(WalkOnly)
             [
                 SNew(SBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(8)
                 [
                     SNew(SVerticalBox)
-                    + SVerticalBox::Slot().AutoHeight() [ Button(TEXT("回到平面圖 (Esc)"), [](AB09Walker& Walker) { Walker.ToggleWalk(); }) ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    [
+                        SNew(SBox).Visibility_Lambda([this]() { return Owner.IsValid() && Owner->bFreeWalk ? EVisibility::Visible : EVisibility::Collapsed; })
+                        [ Button([](AB09Walker& W) { return FString(W.bPhoto ? TEXT("返回漫遊 (Esc)") : TEXT("攝影模式 (C)")); }, [](AB09Walker& W) { W.TogglePhoto(); }) ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0,4,0,0)
+                    [
+                        SNew(SBox).MaxDesiredHeight(390).Visibility_Lambda([this]() { return Owner.IsValid() && Owner->bPhoto ? EVisibility::Visible : EVisibility::Collapsed; })
+                        [ SNew(SScrollBox) + SScrollBox::Slot() [ PhotoControls ] ]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight() [ Button(TEXT("返回編輯 (P)"), [](AB09Walker& Walker) { Walker.ToggleWalk(); }) ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
                     [
                         Button([](AB09Walker& Walker) { return Walker.LightsOnly() ? FString(TEXT("照明：僅燈光 (B)")) : FString(TEXT("照明：一般補光 (B)")); },
