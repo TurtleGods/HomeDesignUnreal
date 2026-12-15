@@ -127,7 +127,10 @@ void FHomeformDocument::BeginChange() { if (PendingChange.IsEmpty()) PendingChan
 bool FHomeformDocument::CommitChange()
 {
     if (PendingChange.IsEmpty()) return false;
-    const bool bChanged = PendingChange != Serialize();
+    const FString Now = Serialize();
+    // While held, the state from before the hold stays pending; report only whether this edit moved anything.
+    if (bHeld) { const bool bMoved = Now != HeldState; HeldState = Now; return bMoved; }
+    const bool bChanged = PendingChange != Now;
     if (bChanged)
     {
         UndoStates.Add(PendingChange);
@@ -137,6 +140,8 @@ bool FHomeformDocument::CommitChange()
     PendingChange.Reset();
     return bChanged;
 }
+void FHomeformDocument::BeginHold() { BeginChange(); HeldState = PendingChange; bHeld = true; }
+bool FHomeformDocument::EndHold() { bHeld = false; HeldState.Reset(); return CommitChange(); }
 bool FHomeformDocument::SetStructuresLocked(bool bLocked)
 {
     if (!Root || bLocked == StructuresLocked()) return false;
@@ -277,7 +282,7 @@ bool FHomeformDocument::Restore(const FString& Json)
 }
 bool FHomeformDocument::Undo()
 {
-    CommitChange(); if (UndoStates.IsEmpty()) return false;
+    bHeld = false; CommitChange(); if (UndoStates.IsEmpty()) return false;
     const FString Previous = UndoStates.Pop(); RedoStates.Add(Serialize());
     const bool Result = Restore(Previous); Status = TEXT("已復原。"); return Result;
 }

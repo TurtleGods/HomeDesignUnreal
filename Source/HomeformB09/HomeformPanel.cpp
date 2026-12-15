@@ -66,8 +66,31 @@ TSharedRef<SWidget> SHomeformPanel::Tile(const FString& Label, const FString& Ti
         ];
 }
 
+// How far one press of an arrow moves a field, as in the original application.
+static double ArrowStep(const FString& Name, const FString& Unit)
+{
+    if (Name == TEXT("Room.Width") || Name == TEXT("Room.Depth") || Name == TEXT("Room.Height")) return 10;
+    if (Name.StartsWith(TEXT("Clear")) || Name.StartsWith(TEXT("Seat")) || Name.EndsWith(TEXT("seat_tilt_degrees"))
+        || Name == TEXT("FixedGlassHeight") || Name == TEXT("StripDimmer") || Name == TEXT("StripLedsPerMeter")) return 1;
+    if (Name.EndsWith(TEXT("LightRange")) || Name.EndsWith(TEXT("range_m"))) return 25;
+    return Unit == TEXT("lm") ? 50 : Unit == TEXT("K") ? 100 : 5;
+}
+
 TSharedRef<SWidget> SHomeformPanel::Field(const FString& Label, const FString& Name, const FString& Unit)
 {
+    auto Arrow = [this, Name](const TCHAR* Glyph, double Step)
+    {
+        return SNew(SButton).IsFocusable(false).ContentPadding(FMargin(4, 0)).HAlign(HAlign_Center).VAlign(VAlign_Center)
+            .OnPressed_Lambda([this, Name, Step]()
+            {
+                auto* Walker = Owner.Get();
+                if (!Walker || !Walker->World) return;
+                Walker->World->Document.BeginHold();
+                HeldField = Name; HeldStep = Step;
+                StepHeld(.4);
+            })
+            [ SNew(STextBlock).Text(FText::FromString(FString(Glyph))).Font(PanelFont(6)).ColorAndOpacity(PanelMuted) ];
+    };
     return SNew(SHorizontalBox)
         + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
         [ SNew(STextBlock).Text(FText::FromString(Label)).Font(PanelFont()).ColorAndOpacity(PanelInk) ]
@@ -91,8 +114,26 @@ TSharedRef<SWidget> SHomeformPanel::Field(const FString& Label, const FString& N
                 })
             ]
         ]
+        + SHorizontalBox::Slot().AutoWidth().Padding(1, 0, 0, 0)
+        [
+            SNew(SVerticalBox)
+            + SVerticalBox::Slot().FillHeight(1) [ Arrow(TEXT("▲"), ArrowStep(Name, Unit)) ]
+            + SVerticalBox::Slot().FillHeight(1) [ Arrow(TEXT("▼"), -ArrowStep(Name, Unit)) ]
+        ]
         + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6, 0, 0, 0)
         [ SNew(SBox).WidthOverride(26) [ SNew(STextBlock).Text(FText::FromString(Unit)).Font(PanelFont(10)).ColorAndOpacity(PanelMuted) ] ];
+}
+
+// One step of the held arrow. The hold is a single undo step, closed in Tick when the mouse lets go.
+void SHomeformPanel::StepHeld(double Wait)
+{
+    auto* Walker = Owner.Get();
+    if (!Walker || !Walker->World) { HeldField.Reset(); return; }
+    const double Before = Walker->SelectedValue(HeldField);
+    Walker->SetSelectedValue(HeldField, Before + HeldStep);
+    HeldNext = FSlateApplication::Get().GetCurrentTime() + Wait;
+    // At a limit or on a locked piece nothing moves, so there is nothing to repeat.
+    if (FMath::IsNearlyEqual(Walker->SelectedValue(HeldField), Before, .001)) HeldStep = 0;
 }
 
 // Room notes are drawn under the panels, straight onto the plan.
@@ -261,6 +302,12 @@ void SHomeformPanel::Tick(const FGeometry& Geometry, const double Time, const fl
     SCompoundWidget::Tick(Geometry, Time, DeltaTime);
     const auto* Walker = Owner.Get();
     if (!Walker || !Walker->World) return;
+    if (!HeldField.IsEmpty())
+    {
+        // Asked of the mouse rather than the button, which a rebuilt inspector may already have replaced.
+        if (!FSlateApplication::Get().GetPressedMouseButtons().Contains(EKeys::LeftMouseButton)) { HeldField.Reset(); Walker->World->Document.EndHold(); }
+        else if (HeldStep != 0 && Time >= HeldNext) StepHeld(.08);
+    }
     const FString Key = InspectorState(*Walker) + TEXT("|") + FString::FromInt(Walker->World->CatalogRevision);
     if (Key != InspectorKey) { InspectorKey = Key; RebuildInspector(); }
     if (LeftTab != 0)

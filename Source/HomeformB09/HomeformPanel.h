@@ -35,6 +35,10 @@ private:
     void BuildLights(AB09Walker& Walker);
     void Filter(const FText& Text);
     TSharedRef<SWidget> Field(const FString& Label, const FString& Name, const FString& Unit);
+    // The arrow being held: its field, the signed step, and when it next repeats.
+    FString HeldField;
+    double HeldStep = 0, HeldNext = 0;
+    void StepHeld(double Wait);
     // The right-hand panel shows the fields that suit what is selected; it is rebuilt when that changes.
     TSharedPtr<SVerticalBox> Inspector;
     FString InspectorKey;

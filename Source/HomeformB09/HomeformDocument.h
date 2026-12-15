@@ -42,6 +42,9 @@ public:
     FString Duplicate(const FString& Id);
     void BeginChange();
     bool CommitChange();
+    // Every edit between the two is one undo step, as when an arrow is held down.
+    void BeginHold();
+    bool EndHold();
     bool Undo();
     bool Redo();
     bool IsDirty() const;
@@ -56,6 +59,8 @@ private:
     TArray<FString> UndoStates;
     TArray<FString> RedoStates;
     FString PendingChange;
+    FString HeldState;
+    bool bHeld = false;
     FString SavedState;
     bool Validate(const TSharedPtr<FJsonObject>& Object);
     bool Restore(const FString& Json);
