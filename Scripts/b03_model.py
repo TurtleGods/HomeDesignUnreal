@@ -59,7 +59,7 @@ class Model:
         file = "models/"+key+".glb"
         (self.target.folder / file).write_bytes(glb)
         self.target.catalog["models"].append(dict(id=key, name=name, file=file, dimensions_m=[v/100 for v in size],
-            sha256=hashlib.sha256(glb).hexdigest(), properties=dict(type=kind, can_sit=kind=="sofa", **props,
+            sha256=hashlib.sha256(glb).hexdigest(), properties=dict(type=kind, can_sit=kind in ("sofa","chair"), **props,
             default_elevation_m=elevation/100)))
 
 

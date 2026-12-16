@@ -1,5 +1,5 @@
-﻿param([switch]$Living,[switch]$Window,[switch]$Lighting)
-if (([int]$Living.IsPresent + [int]$Window.IsPresent + [int]$Lighting.IsPresent) -gt 1) { throw "Choose one collection" }
+﻿param([switch]$Living,[switch]$Window,[switch]$Lighting,[switch]$Dining)
+if (([int]$Living.IsPresent + [int]$Window.IsPresent + [int]$Lighting.IsPresent + [int]$Dining.IsPresent) -gt 1) { throw "Choose one collection" }
 $ErrorActionPreference='Stop'
 $Atlas="$PSScriptRoot/../SourceAssets/b03-tv"
 $dest=[IO.Path]::GetFullPath("$PSScriptRoot/../Saved/Release")
@@ -25,6 +25,12 @@ if ($Lighting) {
     $label='照明與擺飾'
     $fileLabel='Lighting-Surfaces'
 }
+if ($Dining) {
+    $cache=[IO.Path]::GetFullPath("$PSScriptRoot/../Saved/Materials/b03-dining")
+    $packId='homeform-b03-dining-surfaces'
+    $label='餐廚中島區'
+    $fileLabel='Dining-Surfaces'
+}
 New-Item -ItemType Directory -Force -Path $cache,$dest | Out-Null
 $ids=@('cement','oak','lacquer','screen','graphite','back')
 $names=@('暖灰白微水泥','淺橡木','暖白烤漆','黑色螢幕','石墨黑邊框','霧黑背蓋')
@@ -44,6 +50,11 @@ if ($Lighting) {
     $names=@('暖白燈槽塗裝','乳白擴散罩','香檳金拉絲','米白斑點陶瓷','炭灰石托盤','鼠尾草綠葉片','深棕培養土')
     $options=@('lighting')
 }
+if ($Dining) {
+    $ids=@('whitewash','oak','stone','terrazzo','marble','black','leather')
+    $names=@('洗白木紋','淺橡木','淺灰石紋面板','米灰水磨石','白色大理石紋','霧黑烤漆','米白皮革')
+    $options=@('dining')
+}
 & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /optimize /r:System.Drawing.dll "/out:$cache\Bake.exe" "$PSScriptRoot\B03Maps.cs"
 if ($LASTEXITCODE) { throw 'Compiler failed' }
 & "$cache\Bake.exe" $Atlas $cache @options
@@ -53,6 +64,7 @@ $materials = for ($k=0; $k -lt $ids.Count; $k++) {
     if ($Living) { $item.DefaultSize=@(.9,.42,.45,1,.5)[$k]; $item.MirrorRepeat=$false }
     if ($Window) { $item.DefaultSize=@(.4,.6,.5,.5,1)[$k]; $item.NormalDepth=@(.45,.12,.08,.08,.18)[$k] }
     if ($Lighting) { $item.DefaultSize=@(.8,.2,.25,.16,.3,.12,.1)[$k]; $item.NormalDepth=@(.14,.06,.16,.23,.42,.18,.8)[$k] }
+    if ($Dining) { $item.DefaultSize=@(1.8,1.8,1.2,.6,1.6,.5,.4)[$k]; $item.NormalDepth=@(.5,.8,.15,.1,.05,.1,.25)[$k] }
     foreach ($kind in 'Color','Normal','Roughness') {
         $file = "$($ids[$k])_$kind.png"
         $item[$kind]=$file
