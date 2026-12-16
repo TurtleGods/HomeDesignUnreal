@@ -5,12 +5,15 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 
 release = Path(__file__).resolve().parents[1]/"Saved/Release"
-version = "1.2.0"
+# The two packs are versioned separately: new objects that reuse existing finishes
+# only raise the model pack.
+versions = dict(Models="1.5.0", Materials="1.2.0")
 parts = ("TV", "Living", "Window", "Lighting", "Sofa", "Dining")
 
 
 def combine(surfaces, inputs):
     label = "Materials" if surfaces else "Models"
+    version = versions[label]
     if surfaces:
         key = "Materials"
         catalog = dict(Format="homeform-material-pack-v1", Id="homeform-b03-surfaces",
@@ -24,7 +27,7 @@ def combine(surfaces, inputs):
         src = ("Surfaces" if part=="TV" else part+"-Surfaces") if surfaces else part
         if surfaces and part=="Sofa":
             src = "Weave"
-        rev = {"TV":"1.0.1", "Dining":"1.2.0"}.get(src, "1.0.0")
+        rev = {"TV":"1.0.1", "Dining":"1.5.0"}.get(src, "1.0.0")
         with ZipFile(inputs/f"Homeform-B03-{src}-{rev}.zip") as z:
             for entry in json.loads(z.read("catalog.json"))[key]:
                 hashes = entry["Sha256"] if surfaces else {entry["file"]:entry["sha256"]}
@@ -53,7 +56,7 @@ def combine(surfaces, inputs):
                     entry["properties"]["type"]="tvstand"
                 catalog[key].append(entry)
     ids = [m["Id" if surfaces else "id"] for m in catalog[key]]
-    assert len(ids)==len(set(ids))==(30 if surfaces else 27)
+    assert len(ids)==len(set(ids))==(30 if surfaces else 36)
     target = release/f"Homeform-B03-{label}-{version}.zip"
     with ZipFile(target,"w",ZIP_STORED if surfaces else ZIP_DEFLATED) as z:
         z.writestr("catalog.json",json.dumps(catalog,ensure_ascii=False,indent=2).encode())
@@ -94,4 +97,8 @@ if __name__=="__main__":
                 subprocess.run([sys.executable,str(scripts/f"build_b03_{part.lower()}.py")],check=True)
             inputs=root/"Saved/Release"
         combine(False,inputs)
-        combine(True,inputs)
+        # A released ZIP is never rewritten: its checksum is already published.
+        if (release/f"Homeform-B03-Materials-{versions['Materials']}.zip").exists():
+            print("Materials",versions["Materials"],"already built, left untouched")
+        else:
+            combine(True,inputs)

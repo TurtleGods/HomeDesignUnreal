@@ -5,7 +5,7 @@ Sizes are estimated from the reference renders (door height 210); adjust them in
 from math import sin, cos, tau, radians, hypot
 from b03_model import Model, Pack, panel, face, saved
 
-pack = Pack("b03-dining","1.2.0","餐廚中島區")
+pack = Pack("b03-dining","1.5.0","餐廚中島區")
 tiles = dict(whitewash=1.8,oak=1.8,stone=1.2,terrazzo=.6,marble=1.6,black=.5,leather=.4)
 
 
@@ -232,4 +232,320 @@ for i,(p,n,(u,v)) in enumerate(posts):           # grain runs down the legs
     posts[i]=(p,n,(v,u))
 save(bench,"bench","布面雙人長板凳",kind="sofa",seat_height_ratio=.98,
      seat_back_ratio=-.5,seat_depth_ratio=1,seat_width_ratio=.95)
+
+
+def poly(group,points,want):
+    # Convex polygon wound so that its normal follows `want`.
+    a,b,c=points[:3]
+    x,y,z=(v-u for u,v in zip(a,b))
+    l,m,n=(v-u for u,v in zip(a,c))
+    if sum(p*q for p,q in zip((y*n-z*m,z*l-x*n,x*m-y*l),want))<0:
+        points=points[::-1]
+    temp=[]
+    for b,c in zip(points[1:],points[2:]):
+        face(temp,points[0],b,c)
+    scale=1.8/group_tiles[id(group)]
+    group.extend((p,n,((u-.5)*scale,(v-.5)*scale)) for p,n,(u,v) in temp)
+
+
+def plate(group,outline,y,h):
+    # Horizontal board with an arbitrary convex outline of (x, z) points.
+    cx,cz=[sum(axis)/len(outline) for axis in zip(*outline)]
+    poly(group,[(x,y+h,z) for x,z in outline],(0,1,0))
+    poly(group,[(x,y,z) for x,z in outline],(0,-1,0))
+    for (x,z),(u,w) in zip(outline,outline[1:]+outline[:1]):
+        poly(group,[(x,y,z),(u,y,w),(u,y+h,w),(x,y+h,z)],((x+u)/2-cx,0,(z+w)/2-cz))
+
+
+def span(group,x0,x1,y0,y1,z0,z1,upright=False,r=.2):
+    board(group,(x0+x1)/2,y0,(z0+z1)/2,x1-x0,y1-y0,z1-z0,r,upright)
+
+
+# Sideboard wall beside the dining table, 242 wide: tall pantry on the left, then a counter
+# with drawers and doors under wall cabinets that end in open shelves and a rounded corner.
+# Every finish is an existing one; the splashback uses the TV set's warm white lacquer.
+wall=Model(pack)
+oak=finish(wall,"橡木門片、檯面與櫃體","oak",.46)
+grey=finish(wall,"淺灰石紋門片與層板","stone",.42)
+white=finish(wall,"洗白木櫃體與開放格框","whitewash",.5)
+wall.target=type("TvMaps",(),dict(maps=saved/"Materials/b03-tv"))
+tile=wall.material("暖白直條壁磚",(1,1,1),.38,"lacquer")
+wall.target=pack
+group_tiles[id(tile)]=1.8
+L,S,R,TOP,BACK=-121,-49,121,221,-30          # left edge, pantry/counter seam, right edge
+span(white,L,R,0,TOP,BACK,BACK+1.8,True)
+# Pantry, 72 wide and 60 deep, two full-height doors.
+for x in (L,S-1.8):
+    span(oak,x,x+1.8,0,TOP,BACK+1.8,28.2,True)
+span(white,L+1.8,S-1.8,TOP-1.8,TOP,BACK+1.8,28.2)
+span(oak,L+1.8,S-1.8,0,7,24,26)
+span(oak,L+1.8,S-1.8,7,TOP-2,26.4,27.4)
+for x in (L,L+36):
+    span(oak,x+.2,x+35.8,7.3,TOP-.3,28.2,30,True)
+# Counter run, 170 wide and 55 deep.
+span(oak,R-1.8,R,0,87,BACK+1.8,23.2,True)
+span(oak,S,R-1.8,0,7,19,21)
+span(oak,S,R-1.8,7,86.5,21.4,22.4)
+span(oak,S,R,87,91,BACK+1.8,27,r=.5)
+for i in range(4):
+    span(oak,S+34*i+.2,S+34*i+33.8,7.3,70,23.2,25,True)
+span(oak,S+136.2,R-.2,7.3,86.6,23.2,25,True)
+for i in range(2):
+    span(grey,S+68*i+.2,S+68*i+67.8,70.5,86.6,23.2,25)
+# Wall cabinets, 35 deep: three doors, an open column, then the rounded open corner.
+LOW,DOORS,OPEN,CORNER=139,S+99,S+131,S+159
+span(white,S,DOORS,LOW,LOW+1.8,BACK+1.8,3.2)
+span(white,S,DOORS,TOP-1.8,TOP,BACK+1.8,3.2)
+for i in range(3):
+    span(grey,S+33*i+.2,S+33*i+32.8,LOW+.3,TOP-.3,3.2,5,True)
+for x in (DOORS,OPEN-1.8):
+    span(white,x,x+1.8,LOW,TOP,BACK+1.8,5,True)
+for y in (LOW,165.5,192.5,TOP-1.8):
+    span(white,DOORS+1.8,OPEN-1.8,y,y+1.8,BACK+1.8,5 if y in (LOW,TOP-1.8) else 4)
+    radius=CORNER-OPEN
+    plate(grey,[(OPEN,BACK+1.8),(CORNER,BACK+1.8)]+
+          [(OPEN+radius*cos(i*tau/96),5-radius+radius*sin(i*tau/96)) for i in range(25)],y,1.8)
+span(grey,DOORS+1.8,CORNER,LOW,TOP,BACK+1.8,BACK+2.6)
+# Splashback: a flat field with three courses of raised vertical tiles.
+span(tile,S,R,91,LOW,BACK+1.8,BACK+2.4,r=.05)
+pitch=(R-S)/63
+for row in range(3):
+    y0,y1=91+16*row+.15,91+16*row+15.85
+    for i in range(63):
+        x0,x1=S+pitch*i+.15,S+pitch*(i+1)-.15
+        z0,z1=BACK+2.4,BACK+3.2
+        poly(tile,[(x0,y0,z1),(x1,y0,z1),(x1,y1,z1),(x0,y1,z1)],(0,0,1))
+        poly(tile,[(x0,y0,z0),(x0,y0,z1),(x0,y1,z1),(x0,y1,z0)],(-1,0,0))
+        poly(tile,[(x1,y0,z0),(x1,y0,z1),(x1,y1,z1),(x1,y1,z0)],(1,0,0))
+        poly(tile,[(x0,y1,z0),(x1,y1,z0),(x1,y1,z1),(x0,y1,z1)],(0,1,0))
+        poly(tile,[(x0,y0,z0),(x1,y0,z0),(x1,y0,z1),(x0,y0,z1)],(0,-1,0))
+save(wall,"sideboard-wall","餐邊系統櫃（高櫃＋檯面＋吊櫃）",kind="storage")
+
+
+def borrow(model,name,key,rough,part,metal=0):
+    # A finish baked for another B03 part, so no new material is needed.
+    model.target=type("Maps",(),dict(maps=saved/"Materials"/("b03-"+part)))
+    group=model.material(name,(1,1,1),rough,key,metal)
+    model.target=pack
+    group_tiles[id(group)]=1.8
+    return group
+
+
+def plain(model,name,color,rough,metal=0):
+    group=model.material(name,color,rough,metal=metal)
+    group_tiles[id(group)]=1.8
+    return group
+
+
+def prism(group,profile,x0,x1):
+    # Convex (z, y) side profile extruded along X.
+    cz,cy=[sum(axis)/len(profile) for axis in zip(*profile)]
+    poly(group,[(x1,y,z) for z,y in profile],(1,0,0))
+    poly(group,[(x0,y,z) for z,y in profile],(-1,0,0))
+    for (z,y),(w,v) in zip(profile,profile[1:]+profile[:1]):
+        poly(group,[(x0,y,z),(x1,y,z),(x1,v,w),(x0,v,w)],(0,(y+v)/2-cy,(z+w)/2-cz))
+
+
+def lathe(group,x,z,profile,n=32):
+    temp=[]
+    group_tiles[id(temp)]=1.8
+    turn(temp,profile,n=n)
+    group.extend(((a+x/100,b,c+z/100),normal,uv) for (a,b,c),normal,uv in temp)
+
+
+# Kitchen run, 225 wide: sink cabinet, an empty 60 cm bay for the dishwasher, two drawers
+# and a door. It stands right of the 60 cm fridge space. The basin is part of the worktop
+# because objects cannot cut into one another.
+base=Model(pack)
+white=borrow(base,"暖白烤漆櫃體與門片","lacquer",.38,"tv")
+top=borrow(base,"暖白檯面","lacquer",.3,"tv")
+steel=plain(base,"不鏽鋼水槽與龍頭",(.72,.73,.74),.28,.9)
+L,R,BACK,FRONT,H=-112.5,112.5,-30,28.2,83
+BAY=(L+60,L+120)                              # dishwasher bay, left open
+span(white,L,BAY[0],0,H,BACK,BACK+1.8)
+span(white,BAY[1],R,0,H,BACK,BACK+1.8)
+for x0,x1 in ((L,BAY[0]),(BAY[1],R)):
+    for x in (x0,x1-1.8):
+        span(white,x,x+1.8,0,H,BACK+1.8,FRONT-1.8)
+    span(white,x0+1.8,x1-1.8,0,8,FRONT-6,FRONT-4)        # plinth
+    span(white,x0+1.8,x1-1.8,8,9.8,BACK+1.8,FRONT-1.8)   # floor
+    span(white,x0+1.8,x1-1.8,8,H,FRONT-3.4,FRONT-2.4)    # behind the door gaps
+span(white,L+.2,BAY[0]-.2,8.5,H-.5,FRONT-1.8,FRONT)
+for y0,y1 in ((8.5,45.3),(45.7,H-.5)):
+    span(white,BAY[1]+.2,BAY[1]+59.8,y0,y1,FRONT-1.8,FRONT)
+span(white,BAY[1]+60.2,R-.2,8.5,H-.5,FRONT-1.8,FRONT)
+# Worktop in four pieces around the basin opening.
+SINK=(L+5,L+55,-17,21)                        # x0, x1, z0, z1
+span(top,L,SINK[0],H,H+3,BACK,30,r=.05)
+span(top,SINK[1],R,H,H+3,BACK,30,r=.05)
+span(top,SINK[0],SINK[1],H,H+3,BACK,SINK[2],r=.05)
+span(top,SINK[0],SINK[1],H,H+3,SINK[3],30,r=.05)
+x0,x1,z0,z1=SINK
+span(steel,x0,x1,H-17,H-16.2,z0,z1,r=.05)
+for a,b in ((x0,x0+.8),(x1-.8,x1)):
+    span(steel,a,b,H-16.2,H+3.1,z0,z1,r=.05)
+for a,b in ((z0,z0+.8),(z1-.8,z1)):
+    span(steel,x0+.8,x1-.8,H-16.2,H+3.1,a,b,r=.05)
+lathe(steel,(x0+x1)/2,(z0+z1)/2,[(2.6,H-16.2),(2.6,H-16)],16)
+lathe(steel,x0+12,-23.5,[(2.4,H+3),(2.4,H+4),(1.5,H+5),(1.5,H+31),(1.2,H+31.6)],20)
+span(steel,x0+10.9,x0+13.1,H+28,H+30.2,-23.5,-4,r=1)
+span(steel,x0+14,x0+19,H+9,H+10.4,-24.2,-22.8,r=.6)
+save(base,"kitchen-base","廚房下櫃（含水槽，洗碗機位留空）",kind="cabinet")
+
+# Wall cabinets. Not a "cabinet" type on purpose: things placed below must not land on top.
+upper=Model(pack)
+white=borrow(upper,"暖白烤漆櫃體與門片","lacquer",.38,"tv")
+span(white,-60,60,0,75,-17.5,-15.7)
+for x in (-60,58.2):
+    span(white,x,x+1.8,0,75,-15.7,15.7)
+for y in (0,73.2):
+    span(white,-58.2,58.2,y,y+1.8,-15.7,15.7)
+span(white,-58.2,58.2,1.8,73.2,14.3,15.3)
+for x in (-60,0):
+    span(white,x+.2,x+59.8,.3,74.7,15.7,17.5)
+save(upper,"kitchen-wall","廚房吊櫃（雙門）",elevation=142,category="kitchen")
+
+# Three-burner gas hob that sits on the worktop.
+hob=Model(pack)
+glass=plain(hob,"黑色玻璃面板",(.012,.012,.013),.08)
+iron=plain(hob,"鑄鐵爐架",(.03,.03,.032),.7,.4)
+caps=plain(hob,"爐頭",(.07,.07,.075),.5,.6)
+knobs=plain(hob,"旋鈕",(.5,.5,.52),.3,.9)
+span(glass,-43,43,0,.8,-22.5,22.5,r=.3)
+for x,z,k in ((-27,-2,1),(27,-2,1),(0,-8,.72)):
+    lathe(caps,x,z,[(5*k,.8),(5*k,1.7),(3.6*k,2.4)])
+    arm=10.5*k
+    for a,b in ((-arm,-arm+1),(arm-1,arm)):
+        span(iron,x+a,x+b,.8,3.6,z-arm,z+arm,r=.3)
+        span(iron,x-arm+1,x+arm-1,2.6,3.6,z+a,z+b,r=.3)
+    span(iron,x-arm+1,x-3.6*k,2.6,3.6,z-.5,z+.5,r=.3)
+    span(iron,x+3.6*k,x+arm-1,2.6,3.6,z-.5,z+.5,r=.3)
+for x in (-9,0,9):
+    lathe(knobs,x,17,[(1.9,.8),(1.9,2.6),(1.6,2.9)],20)
+save(hob,"cooktop","三口玻璃瓦斯爐",kind="cooktop",category="kitchen",rests_on_surfaces=True,elevation=86)
+
+# Slanted glass range hood, wall mounted above the hob.
+hood=Model(pack)
+body=borrow(hood,"暖白機身與風管罩","lacquer",.38,"tv")
+panel_=plain(hood,"黑色斜面玻璃",(.012,.012,.013),.07)
+prism(body,[(0,0),(38,0),(40,5),(40,12),(13,50),(0,50)],-45,45)
+prism(panel_,[(40.4,11.4),(41.6,12.3),(14.2,51),(13,50.1)],-46,46)
+span(body,-28.5,28.5,50,75,0,30)
+save(hood,"hood","斜面玻璃抽油煙機",elevation=142,category="kitchen")
+
+# Entrance shoe cabinet, 102 x 240 x 40: doors above and below a lit display niche,
+# a narrow fixed panel on the right and a recessed pale plinth.
+shoe=Model(pack)
+oak=finish(shoe,"橡木門片與櫃體","oak",.46)
+grey=finish(shoe,"淺灰石紋展示格背板","stone",.42)
+kick=finish(shoe,"洗白木踢腳","whitewash",.5)
+rim=borrow(shoe,"暖白展示格框","lacquer",.38,"tv")
+glow=plain(shoe,"展示格燈條",(1,.95,.85),.3)
+shoe.doc["materials"][-1]["emissiveFactor"]=[1,.8,.55]
+L,R,SEAM,H,KICK,N0,N1=-51,51,31,240,15,97,148     # SEAM: doors end, fixed panel begins
+span(kick,L,R,0,KICK,-20,15)
+span(oak,L,R,KICK,H,-20,-18.2,True)
+for x in (L,R-1.8):
+    span(oak,x,x+1.8,KICK,H,-18.2,18.2,True)
+for y in (KICK,H-1.8):
+    span(oak,L+1.8,R-1.8,y,y+1.8,-18.2,18.2)
+span(oak,SEAM+.2,R-.2,KICK+.3,H-.3,18.2,20,True)
+for y0,y1 in ((KICK,N0),(N1,H)):
+    span(oak,L+1.8,SEAM,y0+1.8,y1,16.8,17.8)
+    for x in (L,L+41):
+        span(oak,x+.2,x+40.8,y0+.3,y1-.2,18.2,20,True)
+for y in (N0,N1-2.5):
+    span(rim,L+1.8,SEAM,y,y+2.5,-16,20)
+for x in (L+1.8,SEAM-2.5):
+    span(rim,x,x+2.5,N0+2.5,N1-2.5,-16,20,True)
+span(grey,L+4.3,SEAM-2.5,N0+2.5,N1-2.5,-16,-15.2)
+span(glow,-22,2,N1-3.1,N1-2.5,6,8,r=.2)
+save(shoe,"shoe-cabinet","玄關鞋櫃（展示格＋四門）",kind="storage",
+     light=dict(enabled=True,kind="spot",lumens=260,range_m=1.2,color_temperature_kelvin=3000,
+                spot_angle_degrees=70,position_ratio=[-.1,(N1-4)/H,.15],aim=[0,-1,0]))
+
+# Slatted screen that closes the end of the shoe cabinet.
+screen=Model(pack)
+slats=finish(screen,"橡木格柵","oak",.46)
+rails=finish(screen,"橡木橫板","oak",.46)
+for i in range(14):
+    span(slats,-27+4*i,-25+4*i,0,240,0,3,True,r=.3)
+for y in (0,46,92,138,184,230):
+    span(rails,-27,27,y,y+10,-2,0)
+save(screen,"slat-screen","橡木直條格柵屏風",kind="object")
+
+# Tall cabinet between the entrance door and the fridge space.
+tall=Model(pack)
+white=finish(tall,"洗白木門片與櫃體","whitewash",.5)
+W,D,H=65,60,235
+span(white,-W/2,W/2,0,H,-D/2,-D/2+1.8,True)
+for x in (-W/2,W/2-1.8):
+    span(white,x,x+1.8,0,H,-D/2+1.8,D/2-1.8,True)
+span(white,-W/2+1.8,W/2-1.8,H-1.8,H,-D/2+1.8,D/2-1.8)
+span(white,-W/2+1.8,W/2-1.8,0,8,D/2-6,D/2-4)
+span(white,-W/2+1.8,W/2-1.8,8,H-1.8,D/2-3.4,D/2-2.4)
+for x in (-W/2,0):
+    span(white,x+.2,x+W/2-.2,8.5,H-.3,D/2-1.8,D/2,True)
+save(tall,"entry-tall","門邊洗白高櫃（雙門）",kind="storage")
+
+
+def clipped(points,x0,x1,z0,z1):
+    # Convex (x, z) outline cut to a rectangle; empty when nothing useful is left.
+    for axis,limit,keep in ((0,x0,1),(0,x1,-1),(1,z0,1),(1,z1,-1)):
+        out=[]
+        for a,b in zip(points,points[1:]+points[:1]):
+            inside=(a[axis]-limit)*keep>=0
+            if inside:
+                out.append(a)
+            if inside!=((b[axis]-limit)*keep>=0):
+                t=(limit-a[axis])/(b[axis]-a[axis])
+                out.append(tuple(u+(v-u)*t for u,v in zip(a,b)))
+        points=[p for i,p in enumerate(out) if hypot(p[0]-out[i-1][0],p[1]-out[i-1][1])>.05]
+        if len(points)<3:
+            return []
+    area=sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(points,points[1:]+points[:1]))/2
+    return points if abs(area)>1 else []
+
+
+def shrunk(points,gap):
+    cx,cz=[sum(axis)/len(points) for axis in zip(*points)]
+    return [(x+(cx-x)*gap/hypot(cx-x,cz-z),z+(cz-z)*gap/hypot(cx-x,cz-z)) for x,z in points]
+
+
+# Hexagon floor for the entrance, about 143 x 200, laid like a rug. Three edges are straight for
+# the walls; the +X edge steps in and out where it meets the white floor tiles.
+import random
+floor=Model(pack)
+shades=[finish(floor,"淺灰石紋磚","stone",.42)]
+for label,tint in (("中灰磚",(.56,.56,.56)),("米色磚",(.86,.77,.64)),("深灰磚",(.17,.17,.18))):
+    shades.append(floor.material(label,tint,.45,"stone"))
+    group_tiles[id(shades[-1])]=1.2
+grout=plain(floor,"填縫",(.5,.49,.47),.9)
+rng=random.Random(315)
+W,D,SIDE=140,200,11
+row=SIDE*3**.5
+for column in range(-1,int(W/(1.5*SIDE))+2):
+    for line in range(-1,int(D/row)+2):
+        x=-W/2+column*1.5*SIDE
+        z=-D/2+(line+.5*(column%2))*row
+        # Only the outermost column has gaps, so no tile is left on its own.
+        if x>W/2+1 or (x>W/2-1.2*SIDE and rng.random()<.5):
+            continue
+        corners=[(x+SIDE*cos(i*tau/6),z+SIDE*sin(i*tau/6)) for i in range(6)]
+        pieces=[]
+        pick=rng.random()
+        if pick<.17:                               # three rhombi read as a cube
+            for i,shade in zip((0,2,4),(3,1,0)):
+                pieces.append((shade,shrunk([(x,z),corners[i],corners[i+1],corners[(i+2)%6]],.22)))
+        else:
+            shade=0 if pick<.68 else 1 if pick<.82 else 2 if pick<.91 else 3
+            pieces.append((shade,shrunk(corners,.25)))
+        outline=clipped(corners,-W/2,W,-D/2,D/2)
+        if outline:
+            plate(grout,outline,0,.55)
+        for shade,points in pieces:
+            points=clipped(points,-W/2,W,-D/2,D/2)
+            if points:
+                plate(shades[shade],points,.5,.3)
+save(floor,"hex-floor","玄關六角拼花地磚",kind="rug")
 pack.write("Dining")
