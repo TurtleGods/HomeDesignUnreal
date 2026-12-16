@@ -371,7 +371,7 @@ void SHomeformPanel::Rebuild()
         AddTiles(Tiles);
     };
 
-    Simple(TEXT("結構"), { { TEXT("floorzone"), TEXT("地板區域") }, { TEXT("ceilingpanel"), TEXT("天花板") }, { TEXT("wall"), TEXT("牆") }, { TEXT("column"), TEXT("柱子") }, { TEXT("doorway"), TEXT("門") }, { TEXT("slidingdoor"), TEXT("拉門") }, { TEXT("windowwall"), TEXT("窗") } });
+    Simple(TEXT("結構"), { { TEXT("floorzone"), TEXT("地板區域") }, { TEXT("ceilingpanel"), TEXT("天花板") }, { TEXT("wall"), TEXT("牆") }, { TEXT("column"), TEXT("柱子") }, { TEXT("beam"), TEXT("橫樑") }, { TEXT("doorway"), TEXT("門") }, { TEXT("slidingdoor"), TEXT("拉門") }, { TEXT("windowwall"), TEXT("窗") } });
 
     bool bFurnitureHeading = false;
     const FPiece Furniture[] = { { TEXT("chair"), TEXT("椅子") }, { TEXT("sofa"), TEXT("沙發") }, { TEXT("bed"), TEXT("床") }, { TEXT("table"), TEXT("桌子") }, { TEXT("shelf"), TEXT("架子") } };

@@ -10,9 +10,9 @@ namespace
 {
 using D = FHomeformDocument;
 bool IsWallLike(const FString& Kind)
-{ return Kind == TEXT("wall") || Kind == TEXT("column") || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor"); }
+{ return Kind == TEXT("wall") || Kind == TEXT("beam") || Kind == TEXT("column") || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor"); }
 bool Resizable(const FString& Kind)
-{ return Kind == TEXT("floorzone") || Kind == TEXT("wall") || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor"); }
+{ return Kind == TEXT("floorzone") || Kind == TEXT("column") || Kind == TEXT("wall") || Kind == TEXT("beam") || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor"); }
 }
 
 // Each floor area is a room. A piece belongs to the floor it stands on unless its RoomId says otherwise.
@@ -149,6 +149,7 @@ void AB09Walker::ResizeHandles(TArray<FHomeHandle>& Out) const
     for (const int32 Axis : { 0, Target.bWall && View != EHomeView::Plan ? 2 : 1 })
         for (const int32 Sign : { -1, 1 })
         {
+            if (Axis == 2 && Sign > 0 && D::String(SelectedItem(), TEXT("Kind")) == TEXT("beam")) continue;
             const FVector Direction = ResizeAxis(Target, Axis) * Sign;
             FVector2D Edge, Ahead;
             if (!ScreenOf(Target.Centre + Direction * Target.Size[Axis] / 2, Edge) || !ScreenOf(Target.Centre + Direction * 50, Ahead)) continue;
@@ -193,7 +194,9 @@ void AB09Walker::TickResize()
     if (!bResizing || !ResizeParameter(Resizing.Centre, Axis, Current)) return;
     const auto Item = Resizing.Id.IsEmpty() ? nullptr : World->Document.Find(Resizing.Id);
     double Minimum = Resizing.Axis == 1 && Resizing.bWall ? 4 : 10, Maximum = Resizing.Axis == 2 ? 800 : 2000;
-    if (Item && D::String(Item, TEXT("Kind")) != TEXT("wall") && Resizing.bWall)
+    const FString Kind = D::String(Item, TEXT("Kind"));
+    if (Kind == TEXT("beam") && Resizing.Axis == 2) Maximum = World->RoomHeight() * 100;
+    if (Kind == TEXT("windowwall") || Kind == TEXT("doorway") || Kind == TEXT("slidingdoor"))
     {
         // An opening always keeps some wall around it.
         if (Resizing.Axis == 0) Minimum = FMath::Max(32.0, D::Number(Item, TEXT("OpeningWidth"), .9) * 100 + 2);
@@ -209,6 +212,7 @@ void AB09Walker::TickResize()
     {
         Item->SetNumberField(Resizing.Axis == 0 ? TEXT("Width") : Resizing.Axis == 1 ? TEXT("Depth") : TEXT("Height"), Length / 100);
         Item->SetNumberField(TEXT("X"), Position.X / 100); Item->SetNumberField(TEXT("Z"), Position.Y / 100); Item->SetNumberField(TEXT("Y"), FMath::Max(0.0, Position.Z / 100));
+        World->Document.AnchorBeam(Item);
         World->SyncItem(Resizing.Id);
     }
     else if (const auto Room = World->Document.Room())
@@ -232,17 +236,25 @@ void AB09Walker::EndResize()
 FString AB09Walker::PickAt(const FVector& Origin, const FVector& Direction) const
 {
     FCollisionQueryParams Query; Query.bTraceComplex = true; Query.AddIgnoredActor(this);
-    FString Frozen;
+    FString Frozen, Beam;
     for (int32 Pass = 0; Pass < 12; ++Pass)
     {
         FHitResult Hit;
         if (!GetWorld()->LineTraceSingleByChannel(Hit, Origin, Origin + Direction * 100000, ECC_Visibility, Query)) break;
         const FString Id = World->IdOf(Hit.GetActor());
         const auto Item = World->Document.Find(Id);
-        if (Item && !World->Document.IsLocked(Item)) return Id;
+        if (Item && !World->Document.IsLocked(Item))
+        {
+            if (View == EHomeView::Plan && D::String(Item, TEXT("Kind")) == TEXT("beam") && Id != SelectedId())
+            {
+                if (Beam.IsEmpty()) Beam = Id;
+            }
+            else if (!Beam.IsEmpty() && D::IsStructure(Item)) return Beam;
+            else return Id;
+        }
         if (Item && Frozen.IsEmpty()) Frozen = Id;
         if (!Hit.GetActor()) break;
         Query.AddIgnoredActor(Hit.GetActor());
     }
-    return Frozen;
+    return Beam.IsEmpty() ? Frozen : Beam;
 }

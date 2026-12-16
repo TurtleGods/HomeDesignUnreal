@@ -93,6 +93,7 @@ bool FHomeformDocument::LoadJson(const FString& Json)
     auto Parsed = ReadObject(Json);
     if (!Validate(Parsed)) return false;
     Root = Parsed;
+    for (const auto& Value : Items()) AnchorBeam(Value->AsObject());
     if (!Root->HasField(TEXT("StructuresLocked"))) Root->SetBoolField(TEXT("StructuresLocked"), true);
     UndoStates.Reset(); RedoStates.Reset(); PendingChange.Reset(); SelectedId.Reset();
     SavedState = Serialize(); Status = TEXT("已載入專案。");
@@ -117,7 +118,7 @@ bool FHomeformDocument::Save(const FString& Filename)
 bool FHomeformDocument::IsStructure(const TSharedPtr<FJsonObject>& Item)
 {
     const FString Kind = String(Item, TEXT("Kind"));
-    return Kind == TEXT("wall") || Kind == TEXT("column") || Kind == TEXT("floorzone") || Kind == TEXT("ceilingpanel")
+    return Kind == TEXT("wall") || Kind == TEXT("column") || Kind == TEXT("beam") || Kind == TEXT("floorzone") || Kind == TEXT("ceilingpanel")
         || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor");
 }
 bool FHomeformDocument::StructuresLocked() const { return Boolean(Root, TEXT("StructuresLocked"), true); }
@@ -166,7 +167,7 @@ bool FHomeformDocument::SetNumber(const FString& Id, const FString& Field, doubl
     if (!FMath::IsFinite(Value) || FMath::Abs(Value) > 10000 || !Editable(Id, Item)) return false;
     if ((Field == TEXT("Width") || Field == TEXT("Depth") || Field == TEXT("Height")) && (Value < .005 || Value > 100))
     { Status = TEXT("尺寸必須介於 0.005 與 100 公尺。"); return false; }
-    BeginChange(); Item->SetNumberField(Field, Value); return CommitChange();
+    BeginChange(); Item->SetNumberField(Field, Value); AnchorBeam(Item); return CommitChange();
 }
 bool FHomeformDocument::SetString(const FString& Id, const FString& Field, const FString& Value)
 {
@@ -189,7 +190,9 @@ bool FHomeformDocument::Edit(const FString& Id, TFunctionRef<void(const TSharedP
 {
     TSharedPtr<FJsonObject> Target = Root;
     if (!Root || (!Id.IsEmpty() && !Editable(Id, Target))) return false;
-    BeginChange(); Change(Target); return CommitChange();
+    BeginChange(); Change(Target);
+    if (!Id.IsEmpty()) AnchorBeam(Target);
+    return CommitChange();
 }
 TSharedPtr<FJsonObject> FHomeformDocument::Child(const TSharedPtr<FJsonObject>& Parent, const FString& Name, bool bCreate)
 {
@@ -223,6 +226,15 @@ bool FHomeformDocument::SetRoomString(const FString& Field, const FString& Value
     if (!Target || String(Target, Field) == Value) return false;
     BeginChange(); Target->SetStringField(Field, Value); return CommitChange();
 }
+void FHomeformDocument::AnchorBeam(const TSharedPtr<FJsonObject>& Item) const
+{
+    if (String(Item, TEXT("Kind")) != TEXT("beam")) return;
+    const double Ceiling = FMath::Max(.005, Number(Room(), TEXT("Height"), 3.3));
+    const double Drop = FMath::Clamp(Number(Item, TEXT("Height"), .4), .005, Ceiling);
+    Item->SetNumberField(TEXT("Height"), Drop);
+    Item->SetNumberField(TEXT("Y"), Ceiling - Drop);
+}
+
 bool FHomeformDocument::SetRoomHeight(double Metres)
 {
     const auto Target = Room();
@@ -235,6 +247,7 @@ bool FHomeformDocument::SetRoomHeight(double Metres)
     {
         const auto Item = Value->AsObject();
         const FString Kind = String(Item, TEXT("Kind"));
+        AnchorBeam(Item);
         const bool bWall = Kind == TEXT("wall") || Kind == TEXT("column") || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor");
         if (bWall && FMath::Abs(Number(Item, TEXT("Height")) - Old) < .005 && FMath::Abs(Number(Item, TEXT("Y"))) < .005) Item->SetNumberField(TEXT("Height"), Metres);
     }
@@ -246,13 +259,14 @@ bool FHomeformDocument::SetPosition(const FString& Id, const FVector& Position)
     // Caller wraps a drag in BeginChange/CommitChange, producing one undo step.
     Item->SetNumberField(TEXT("X"), Position.X / 100);
     Item->SetNumberField(TEXT("Z"), Position.Y / 100);
-    Item->SetNumberField(TEXT("Y"), Position.Z / 100);
+    if (String(Item, TEXT("Kind")) != TEXT("beam")) Item->SetNumberField(TEXT("Y"), Position.Z / 100);
     return true;
 }
 FString FHomeformDocument::Add(const TSharedPtr<FJsonObject>& Source)
 {
     if (!Root || !Source) return TEXT("");
     const auto Item = Clone(Source);
+    AnchorBeam(Item);
     const FString Id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Item->SetStringField(TEXT("Id"), Id);
     BeginChange();

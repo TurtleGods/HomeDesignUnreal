@@ -1,11 +1,9 @@
 #include "HomeformWorld.h"
 #include "HomeDesignItem.h"
 
-namespace
-{
 // Subtract an axis-aligned intersection in wall-local cm. Keep at most
 // two slabs per axis, shrinking the remaining core after each pair.
-bool CutWall(TArray<FHomeformBox>& Parts, const FBox& Cutter)
+bool AHomeformWorld::CutWall(TArray<FHomeformBox>& Parts, const FBox& Cutter)
 {
     bool bCut = false;
     for (int32 I = Parts.Num() - 1; I >= 0; --I)
@@ -35,7 +33,6 @@ bool CutWall(TArray<FHomeformBox>& Parts, const FBox& Cutter)
     }
     return bCut;
 }
-}
 
 void AHomeformWorld::SyncWallJoints()
 {
@@ -46,7 +43,7 @@ void AHomeformWorld::SyncWallJoints()
     {
         const auto Item = Value->AsObject();
         const FString Kind = D::String(Item, TEXT("Kind"));
-        if (Kind != TEXT("wall") && Kind != TEXT("windowwall") && Kind != TEXT("doorway") && Kind != TEXT("slidingdoor")) continue;
+        if (Kind != TEXT("column") && Kind != TEXT("beam") && Kind != TEXT("wall") && Kind != TEXT("windowwall") && Kind != TEXT("doorway") && Kind != TEXT("slidingdoor")) continue;
         const FString Id = D::String(Item, TEXT("Id"));
         Seen.Add(Id);
         const FVector Pos = AHomeDesignItem::PositionOf(Item), Size = AHomeDesignItem::SizeOf(Item);
@@ -69,7 +66,13 @@ void AHomeformWorld::SyncWallJoints()
         if (!Seen.Contains(It.Key())) { Dirty.Add(It.Value().Bounds); It.RemoveCurrent(); }
     if (Dirty.IsEmpty()) return;
 
-    // Opening-bearing walls own their entire envelope, including the void.
+    // Keep columns intact. Opening-bearing walls reserve their void before beams and plain walls.
+    auto Priority = [](const FString& Kind)
+    {
+        if (Kind == TEXT("column")) return 3;
+        if (Kind == TEXT("beam")) return 1;
+        return Kind == TEXT("wall") ? 0 : 2;
+    };
     // Break ties by ID so ordering cannot change after undo or reload.
     Walls.KeySort([](const FString& A, const FString& B) { return A < B; });
     for (auto& Pair : Walls)
@@ -81,8 +84,8 @@ void AHomeformWorld::SyncWallJoints()
         for (const auto& Other : Walls)
         {
             const FWallState& PriorityWall = Other.Value;
-            const bool bPlain = Wall.Kind == TEXT("wall"), bOtherPlain = PriorityWall.Kind == TEXT("wall");
-            if (bPlain != bOtherPlain ? bOtherPlain : !(Other.Key < Pair.Key)) continue;
+            const int32 Rank = Priority(Wall.Kind), OtherRank = Priority(PriorityWall.Kind);
+            if (OtherRank != Rank ? OtherRank < Rank : !(Other.Key < Pair.Key)) continue;
             if (!PriorityWall.Bounds.Intersect(Wall.Bounds)) continue;
             // Only rectangular cuts are exact with the existing cube components.
             if (FMath::Abs(FMath::Sin(2 * (PriorityWall.Angle - Wall.Angle))) > .00001) continue;

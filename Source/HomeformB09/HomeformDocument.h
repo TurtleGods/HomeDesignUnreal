@@ -34,7 +34,8 @@ public:
     TSharedPtr<FJsonObject> Room() const;
     bool SetRoomNumber(const FString& Field, double Value);
     bool SetRoomString(const FString& Field, const FString& Value);
-    // Full-height walls and columns follow the ceiling.
+    // A beam keeps its top flush with the room ceiling.
+    void AnchorBeam(const TSharedPtr<FJsonObject>& Item) const;
     bool SetRoomHeight(double Metres);
     bool SetPosition(const FString& Id, const FVector& WorldPosition);
     FString Add(const TSharedPtr<FJsonObject>& Item);

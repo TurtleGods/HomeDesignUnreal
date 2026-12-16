@@ -176,8 +176,20 @@ void SHomeformPanel::RebuildInspector()
     {
         Row(Field(TEXT("寬"), TEXT("Width"), TEXT("cm")));
         Row(Field(TEXT("深"), TEXT("Depth"), TEXT("cm")));
-        Row(Field(TEXT("高"), TEXT("Height"), TEXT("cm")));
-        Row(Field(TEXT("離地"), TEXT("Y"), TEXT("cm")));
+        if (Kind == TEXT("beam"))
+        {
+            Row(Field(TEXT("樑高"), TEXT("Height"), TEXT("cm")));
+            Row(SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelMuted).Text_Lambda([this]()
+            {
+                const auto* W = Owner.Get();
+                return W ? FText::FromString(FString::Printf(TEXT("貼齊天花板 · 樑下淨高 %.1f cm"), W->SelectedValue(TEXT("Y")))) : FText::GetEmpty();
+            }));
+        }
+        else
+        {
+            Row(Field(TEXT("高"), TEXT("Height"), TEXT("cm")));
+            Row(Field(TEXT("離地"), TEXT("Y"), TEXT("cm")));
+        }
     }
     Row(Field(TEXT("旋轉"), TEXT("Rotation"), TEXT("°")));
     Row(Field(TEXT("位置 X"), TEXT("X"), TEXT("cm")));

@@ -140,6 +140,7 @@ private:
     };
     TMap<FString, FWallState> Walls;
     uint64 JointRevision = 0;
+    static bool CutWall(TArray<FHomeformBox>& Parts, const FBox& Cutter);
     void SyncWallJoints();
     void SyncObject(const TSharedPtr<FJsonObject>& Item, bool bInteractive = false);
     void SyncShell();

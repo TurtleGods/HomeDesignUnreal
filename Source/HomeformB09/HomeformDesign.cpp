@@ -478,6 +478,13 @@ bool AB09Walker::UpdatePlacement(const FVector& Location)
             // Small appliances sit on the table or cabinet under the pointer.
             FHitResult Hit;
             FCollisionQueryParams Query; Query.bTraceComplex = true; Query.AddIgnoredActor(this);
+            // A countertop remains usable directly below an overhead beam.
+            for (const auto& Value : World->Document.Items())
+            {
+                const auto Above = Value->AsObject();
+                if (D::String(Above, TEXT("Kind")) == TEXT("beam"))
+                    if (auto* Beam = World->FindActor(D::String(Above, TEXT("Id")))) Query.AddIgnoredActor(Beam);
+            }
             if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(Point.X, Point.Y, Ceiling * 100 - 5), FVector(Point.X, Point.Y, 5), ECC_Visibility, Query))
             {
                 const auto Under = World->Document.Find(World->IdOf(Hit.GetActor()));

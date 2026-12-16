@@ -67,7 +67,7 @@ void AHomeformWorld::BoxesOf(const TSharedPtr<FJsonObject>& Item, double RoomHei
             Out.Add(Ceiling);
         }
     }
-    else if (Kind == TEXT("wall") || Kind == TEXT("column")) Add(0, 0, W, H, Depth, TEXT("Wall"));
+    else if (Kind == TEXT("wall") || Kind == TEXT("column") || Kind == TEXT("beam")) Add(0, 0, W, H, Depth, TEXT("Wall"));
     else if (Kind == TEXT("cabinet")) Add(0, 0, W, H, Depth, TEXT("Cabinet"));
     else if (Kind == TEXT("ceilingpanel")) Add(0, 0, W, H, Depth, TEXT("Ceiling"));
     else if (Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor"))
@@ -244,7 +244,7 @@ void AHomeformWorld::LoadSurfaces(const FString& Filename, const FString& PackKe
 bool AHomeformWorld::HasSurface(const TSharedPtr<FJsonObject>& Item)
 {
     const FString Kind = FHomeformDocument::String(Item, TEXT("Kind"));
-    return Kind == TEXT("floorzone") || Kind == TEXT("wall") || Kind == TEXT("column") || Kind == TEXT("ceilingpanel")
+    return Kind == TEXT("floorzone") || Kind == TEXT("wall") || Kind == TEXT("column") || Kind == TEXT("beam") || Kind == TEXT("ceilingpanel")
         || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor");
 }
 
@@ -323,7 +323,21 @@ void AHomeformWorld::SyncShell()
     using D = FHomeformDocument;
     const auto R = Room();
     if (!HasShell()) { Forget(ShellId()); return; }
-    const FString Signature = D::ToString(R);
+    FString Signature = D::ToString(R);
+    const FVector CentreOffset(D::Number(R, TEXT("CenterX")) * 100, D::Number(R, TEXT("CenterZ")) * 100, 0);
+    const double HalfW = D::Number(R, TEXT("Width"), 5.8) * 50, HalfD = D::Number(R, TEXT("Depth"), 4.4) * 50;
+    TArray<FBox> Cutters;
+    for (const auto& Pair : Walls)
+    {
+        const auto& State = Pair.Value;
+        if (State.Kind != TEXT("column") && State.Kind != TEXT("beam")) continue;
+        if (FMath::Abs(FMath::Sin(2 * State.Angle)) > .00001) continue;
+        const FBox Local = State.Bounds.ShiftBy(-CentreOffset);
+        if (Local.Min.X >= -HalfW + 4 && Local.Min.Y >= -HalfD + 4) continue;
+        if (Local.Max.X <= -HalfW - 4 || Local.Max.Y <= -HalfD - 4 || Local.Min.X >= HalfW || Local.Min.Y >= HalfD) continue;
+        Cutters.Add(Local);
+        Signature += FString::Printf(TEXT("|%.6f,%.6f,%.6f,%.6f,%.6f,%.6f"), Local.Min.X, Local.Min.Y, Local.Min.Z, Local.Max.X, Local.Max.Y, Local.Max.Z);
+    }
     AHomeDesignItem* Actor = Actors.FindRef(ShellId()).Get();
     if (Actor && Signatures.FindRef(ShellId()) == Signature) return;
     if (!Actor) { Actor = GetWorld()->SpawnActor<AHomeDesignItem>(); Actors.Add(ShellId(), Actor); }
@@ -340,6 +354,12 @@ void AHomeformWorld::SyncShell()
         Part.LocalTransform = FTransform(FRotator::ZeroRotator, Centre, Size / 100);
         Dress(Part, Style);
         Parts.Add(Part);
+    };
+    auto WallBox = [&](const FVector& Centre, const FVector& Size)
+    {
+        TArray<FHomeformBox> Pieces = { FHomeformBox{Centre, Size, TEXT("Wall")} };
+        for (const FBox& Cutter : Cutters) CutWall(Pieces, Cutter);
+        for (const auto& Piece : Pieces) Box(Piece.Local, Piece.Size, Wall, false, WallStyle, .84f);
     };
     Box(FVector(0, 0, -4), FVector(W, Depth, 8), Floor, false, FloorStyle, .52f);
     Box(FVector(0, 0, H + 3), FVector(W, Depth, 6), Ceiling, true);
@@ -370,8 +390,8 @@ void AHomeformWorld::SyncShell()
             if (End - Start < .1 || Top - Bottom < .1) continue;
             const double MidX = (Start + End) / 2, MidZ = (Bottom + Top) / 2;
             if (Holes.ContainsByPredicate([&](const FHole& Hole) { return MidX > Hole.Left && MidX < Hole.Right && MidZ > Hole.Bottom && MidZ < Hole.Top; })) continue;
-            if (bBack) Box(FVector(MidX, -Depth / 2, MidZ), FVector(End - Start, 8, Top - Bottom), Wall, false, WallStyle, .84f);
-            else Box(FVector(-W / 2, MidX, MidZ), FVector(8, End - Start, Top - Bottom), Wall, false, WallStyle, .84f);
+            if (bBack) WallBox(FVector(MidX, -Depth / 2, MidZ), FVector(End - Start, 8, Top - Bottom));
+            else WallBox(FVector(-W / 2, MidX, MidZ), FVector(8, End - Start, Top - Bottom));
         }
         // Window frames mark the glazed openings.
         for (const FHole& Hole : Holes) if (Hole.bWindow)
@@ -769,6 +789,7 @@ TSharedPtr<FJsonObject> AHomeformWorld::NewBuiltinItem(const FString& Kind, cons
     else if (Kind == TEXT("sink") || Kind == TEXT("cooktop")) Size = FVector(.9, .6, .9);
     else if (Kind == TEXT("fridge")) Size = FVector(.7, .7, 1.9);
     else if (Kind == TEXT("wall") || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor")) Size = FVector(2.4, .12, Ceiling);
+    else if (Kind == TEXT("beam")) Size = FVector(2.4, .3, .4);
     else if (Kind == TEXT("column")) Size = FVector(.5, .5, Ceiling);
     else if (Kind == TEXT("light")) Size = FVector(.24, .24, Ceiling);
     else if (Kind == TEXT("lightstrip")) Size = FVector(2, .035, .03);
@@ -782,7 +803,8 @@ TSharedPtr<FJsonObject> AHomeformWorld::NewBuiltinItem(const FString& Kind, cons
     Item->SetNumberField(TEXT("Rotation"), 0);
     Item->SetNumberField(TEXT("Width"), Size.X); Item->SetNumberField(TEXT("Depth"), Size.Y); Item->SetNumberField(TEXT("Height"), Size.Z);
     FString Color = Kind == TEXT("person") ? TEXT("#161c24") : TEXT("#9fac9f");
-    if (Kind == TEXT("wall") || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor")) Color = FHomeformDocument::String(Room(), TEXT("WallColor"), Color);
+    Document.AnchorBeam(Item);
+    if (Kind == TEXT("beam") || Kind == TEXT("wall") || Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor")) Color = FHomeformDocument::String(Room(), TEXT("WallColor"), Color);
     else if (Kind == TEXT("column")) Color = TEXT("#8d9186");
     else if (Kind == TEXT("floorzone")) Color = FHomeformDocument::String(Room(), TEXT("FloorColor"), Color);
     else if (Kind == TEXT("ceilingpanel")) Color = FHomeformDocument::String(Room(), TEXT("CeilingColor"), Color);
