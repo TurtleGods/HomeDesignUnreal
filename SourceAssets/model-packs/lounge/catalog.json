@@ -1,7 +1,7 @@
 {
   "format": "homeform-model-pack-v1",
   "id": "homeform-lounge",
-  "version": "1.10.0",
+  "version": "1.12.0",
   "name": "居家家具套件",
   "models": [
     {
@@ -870,6 +870,134 @@
         "can_sit": false,
         "type": "object",
         "rests_on_surfaces": true
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "corgi-sitting-adult",
+      "name": "成犬柯基｜坐姿・原尺寸",
+      "file": "models/corgi-sitting-adult.glb",
+      "dimensions_m": [
+        0.285029,
+        0.452576,
+        0.487402
+      ],
+      "sha256": "99a980f34f4bc48a8b26c484e270698bbba8291e80261a15e544b23273057d41",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      },
+      "accuracy": "anatomical visual approximation"
+    },
+    {
+      "id": "wall-storage-steel-frame-120",
+      "name": "壁掛收納｜三軌鋼架 120 × 120 cm",
+      "file": "models/wall-storage-steel-frame-120.glb",
+      "dimensions_m": [
+        1.2,
+        1.2,
+        0.0193
+      ],
+      "sha256": "edf1ec932717b5a35fb0a5c865425270fbb066bd887cf3b62887d77cbd9dca78",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "wall-storage-shelf-57",
+      "name": "壁掛收納｜白色層板 57 × 28.2 cm",
+      "file": "models/wall-storage-shelf-57.glb",
+      "dimensions_m": [
+        0.571,
+        0.105,
+        0.282
+      ],
+      "sha256": "b490e66715fa4712541548b607fd768dfb167dfd3240259f2a1fdd488f49e2cf",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "wall-storage-drawer-single-60",
+      "name": "壁掛收納｜單層抽屜櫃 60 cm",
+      "file": "models/wall-storage-drawer-single-60.glb",
+      "dimensions_m": [
+        0.6,
+        0.3,
+        0.3
+      ],
+      "sha256": "cc8ca37480f1f9dfdc17ba77d2ba983c38ac9c07ac009cfdd3dc4cbafd89a784",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "wall-storage-drawer-double-60",
+      "name": "壁掛收納｜雙層抽屜櫃 60 cm",
+      "file": "models/wall-storage-drawer-double-60.glb",
+      "dimensions_m": [
+        0.6,
+        0.3,
+        0.3
+      ],
+      "sha256": "6fea57e32ff57f4d1a5d9216a2d13c360c29f5e76669346bf359895babcd69b6",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "wall-storage-complete-120",
+      "name": "壁掛收納｜完整組合 120 × 30 × 120 cm",
+      "file": "models/wall-storage-complete-120.glb",
+      "dimensions_m": [
+        1.2,
+        1.2,
+        0.3
+      ],
+      "sha256": "c37ce0e43b8bd970387a5ace0d3c119cc3dc51b5d28fc14e9c9d16a5000d3bc6",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "metal-wall-shelf-bracket-120",
+      "name": "金屬層板含三角支架｜板體 120 × 30 × 3 cm",
+      "file": "models/metal-wall-shelf-bracket-120.glb",
+      "dimensions_m": [
+        1.2,
+        0.34,
+        0.3
+      ],
+      "sha256": "514b922fa93b5df6e95d3e8b305d7c51c63d74988cd7c2a09e41392103eab627",
+      "properties": {
+        "type": "shelf",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "white-three-drawer-80",
+      "name": "白色落地三抽櫃 80 cm",
+      "file": "models/white-three-drawer-80.glb",
+      "dimensions_m": [
+        0.8,
+        0.76,
+        0.47
+      ],
+      "sha256": "c5537ef86d2b37cc8f65c0d73cb3a7faf60d53ce6dec5987f7f13272292cb01e",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
       },
       "accuracy": "visual approximation"
     }

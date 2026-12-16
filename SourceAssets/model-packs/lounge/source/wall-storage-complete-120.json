@@ -1,0 +1,87 @@
+{
+  "id": "wall-storage-complete-120",
+  "name": "壁掛收納｜完整組合 120 × 30 × 120 cm",
+  "dimensions_m": [
+    1.2,
+    1.2,
+    0.3
+  ],
+  "properties": {
+    "type": "storage",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User wall shelving photograph; overall 120 x 30 x 120 cm specified by user; module sizes estimated",
+  "construction": {
+    "front": "+Z",
+    "origin": "bottom center",
+    "static_drawers": true,
+    "assembly": [
+      {
+        "id": "wall-storage-steel-frame-120",
+        "position_m": [
+          0,
+          0,
+          -0.141
+        ]
+      },
+      {
+        "id": "wall-storage-drawer-double-60",
+        "position_m": [
+          -0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "wall-storage-drawer-single-60",
+        "position_m": [
+          0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "wall-storage-shelf-57",
+        "position_m": [
+          -0.295,
+          0.435,
+          0.009
+        ]
+      },
+      {
+        "id": "wall-storage-shelf-57",
+        "position_m": [
+          -0.295,
+          0.735,
+          0.009
+        ]
+      },
+      {
+        "id": "wall-storage-shelf-57",
+        "position_m": [
+          -0.295,
+          1.0350000000000001,
+          0.009
+        ]
+      },
+      {
+        "id": "wall-storage-shelf-57",
+        "position_m": [
+          0.295,
+          0.435,
+          0.009
+        ]
+      },
+      {
+        "id": "wall-storage-shelf-57",
+        "position_m": [
+          0.295,
+          1.0350000000000001,
+          0.009
+        ]
+      }
+    ],
+    "assembly_note": "Module placement uses bottom-center origins. Shelf supports extend 2.5 cm below the board. Wall is -Z. Set desired wall elevation for the entire composition."
+  }
+}

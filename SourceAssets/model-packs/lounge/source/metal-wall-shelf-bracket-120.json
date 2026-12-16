@@ -1,0 +1,30 @@
+{
+  "id": "metal-wall-shelf-bracket-120",
+  "name": "金屬層板含三角支架｜板體 120 × 30 × 3 cm",
+  "dimensions_m": [
+    1.2,
+    0.34,
+    0.3
+  ],
+  "properties": {
+    "type": "shelf",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User supplied metal shelf and triangular bracket photographs; board dimensions specified, bracket dimensions estimated",
+  "construction": {
+    "front": "+Z",
+    "origin": "bottom center",
+    "static_drawers": false,
+    "board_dimensions_m": [
+      1.2,
+      0.03,
+      0.3
+    ],
+    "board_bottom_from_origin_m": 0.02,
+    "bracket_count": 2,
+    "bracket_height_m": 0.34,
+    "material_source": "Existing lounge white powder coated steel and brushed mounting steel palette",
+    "reference": "User supplied metal shelf and triangular bracket photographs; board dimensions specified, bracket dimensions estimated"
+  }
+}

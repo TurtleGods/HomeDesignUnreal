@@ -1,0 +1,25 @@
+{
+  "id": "corgi-sitting-adult",
+  "name": "成犬柯基｜坐姿・原尺寸",
+  "dimensions_m": [
+    0.285029,
+    0.452576,
+    0.487402
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false
+  },
+  "accuracy": "anatomical visual approximation",
+  "reference": "Adult Pembroke Welsh Corgi, shoulder height standard 25.4–30.5 cm: https://www.pwcca.org/Official-AKC-Breed-Standard ; seated ear-tip height 45 cm is an authoring estimate, not the standing shoulder height.",
+  "construction": {
+    "pose": "sitting",
+    "scale": "life size adult",
+    "standing_shoulder_reference_m": 0.28,
+    "seated_ear_tip_height_m": 0.45,
+    "front": "+Z",
+    "origin": "bottom center",
+    "coat": "red and white",
+    "animation": false
+  }
+}

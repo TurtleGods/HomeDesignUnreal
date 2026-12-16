@@ -1,0 +1,20 @@
+{
+  "id": "wall-storage-shelf-57",
+  "name": "壁掛收納｜白色層板 57 × 28.2 cm",
+  "dimensions_m": [
+    0.571,
+    0.105,
+    0.282
+  ],
+  "properties": {
+    "type": "shelf",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User wall shelving photograph; overall 120 x 30 x 120 cm specified by user; module sizes estimated",
+  "construction": {
+    "front": "+Z",
+    "origin": "bottom center",
+    "static_drawers": false
+  }
+}

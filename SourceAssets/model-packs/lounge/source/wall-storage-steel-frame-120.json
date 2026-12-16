@@ -1,0 +1,20 @@
+{
+  "id": "wall-storage-steel-frame-120",
+  "name": "壁掛收納｜三軌鋼架 120 × 120 cm",
+  "dimensions_m": [
+    1.2,
+    1.2,
+    0.0193
+  ],
+  "properties": {
+    "type": "shelf",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User wall shelving photograph; overall 120 x 30 x 120 cm specified by user; module sizes estimated",
+  "construction": {
+    "front": "+Z",
+    "origin": "bottom center",
+    "static_drawers": false
+  }
+}

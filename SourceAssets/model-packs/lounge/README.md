@@ -1,6 +1,22 @@
-# 居家家具套件 1.10.0
+# 居家家具套件 1.12.0
 
-三十八件依使用者提供照片獨立建模的家具。這些是外觀近似模型，照片未提供的
+新增白色落地三抽櫃，寬 80 × 深 47 × 高 76 cm，沿用暖白櫃體與深色指槽，抽屜固定關閉。坐姿柯基沿用原物件 ID，改用連續曲面、紅白毛色貼圖和短毛，含耳高約 45.3 cm。
+
+## 1.12.0：模組收納、金屬層板與原尺寸坐姿柯基
+
+- 整組寬 120 × 深 30 × 高 120 cm：左雙抽、右單抽，三條鋼軌，左三片、右兩片層板。
+- 三類模組：鋼架、層板、抽屜（單層／雙層），另附完整組合，共五個目錄物件。
+- 抽櫃各 60 × 30 × 30 cm。層板板面 57 × 28.2 cm；含側擋、支架為寬 57.1 × 深 28.2 × 高 10.5 cm。
+- 背面 -Z 靠牆，原點在底部中心，自行設定離地高度。模組組裝位置見 source/wall-storage-complete-120.json 的 construction.assembly，單位公尺。
+- 整組尺寸為使用者指定；抽櫃高度、層距及鋼材厚度按照片估製。抽屜為關閉靜態模型，無自動卡接。
+- 原尺寸坐姿成犬柯基：寬約 28.5 × 深 48.7 × 耳尖高 45 cm，紅白毛色、短腿、屈曲後肢與直立耳。坐姿高度為建模推定；站姿肩高比例參考犬種標準 25.4–30.5 cm：https://www.pwcca.org/Official-AKC-Breed-Standard 。靜態犬隻，沒有行走動畫。
+- 新增獨立金屬壁掛層板：板體 120 × 30 × 3 cm，含兩組三角支架、牆面固定條及螺絲；含支架總高 34 cm，板底在物件原點上方 2 cm。沿用白色烤漆金屬與固定件鋼材材質。板體尺寸依使用者指定，支架高度與間距按照片推定。
+- 收納鋼架、層板、櫃體、把手內部分開材質；犬隻依毛色、眼睛、鼻子、耳內部分開材質。
+
+依序執行 node Scripts/AssetBuilders/build_corgi.mjs 與 node Scripts/AssetBuilders/build_modular_wall_storage.mjs 重建；各加 --check 可驗證。第二步產生 Saved/Release/homeform-lounge-1.12.0.zip 與 SHA-256。預轉 Unreal 版使用 Scripts/build_pack.ps1 -Pack lounge。
+
+
+四十六件依使用者提供照片獨立建模的家具。這些是外觀近似模型，照片未提供的
 內部結構、傾斜角度與光源規格採推定值，可從來源檔調整。
 
 | 物件 | 實際尺寸 | 遊戲屬性 |
@@ -68,7 +84,7 @@
 ## 安裝與使用
 
 需要支援家具屬性、傾斜座位與薄模型的新版 Homeform Studio。
-選擇 **匯入 → 安裝物件套件 ZIP…**，安裝 `Homeform-Lounge-1.10.0.zip`，
+選擇 **匯入 → 安裝物件套件 ZIP…**，安裝 `Homeform-Lounge-1.12.0.zip`，
 再至 **物件 → 家具／廚房／燈光** 放置家具。同物件只顯示已安裝的最新版本。
 可與 starter 以及本套件舊版本並存。
 也可從 `models/` 直接匯入任一 GLB。
@@ -99,10 +115,10 @@ node tools/build_lounge_pack.mjs
 node tools/build_lounge_pack.mjs --check
 ```
 
-`source/` 包含三十八件家具的尺寸、材質與屬性設定；建模與封裝工具在專案 `tools/`。
+`source/` 包含四十六件家具的尺寸、材質與屬性設定；建模與封裝工具在專案 `tools/`。
 新增參考客廳物件可單獨執行 `node tools/build_reference_living.mjs`；尺寸與造型在該腳本調整。
 Git 追蹤來源、模型、catalog 與說明；產生的 ZIP／校驗碼不加入 Git。
-目前的 catalog 對應 1.10.0。新版本推送 `models-lounge-v<版本>` 標籤後，
+目前的 catalog 對應 1.12.0。新版本推送 `models-lounge-v<版本>` 標籤後，
 GitHub Actions 會從來源重建套件並上傳 Release。下載請使用 Release 附件。
 舊版下載與已安裝版本保留，不會被新版覆寫。
 ZIP 只含模型、來源 JSON 與說明資料，不執行程式，也不包含參考照片或品牌標誌。

@@ -1,0 +1,22 @@
+{
+  "id": "white-three-drawer-80",
+  "name": "白色落地三抽櫃 80 cm",
+  "dimensions_m": [
+    0.8,
+    0.76,
+    0.47
+  ],
+  "properties": {
+    "type": "storage",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photograph, 80 × 47 × 76 cm",
+  "construction": {
+    "front": "+Z",
+    "origin": "bottom center",
+    "static_drawers": true,
+    "reference": "User photograph, 80 × 47 × 76 cm",
+    "drawers": 3
+  }
+}

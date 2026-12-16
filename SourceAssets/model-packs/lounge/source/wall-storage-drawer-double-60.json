@@ -1,0 +1,20 @@
+{
+  "id": "wall-storage-drawer-double-60",
+  "name": "壁掛收納｜雙層抽屜櫃 60 cm",
+  "dimensions_m": [
+    0.6,
+    0.3,
+    0.3
+  ],
+  "properties": {
+    "type": "storage",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User wall shelving photograph; overall 120 x 30 x 120 cm specified by user; module sizes estimated",
+  "construction": {
+    "front": "+Z",
+    "origin": "bottom center",
+    "static_drawers": true
+  }
+}

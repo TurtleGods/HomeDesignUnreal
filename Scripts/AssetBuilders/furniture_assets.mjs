@@ -32,7 +32,7 @@ export function zip(entries) {
 }
 
 export function encodeGlb(def,meshes,materials,textureBytes) {
-const gltf={asset:{version:'2.0',generator:'Homeform furniture assets'},scene:0,scenes:[{nodes:[0]}],nodes:[{name:def.name,children:[]}],meshes:[],materials,textures:[{source:0,sampler:0},{source:1,sampler:0}],samplers:[{magFilter:9729,minFilter:9987,wrapS:10497,wrapT:10497}],images:[],buffers:[],bufferViews:[],accessors:[],extras:{dimensions_m:def.dimensions_m,origin:'floor center',front:'+Z',accuracy:def.accuracy,homeform_properties:def.properties,reference:def.reference,construction:def.construction}};
+const gltf={asset:{version:'2.0',generator:'Homeform furniture assets'},scene:0,scenes:[{nodes:[0]}],nodes:[{name:def.name,children:[]}],meshes:[],materials,textures:textureBytes.map((_,source)=>({source,sampler:0})),samplers:textureBytes.length?[{magFilter:9729,minFilter:9987,wrapS:10497,wrapT:10497}]:[],images:[],buffers:[],bufferViews:[],accessors:[],extras:{dimensions_m:def.dimensions_m,origin:'floor center',front:'+Z',accuracy:def.accuracy,homeform_properties:def.properties,reference:def.reference,construction:def.construction}};
 const chunks=[];let length=0;
 function view(bytes,target) {
   const pad=(4-length%4)%4;if(pad){chunks.push(Buffer.alloc(pad));length+=pad;}
