@@ -507,7 +507,9 @@ void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonO
     if (Kind == TEXT("model"))
     {
         const auto* Entry = ResolveModel(Item);
-        Actor->BuildModel(Item, Entry, Entry && Entry->MeshPath.IsEmpty() ? RuntimeMesh(*Entry) : nullptr);
+        // Aquarium geometry is assembled by the actor so its glass and fish can move independently.
+        const bool bAquarium = Entry && FHomeformDocument::String(Entry->Properties, TEXT("type")) == TEXT("aquarium");
+        Actor->BuildModel(Item, Entry, Entry && !bAquarium && Entry->MeshPath.IsEmpty() ? RuntimeMesh(*Entry) : nullptr);
         return;
     }
     const FVector Size = AHomeDesignItem::SizeOf(Item);

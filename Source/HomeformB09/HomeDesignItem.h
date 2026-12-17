@@ -7,6 +7,7 @@
 class UStaticMeshComponent;
 class ULightComponent;
 class UStaticMesh;
+class USceneComponent;
 
 struct FHomeformPart
 {
@@ -33,6 +34,7 @@ class HOMEFORMB09_API AHomeDesignItem : public AActor
     GENERATED_BODY()
 public:
     AHomeDesignItem();
+    virtual void Tick(float DeltaSeconds) override;
     TSharedPtr<FJsonObject> Data;
     bool bMissingModel = false;
     // A placement preview: see-through, no collision, no light source.
@@ -64,11 +66,14 @@ private:
     UPROPERTY() TObjectPtr<UStaticMesh> FallbackMesh;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Geometry;
     UPROPERTY() TArray<TObjectPtr<ULightComponent>> Sources;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> SwimRoots;
     TSharedPtr<FJsonObject> Properties;
+    float SwimTime = 0;
     float Lumens = 500;
     // Height the light position is measured against; a pendant measures against its shade, not its cord.
     double SourceHeight = 0;
     void ClearGeometry();
     void AddPart(const FHomeformPart& Part, const FVector& Scale);
     void CreateFixture();
+    void BuildAquarium(const FVector& Size);
 };

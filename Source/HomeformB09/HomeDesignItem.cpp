@@ -15,6 +15,8 @@ using Doc = FHomeformDocument;
 
 AHomeDesignItem::AHomeDesignItem()
 {
+    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bStartWithTickEnabled = false;
     auto* Root = CreateDefaultSubobject<USceneComponent>(TEXT("DesignRoot"));
     Root->SetMobility(EComponentMobility::Movable);
     SetRootComponent(Root);
@@ -28,9 +30,30 @@ FVector AHomeDesignItem::PositionOf(const TSharedPtr<FJsonObject>& Item)
 void AHomeDesignItem::ClearGeometry()
 {
     for (UStaticMeshComponent* Component : Geometry) if (Component) Component->DestroyComponent();
+    for (USceneComponent* Component : SwimRoots) if (Component) Component->DestroyComponent();
     for (ULightComponent* Component : Sources) if (Component) Component->DestroyComponent();
     FinishLabels.Reset();
-    Geometry.Reset(); Sources.Reset(); Properties.Reset(); bMissingModel = false;
+    Geometry.Reset(); SwimRoots.Reset(); Sources.Reset(); Properties.Reset(); bMissingModel = false;
+    SetActorTickEnabled(false);
+}
+void AHomeDesignItem::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if (SwimRoots.IsEmpty() || bPreview || IsHidden()) return;
+    SwimTime += FMath::Min(DeltaSeconds, .1f);
+    const FVector Scale = SizeOf(Data) / FVector(60, 45, 45);
+    for (int32 Index = 0; Index < SwimRoots.Num(); ++Index)
+    {
+        USceneComponent* Fish = SwimRoots[Index];
+        if (!Fish) continue;
+        const float Speed = .28f + .045f * Index;
+        const float T = SwimTime * Speed + Index * 2.1f;
+        const float X = 17.f * FMath::Sin(T), Y = (Index - 1) * 4.5f + 7.f * FMath::Sin(T * .73f + Index);
+        const float Z = 21.f + Index * 3.f + 1.5f * FMath::Sin(T * 1.6f + Index);
+        const float DX = 17.f * FMath::Cos(T), DY = 5.11f * FMath::Cos(T * .73f + Index);
+        Fish->SetRelativeLocation(FVector(X * Scale.X, Y * Scale.Y, Z * Scale.Z));
+        Fish->SetRelativeRotation(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(DY, DX)), 0));
+    }
 }
 void AHomeDesignItem::ApplyTransform()
 {
@@ -132,6 +155,11 @@ void AHomeDesignItem::BuildModel(const TSharedPtr<FJsonObject>& Item, const FHom
     ClearGeometry(); Data = Item; ApplyTransform();
     const TSharedPtr<FJsonObject>* SavedProperties;
     Properties = Item->TryGetObjectField(TEXT("Properties"), SavedProperties) ? *SavedProperties : (Model ? Doc::Clone(Model->Properties) : MakeShared<FJsonObject>());
+    if (Model && Doc::String(Properties, TEXT("type")) == TEXT("aquarium"))
+    {
+        BuildAquarium(SizeOf(Item));
+        return;
+    }
     if (Model && (!Model->MeshPath.IsEmpty() || RuntimeMesh))
     {
         FHomeformPart Part; Part.MeshPath = Model->MeshPath; Part.Mesh = Model->MeshPath.IsEmpty() ? RuntimeMesh : nullptr;
@@ -173,6 +201,79 @@ void AHomeDesignItem::BuildParts(const TSharedPtr<FJsonObject>& Item, const TArr
     for (const auto& Part : Parts) AddPart(Part, SizeOf(Item) / SourceSize);
     Properties = MakeShared<FJsonObject>();
     CreateFixture();
+}
+void AHomeDesignItem::BuildAquarium(const FVector& Size)
+{
+    // Native dimensions are centimetres. The enclosing frame stays exactly 60 x 45 x 45.
+    const FVector Scale = Size / FVector(60, 45, 45);
+    const TCHAR* Cube = TEXT("/Engine/BasicShapes/Cube.Cube");
+    const TCHAR* Sphere = TEXT("/Engine/BasicShapes/Sphere.Sphere");
+    const FLinearColor Oak(.53f, .36f, .20f), Charcoal(.055f, .065f, .068f);
+    auto Shape = [&](const TCHAR* Mesh, const FVector& Centre, const FVector& Extent, const FLinearColor& Tint, bool bGlass = false)
+    {
+        FHomeformPart Part;
+        Part.MeshPath = Mesh;
+        Part.LocalTransform = FTransform(FRotator::ZeroRotator, Centre, Extent / 100);
+        Part.bGlass = bGlass;
+        if (bGlass) Part.MaterialPath = TEXT("/Game/Homeform/Materials/M_Glass.M_Glass");
+        else { Part.bTint = true; Part.Tint = Tint; }
+        AddPart(Part, Scale);
+        return Geometry.Last().Get();
+    };
+    // Plinth, walnut-toned cap, and a thin dark rim hide the ends of the glass.
+    Shape(Cube, FVector(0, 0, 2), FVector(60, 45, 4), Oak);
+    Shape(Cube, FVector(0, 0, 5), FVector(59, 44, 2), Charcoal);
+    Shape(Cube, FVector(0, 0, 43.5), FVector(60, 45, 3), Oak);
+    Shape(Cube, FVector(0, 0, 41.8), FVector(59, 44, .8), Charcoal);
+    const FLinearColor Sand(.40f, .35f, .27f), Stone(.28f, .31f, .29f);
+    Shape(Cube, FVector(0, 0, 7), FVector(57, 42, 2), Sand);
+    // Set dressing stays behind the glass, with enough open water for the fish.
+    Shape(Sphere, FVector(-19, 9, 9), FVector(9, 6, 5), Stone);
+    Shape(Sphere, FVector(15, 10, 8.5), FVector(7, 5, 4), Stone * .8f);
+    Shape(Sphere, FVector(4, -12, 8), FVector(5, 4, 3), Stone * 1.12f);
+    const FLinearColor Leaf(.12f, .32f, .19f), LeafLight(.20f, .43f, .23f);
+    for (int32 Group = 0; Group < 3; ++Group)
+    {
+        const float X = Group == 0 ? -21.f : Group == 1 ? 21.f : -6.f;
+        const float Y = Group == 2 ? 12.f : 14.f;
+        for (int32 Stem = 0; Stem < 4; ++Stem)
+        {
+            const float H = 10.f + ((Stem + Group) % 3) * 4.f;
+            Shape(Sphere, FVector(X + Stem * 1.8f, Y - Stem * 1.7f, 9 + H / 2), FVector(1.0f, 1.1f, H), Stem % 2 ? Leaf : LeafLight);
+        }
+    }
+    // Four separate panes keep the interior visible from every side.
+    Shape(Cube, FVector(0, -21.9, 24), FVector(58, .45, 35), FLinearColor::White, true);
+    Shape(Cube, FVector(0, 21.9, 24), FVector(58, .45, 35), FLinearColor::White, true);
+    Shape(Cube, FVector(-28.9, 0, 24), FVector(.45, 43, 35), FLinearColor::White, true);
+    Shape(Cube, FVector(28.9, 0, 24), FVector(.45, 43, 35), FLinearColor::White, true);
+    // A clear surface sits just under the lid. No opaque water block obscures the fish.
+    Shape(Cube, FVector(0, 0, 40.2), FVector(57.5, 42.5, .18), FLinearColor::White, true)->SetCollisionProfileName(TEXT("NoCollision"));
+    if (!bPreview)
+    {
+        const FLinearColor FishColors[] = { FLinearColor(.82f, .38f, .11f), FLinearColor(.22f, .53f, .62f), FLinearColor(.88f, .68f, .22f) };
+        for (int32 Index = 0; Index < 3; ++Index)
+        {
+            auto* Root = NewObject<USceneComponent>(this);
+            Root->SetupAttachment(GetRootComponent());
+            Root->SetMobility(EComponentMobility::Movable);
+            Root->RegisterComponent(); AddInstanceComponent(Root); SwimRoots.Add(Root);
+            auto FishPart = [&](const FVector& Centre, const FVector& Extent, const FLinearColor& Tint)
+            {
+                auto* Part = Shape(Sphere, Centre, Extent, Tint);
+                Part->AttachToComponent(Root, FAttachmentTransformRules::KeepRelativeTransform);
+                Part->SetCollisionProfileName(TEXT("NoCollision"));
+                Part->SetCastShadow(false);
+            };
+            FishPart(FVector(0, 0, 0), FVector(5.5, 2.5, 3.2), FishColors[Index]);
+            FishPart(FVector(-3.9, 0, .2), FVector(2.5, 1.0, 3.7), FishColors[Index] * .83f);
+            FishPart(FVector(1.8, 0, 2.2), FVector(2.4, .7, 1.9), FishColors[Index] * .75f);
+            FishPart(FVector(2.2, -1.9, .7), FVector(.55, .4, .55), FLinearColor(.015f, .02f, .025f));
+            FishPart(FVector(2.2, 1.9, .7), FVector(.55, .4, .55), FLinearColor(.015f, .02f, .025f));
+        }
+        SetActorTickEnabled(true);
+        Tick(0);
+    }
 }
 void AHomeDesignItem::CreateFixture()
 {

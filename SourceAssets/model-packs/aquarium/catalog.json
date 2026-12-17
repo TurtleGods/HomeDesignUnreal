@@ -1,0 +1,26 @@
+{
+  "format": "homeform-model-pack-v1",
+  "id": "homeform-aquarium",
+  "version": "1.0.0",
+  "name": "魚缸與水族造景",
+  "models": [
+    {
+      "id": "planted-aquarium-60x45x45",
+      "name": "淺橡木水草魚缸 60 × 45 × 45 cm",
+      "file": "models/planted-aquarium-60x45x45.glb",
+      "dimensions_m": [
+        0.6,
+        0.45,
+        0.45
+      ],
+      "sha256": "695d2cae721914c379757ed0614181d0a94519c633fd99572612ce4b8f5c8958",
+      "properties": {
+        "type": "aquarium",
+        "can_sit": false,
+        "fish_count": 3,
+        "animated": true,
+        "default_elevation_m": 0.0
+      }
+    }
+  ]
+}
