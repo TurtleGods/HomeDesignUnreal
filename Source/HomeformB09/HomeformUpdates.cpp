@@ -191,6 +191,7 @@ void FHomeformUpdates::Select(const TArray<TSharedPtr<FJsonValue>>& Releases, co
         if (!ReadTag(D::String(Release, TEXT("tag_name")), Update.Kind, Update.Id, Update.Version)) continue;
         const FString* Have = Update.Kind == TEXT("app") ? &Current : Installed.Find(Update.Kind + TEXT(":") + Update.Id);
         if (Have && FHomeformPackStore::CompareVersions(Update.Version, *Have) <= 0) continue;
+        Update.bInstalled = Have != nullptr;
         const TArray<TSharedPtr<FJsonValue>>* Assets = nullptr;
         if (!Release->TryGetArrayField(TEXT("assets"), Assets)) continue;
         // A release must offer exactly one installable ZIP, or it is left alone.
@@ -222,7 +223,14 @@ void FHomeformUpdates::Select(const TArray<TSharedPtr<FJsonValue>>& Releases, co
         if (!Same) Out.Add(Update);
         else if (FHomeformPackStore::CompareVersions(Update.Version, Same->Version) > 0) *Same = Update;
     }
-    Out.Sort([](const FHomeUpdate& A, const FHomeUpdate& B) { return A.Kind != B.Kind ? A.Kind < B.Kind : A.Name < B.Name; });
+    // The application first, then newer versions of what is installed, then things the user does not have yet.
+    Out.Sort([](const FHomeUpdate& A, const FHomeUpdate& B)
+    {
+        const bool AppA = A.Kind == TEXT("app"), AppB = B.Kind == TEXT("app");
+        if (AppA != AppB) return AppA;
+        if (A.bInstalled != B.bInstalled) return A.bInstalled;
+        return A.Kind != B.Kind ? A.Kind < B.Kind : A.Name < B.Name;
+    });
 }
 
 // ---- Replacing the application ----

@@ -493,6 +493,17 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
     PhotoControls->AddSlot().AutoHeight().Padding(0, 2) [ Button(TEXT("重設鏡頭與色調"), [](AB09Walker& W) { W.ChangePhotoSetting(8, 1); }) ];
     PhotoControls->AddSlot().AutoHeight().Padding(0, 10, 0, 2) [ Button(TEXT("輸出 PNG  ·  空白鍵"), [](AB09Walker& W) { W.ShootPhoto(); }) ];
     PhotoControls->AddSlot().AutoHeight().Padding(0, 2) [ Button(TEXT("開啟照片資料夾"), [](AB09Walker& W) { W.OpenPhotos(); }) ];
+    // Every offered update gets a row; the list scrolls when it is long.
+    const TSharedRef<SVerticalBox> UpdateRows = SNew(SVerticalBox);
+    for (int32 Index = 0; Index < 40; ++Index)
+        UpdateRows->AddSlot().AutoHeight().Padding(0, 3)
+        [
+            SNew(SHorizontalBox).Visibility_Lambda([this, Index]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(Index) ? EVisibility::Visible : EVisibility::Collapsed; })
+            + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+            [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this, Index]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, Index)) : FText::GetEmpty(); }) ]
+            + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 12, 0)
+            [ SNew(SBox).WidthOverride(120) [ Button([Index](AB09Walker& Walker) { return FString(Walker.Updates.IsValidIndex(Index) && Walker.Updates[Index].bInstalled ? TEXT("下載並更新") : TEXT("下載並安裝")); }, [Index](AB09Walker& Walker) { Walker.InstallUpdate(Index); }) ] ]
+        ];
     ChildSlot
     [
         SNew(SOverlay).Visibility_Lambda([this]() { return Owner.IsValid() && Owner->bHidePhotoUI ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
@@ -509,7 +520,8 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 2, 0) [ Button(TEXT("新增"), [this](AB09Walker&) { bNewMenu = !bNewMenu; }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button(TEXT("開啟"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("open")); }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button(TEXT("儲存"), [](AB09Walker& Walker) { Walker.SaveProject(); }) ]
-                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ Button(TEXT("另存"), [](AB09Walker& Walker) { Walker.SaveProjectAs(); }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button(TEXT("另存"), [](AB09Walker& Walker) { Walker.SaveProjectAs(); }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ Button(TEXT("離開"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("quit")); }) ]
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
                     [
@@ -663,47 +675,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         })
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
-                    [
-                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(0) ? EVisibility::Visible : EVisibility::Collapsed; })
-                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 0)) : FText::GetEmpty(); }) ]
-                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(0); }) ] ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
-                    [
-                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(1) ? EVisibility::Visible : EVisibility::Collapsed; })
-                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 1)) : FText::GetEmpty(); }) ]
-                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(1); }) ] ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
-                    [
-                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(2) ? EVisibility::Visible : EVisibility::Collapsed; })
-                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 2)) : FText::GetEmpty(); }) ]
-                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(2); }) ] ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
-                    [
-                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(3) ? EVisibility::Visible : EVisibility::Collapsed; })
-                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 3)) : FText::GetEmpty(); }) ]
-                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(3); }) ] ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
-                    [
-                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(4) ? EVisibility::Visible : EVisibility::Collapsed; })
-                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 4)) : FText::GetEmpty(); }) ]
-                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(4); }) ] ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
-                    [
-                        SNew(SHorizontalBox).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->Updates.IsValidIndex(5) ? EVisibility::Visible : EVisibility::Collapsed; })
-                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-                        [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true).Text_Lambda([this]() { auto* Walker = Owner.Get(); return Walker ? FText::FromString(UpdateLine(*Walker, 5)) : FText::GetEmpty(); }) ]
-                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0) [ SNew(SBox).WidthOverride(120) [ Button(TEXT("下載並安裝"), [](AB09Walker& Walker) { Walker.InstallUpdate(5); }) ] ]
-                    ]
+                    [ SNew(SBox).MaxDesiredHeight(380) [ SNew(SScrollBox) + SScrollBox::Slot() [ UpdateRows ] ] ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)
                     [
                         SNew(SHorizontalBox)

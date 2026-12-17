@@ -7,6 +7,8 @@ struct FHomeUpdate
     // Kind is "app" for the application itself "models" for furniture or "materials" for finishes.
     FString Kind, Id, Version, Name, Notes, AssetName, Url, Digest, ChecksumUrl;
     int64 Size = 0, ChecksumSize = 0;
+    // An older version of this is already installed; false for something the user does not have yet.
+    bool bInstalled = false;
 };
 
 // Updates published as GitHub releases of this project: the application as
