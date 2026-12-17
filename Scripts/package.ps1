@@ -6,6 +6,7 @@
 param(
     [string]$EngineRoot = '',
     [ValidateSet('Development', 'Shipping')][string]$Configuration = 'Development',
+    [string]$ArchiveDirectory = '',
     [switch]$SkipZip
 )
 $ErrorActionPreference = 'Stop'
@@ -16,7 +17,7 @@ if (!$EngineRoot) {
     if (!$EngineRoot) { throw 'Unreal Engine 5.9 not found. Pass -EngineRoot with your installation path.' }
 }
 $project = Join-Path $root 'HomeformB09.uproject'
-$archive = Join-Path $root 'Saved\Packaged'
+$archive = if ($ArchiveDirectory) { [IO.Path]::GetFullPath((Join-Path $root $ArchiveDirectory)) } else { Join-Path $root 'Saved\Packaged' }
 $bundled = Join-Path $root 'Content\Homeform\Packs'
 # The packs offered inside the application are staged from their published sources.
 if (Test-Path -LiteralPath $bundled) { Remove-Item -LiteralPath $bundled -Recurse -Force }

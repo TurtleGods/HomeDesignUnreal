@@ -684,8 +684,12 @@ void AHomeformWorld::RefreshPacks()
             Entry.Name = Model.Name; Entry.Size = Model.Size; Entry.Properties = Model.Properties;
             Entry.Pack = Pack.Id; Entry.Version = Pack.Version;
             Entry.GlbPath = Pack.Directory / Model.File; Entry.Filename = FPaths::GetCleanFilename(Model.File);
-            // A model that was prepared ahead of time keeps its distance fields and full materials.
-            if (const auto* Prepared = bPreferPackFiles ? nullptr : Catalog.Find(Entry.Id)) { Entry.MeshPath = Prepared->MeshPath; Entry.MeshSize = Prepared->Size; Entry.SHA1 = Prepared->SHA1; }
+            // Reuse a prepared mesh only for the exact GLB it was built from.
+            // A newer pack can keep the same model ID while changing its geometry
+            // or textures; in that case load the installed GLB at run time.
+            if (const auto* Prepared = bPreferPackFiles ? nullptr : Catalog.Find(Entry.Id))
+                if (!Prepared->SHA1.IsEmpty() && Prepared->SHA1 == FHomeformPackStore::Sha1(Entry.GlbPath))
+                { Entry.MeshPath = Prepared->MeshPath; Entry.MeshSize = Prepared->Size; Entry.SHA1 = Prepared->SHA1; }
             Installed.Add(Entry);
         }
     }
