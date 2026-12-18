@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parents[1] / "Saved"
 source = root / "Scenery"
 source.mkdir(parents=True, exist_ok=True)
 pack = dict(format="homeform-environment-pack-v1", id="homeform-landscapes",
-            name="窗外環景 · 奇姆肯特商圈", version="1.2.0", environments=[])
+            name="窗外環景 · 奇姆肯特商圈與馬爾地夫", version="1.4.0", environments=[])
 # Retain the city slot for existing designs. Scale the entire sphere, including the nadir.
 title = "Шымкент, Тауке-хана-Кунаева сферопанорама.jpg"
 filename = quote(title.replace(" ", "_"))
@@ -31,6 +31,15 @@ pack["environments"].append(dict(
     source="https://commons.wikimedia.org/wiki/File:" + filename,
     license="CC-BY-SA-4.0", licenseUrl="https://creativecommons.org/licenses/by-sa/4.0/",
     changes="Resized from 14400 x 7200 to 8192 x 4096 and re-encoded as JPEG."))
+
+# The 360-degree master combines ten independently generated views.
+island = source / "maldives.jpg"
+master = Path(__file__).parent / "Scenery" / "maldives-8k.jpg"
+island.write_bytes(master.read_bytes())
+pack["environments"].append(dict(
+    id=island.stem, name="馬爾地夫", file=island.name, sunAzimuth=180, sunElevation=45,
+    sha256=hashlib.sha256(island.read_bytes()).hexdigest(), title="Maldives-inspired lagoon",
+    source="AI-generated fictional scene", changes="Stitched, horizon aligned and resampled to 8192 x 4096."))
 
 output = root / "Release" / f"Homeform-Landscapes-{pack['version']}.zip"
 output.parent.mkdir(exist_ok=True)

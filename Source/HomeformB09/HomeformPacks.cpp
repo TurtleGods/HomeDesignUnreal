@@ -934,7 +934,10 @@ bool FHomeformLandscapeTest::RunTest(const FString&)
     FString Error;
     FHomeformPack Pack;
     if (!Store.Install(Zip, Pack, Error)) { AddError(Error); return false; }
-    TestEqual(TEXT("Single city landscape"), Pack.EnvironmentCount, 1);
+    TestEqual(TEXT("City and Maldives"), Pack.EnvironmentCount, 2);
+    auto* Island = Cast<UTexture2D>(Store.SurfaceMap(Pack.Directory / TEXT("maldives.jpg"), true));
+    if (TestNotNull(TEXT("Maldives JPEG"), Island))
+        TestTrue(TEXT("8K panorama"), Island->GetSizeX() == 8192 && Island->GetSizeY() == 4096);
     auto* Texture = Cast<UTexture2D>(Store.SurfaceMap(Pack.Directory / TEXT("hotel_rooftop_balcony.jpg"), true));
     if (TestNotNull(TEXT("City JPEG"), Texture))
         TestTrue(TEXT("Native 8K"), Texture->GetSizeX() == 8192 && Texture->GetSizeY() == 4096);
@@ -953,7 +956,7 @@ bool FHomeformLandscapeTest::RunTest(const FString&)
         TEXT(R"({"environments":[{"file":"hotel_rooftop_balcony.jpg"},{"file":"cliffside.jpg"},{"file":"noordhoek_sunset.jpg"}]})"),
         *(OldDir / TEXT("catalog.json"))));
     W->RefreshPacks();
-    TestEqual(TEXT("Retired landscapes stay hidden"), W->Panoramas.Num(), 1);
+    TestEqual(TEXT("Retired landscapes stay hidden"), W->Panoramas.Num(), 2);
     for (const auto& Photo : W->Panoramas) TestEqual(TEXT("Newest version"), Photo.Version, Pack.Version);
     W->BuildWorkspace();
     W->SetWorkspace(true, 1, true, true, true);

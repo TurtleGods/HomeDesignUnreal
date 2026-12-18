@@ -6,6 +6,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/Texture2D.h"
 #include "EngineUtils.h"
 #include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
@@ -102,7 +103,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             FParse::Value(FCommandLine::Get(), TEXT("SceneryZip="), Zip);
             Check(World->Packs.Install(Zip, Pack, Error), TEXT("Install scenery"));
             World->RefreshPacks();
-            Check(World->Panoramas.Num() == 1, TEXT("Only Shymkent remains"));
+            Check(World->Panoramas.Num() == 2, TEXT("Shymkent and Maldives"));
             World->Document.Root->SetNumberField(TEXT("PanoramaYaw"), 90);
             if (!World->Panoramas.IsEmpty()) SelectPanorama(World->Panoramas[0].Id);
             PendingCapture = TEXT("landscape-panel");
@@ -129,6 +130,26 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             PendingCapture = TEXT("shymkent-down");
         }
         else if (DesignStep == 3)
+        {
+            World->Document.Root->SetNumberField(TEXT("PanoramaYaw"), 0);
+            SelectPanorama(TEXT("homeform-landscapes/maldives"));
+            Check(World->PanoramaPreview() && World->PanoramaPreview()->GetSizeX() == 8192, TEXT("8K Maldives loaded"));
+            Controller->SetControlRotation(FRotator(0, -90, 0));
+            PendingCapture = TEXT("maldives-level");
+        }
+        else if (DesignStep == 4)
+        {
+            Controller->SetControlRotation(FRotator(-28, -90, 0));
+            PendingCapture = TEXT("maldives-down");
+        }
+        else if (DesignStep == 5)
+        {
+            World->Document.Root->SetNumberField(TEXT("PanoramaYaw"), -90);
+            World->ApplyPanorama();
+            Controller->SetControlRotation(FRotator(-12, -90, 0));
+            PendingCapture = TEXT("maldives-seam");
+        }
+        else if (DesignStep == 6)
         {
             ToggleDay();
             PendingCapture = TEXT("landscape-night");
