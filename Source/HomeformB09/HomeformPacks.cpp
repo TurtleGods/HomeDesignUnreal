@@ -241,6 +241,7 @@ TArray<FHomeformPack> FHomeformPackStore::Latest() const
 
 FString FHomeformPack::Summary() const
 {
+    if (EnvironmentCount) return FString::Printf(TEXT("%s %s · %d 款環景"), *Name, *Version, EnvironmentCount);
     return FString::Printf(TEXT("%s %s · %d %s"), *Name, *Version, MaterialCount ? MaterialCount : Models.Num(),
         MaterialCount ? TEXT("款材質") : TEXT("個物件"));
 }
@@ -305,6 +306,38 @@ static bool ReadSurfacePack(const TSharedPtr<FJsonObject>& Manifest, TMap<FStrin
     return true;
 }
 
+static bool ReadEnvironmentPack(const TSharedPtr<FJsonObject>& Manifest, const TMap<FString,TArray<uint8>>& Files, FHomeformPack& Pack)
+{
+    using D = FHomeformDocument;
+    Pack.Id = D::String(Manifest, TEXT("id"));
+    Pack.Name = D::String(Manifest, TEXT("name"));
+    Pack.Version = D::String(Manifest, TEXT("version"));
+    const TArray<TSharedPtr<FJsonValue>>* Entries = nullptr;
+    if (!IsIdentifier(Pack.Id) || Pack.Name.IsEmpty() || !IsIdentifier(Pack.Version) || !IsVersion(Pack.Version)
+        || !Manifest->TryGetArrayField(TEXT("environments"), Entries) || Entries->IsEmpty() || Entries->Num()>32
+        || Files.Num()!=Entries->Num()+1) return false;
+    auto& Images = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
+    TSet<FString> Used;
+    for (const auto& Value : *Entries)
+    {
+        if (Value->Type!=EJson::Object) return false;
+        auto Item=Value->AsObject();
+        const FString Id=D::String(Item,TEXT("id")), File=D::String(Item,TEXT("file"));
+        const auto* Bytes=Files.Find(File);
+        if (!IsIdentifier(Id) || Used.Contains(Id) || D::String(Item,TEXT("name")).IsEmpty()
+            || File!=Id+TEXT(".jpg") || !Bytes || Bytes->IsEmpty()
+            || FHomeformUpdates::Sha256(Bytes->GetData(),Bytes->Num())!=D::String(Item,TEXT("sha256"))) return false;
+        auto Image=Images.CreateImageWrapper(EImageFormat::JPEG);
+        TArray64<uint8> Pixels;
+        if (!Image->SetCompressed(Bytes->GetData(),Bytes->Num()) || Image->GetWidth()>8192
+            || Image->GetHeight()<1 || Image->GetWidth()!=2*Image->GetHeight()
+            || !Image->GetRaw(ERGBFormat::BGRA,8,Pixels)) return false;
+        Used.Add(Id);
+    }
+    Pack.EnvironmentCount=Used.Num();
+    return true;
+}
+
 bool FHomeformPackStore::Install(const FString& Path, FHomeformPack& Out, FString& Error, bool bInspectOnly, const FString& Expected) const
 {
     Out = FHomeformPack();
@@ -364,12 +397,17 @@ bool FHomeformPackStore::Install(const FString& Path, FHomeformPack& Out, FStrin
     if (!Catalog || Catalog->Num() > 1024 * 1024) { Error = TEXT("套件清單無效。"); return false; }
     const auto Manifest = ParseUtf8(Catalog->GetData(), Catalog->Num());
     const bool bMaterial = Manifest && FHomeformDocument::String(Manifest, TEXT("Format")) == TEXT("homeform-material-pack-v1");
-    if (bMaterial)
+    const bool bEnvironment = Manifest && FHomeformDocument::String(Manifest,TEXT("format"))==TEXT("homeform-environment-pack-v1");
+    if (bEnvironment)
+    {
+        if (!ReadEnvironmentPack(Manifest,Files,Out)) { Error=TEXT("環境套件需要 2:1 JPG 環景與正確的 SHA-256。"); return false; }
+    }
+    else if (bMaterial)
     {
         if (!ReadSurfacePack(Manifest, Files, Out, bInspectOnly)) { Error = TEXT("材質包清單、貼圖或 SHA-256 驗證失敗。"); return false; }
     }
     else if (!ReadManifest(Manifest, Out, Error)) return false;
-    const FString Identity = FString(bMaterial ? TEXT("materials:") : TEXT("models:")) + Out.Id + TEXT("@") + Out.Version;
+    const FString Identity = FString(bEnvironment ? TEXT("environments:") : bMaterial ? TEXT("materials:") : TEXT("models:")) + Out.Id + TEXT("@") + Out.Version;
     if (!Expected.IsEmpty() && Expected != Identity) { Error = TEXT("套件與所選更新不符。"); return false; }
     for (const FHomeformPackModel& Model : Out.Models)
     {
@@ -377,15 +415,15 @@ bool FHomeformPackStore::Install(const FString& Path, FHomeformPack& Out, FStrin
         if (!Glb) { Error = TEXT("套件缺少模型：") + Model.File; return false; }
         if (!IsGlb(*Glb)) { Error = TEXT("不是有效的 GLB 模型：") + Model.Name; return false; }
     }
-    Out.Directory = bMaterial ? SurfaceRoot() / (Out.Id + TEXT("@") + Out.Version) : Root / Out.Id / Out.Version;
+    Out.Directory = bEnvironment ? EnvironmentRoot() / (Out.Id + TEXT("@") + Out.Version) : bMaterial ? SurfaceRoot() / (Out.Id + TEXT("@") + Out.Version) : Root / Out.Id / Out.Version;
     // An installed version is immutable; installing it again is a no-op.
     if (bInspectOnly) return true;
     if (IFileManager::Get().DirectoryExists(*Out.Directory))
     {
-        if (!bMaterial) return true;
+        if (!bMaterial && !bEnvironment) return true;
         TArray<uint8> Existing;
         if (FFileHelper::LoadFileToArray(Existing, *(Out.Directory / TEXT("catalog.json"))) && Existing == Files.FindChecked(TEXT("catalog.json"))) return true;
-        Error = TEXT("相同版本已有不同的材質內容，請使用新版本。");
+        Error = TEXT("相同版本已有不同的套件內容，請使用新版本。");
         return false;
     }
     const FString Staging = Root / (TEXT(".install-") + FGuid::NewGuid().ToString(EGuidFormats::Digits));
@@ -876,3 +914,71 @@ UTexture* FHomeformPackStore::SurfaceMap(const FString& Path, bool bColor)
     Cache.Add(Key, Map);
     return Map;
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "HomeformWorld.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/StaticMeshComponent.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHomeformLandscapeTest, "Homeform.Environments.Landscapes", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FHomeformLandscapeTest::RunTest(const FString&)
+{
+    FString Zip;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("SceneryZip="), Zip)) return true;
+    FHomeformPackStore Store;
+    Store.Root = FPaths::ProjectSavedDir() / TEXT("Tests") / FGuid::NewGuid().ToString();
+    FString Error;
+    FHomeformPack Pack;
+    if (!Store.Install(Zip, Pack, Error)) { AddError(Error); return false; }
+    TestEqual(TEXT("Single city landscape"), Pack.EnvironmentCount, 1);
+    auto* Texture = Cast<UTexture2D>(Store.SurfaceMap(Pack.Directory / TEXT("hotel_rooftop_balcony.jpg"), true));
+    if (TestNotNull(TEXT("City JPEG"), Texture))
+        TestTrue(TEXT("Native 8K"), Texture->GetSizeX() == 8192 && Texture->GetSizeY() == 4096);
+    UWorld* Scene = UWorld::CreateWorld(EWorldType::Game, false);
+    auto* Sun = Scene->SpawnActor<ADirectionalLight>();
+    Sun->Tags.Add(TEXT("Day"));
+    Sun->GetRootComponent()->SetMobility(EComponentMobility::Movable);
+    const FRotator Original = Sun->GetActorRotation();
+    auto* W = Scene->SpawnActor<AHomeformWorld>();
+    W->Packs.Root = Store.Root;
+    W->Document.LoadJson(TEXT(R"({"Room":{"UseDefaultShell":true,"Width":5.8,"Depth":4.4},"Items":[],"Panorama":"homeform-landscapes@1.0.0/hotel_rooftop_balcony.jpg"})"));
+    TestEqual(TEXT("Legacy selection"), FHomeformDocument::String(W->Document.Root,TEXT("Panorama")), FString(TEXT("homeform-landscapes/hotel_rooftop_balcony")));
+    const FString OldDir = Store.EnvironmentRoot() / TEXT("homeform-landscapes@0.9.0");
+    IFileManager::Get().MakeDirectory(*OldDir, true);
+    TestTrue(TEXT("Create older catalogue"), FFileHelper::SaveStringToFile(
+        TEXT(R"({"environments":[{"file":"hotel_rooftop_balcony.jpg"},{"file":"cliffside.jpg"},{"file":"noordhoek_sunset.jpg"}]})"),
+        *(OldDir / TEXT("catalog.json"))));
+    W->RefreshPacks();
+    TestEqual(TEXT("Retired landscapes stay hidden"), W->Panoramas.Num(), 1);
+    for (const auto& Photo : W->Panoramas) TestEqual(TEXT("Newest version"), Photo.Version, Pack.Version);
+    W->BuildWorkspace();
+    W->SetWorkspace(true, 1, true, true, true);
+    TestFalse(TEXT("Plan hides panorama"), W->PanoramaSphere->IsVisible());
+    W->SetWorkspace(true, 1, true, false, true);
+    TestTrue(TEXT("Orbit ground and grid"), !W->Workspace->IsHidden() && W->GridLines[0]->IsVisible());
+    if (TestNotNull(TEXT("Panorama material"), W->PanoramaMaterial.Get()))
+    {
+        TestEqual(TEXT("Sky only"), W->PanoramaMaterial->K2_GetScalarParameterValue(TEXT("SkyOnly")), 1.f);
+        W->SetWorkspace(true, 1, false, false, true);
+        TestTrue(TEXT("Walk support ends at exterior walls"), W->WorkspaceGround->GetRelativeScale3D().Equals(FVector(5.8,4.4,.1), .01));
+        TestEqual(TEXT("Full distance view"), W->PanoramaMaterial->K2_GetScalarParameterValue(TEXT("SkyOnly")), 0.f);
+        TestTrue(TEXT("Walk"), W->PanoramaSphere->IsVisible() && !W->Backdrop->IsVisible() && !W->GridLines[0]->IsVisible());
+        W->Document.Root->SetNumberField(TEXT("PanoramaYaw"), 30);
+        W->ApplyPanorama();
+        TestTrue(TEXT("Sun follows photo"), Sun->GetActorRotation().Equals(FRotator(-42,124,0), .01));
+        W->SetWorkspace(true, 1, false, false, false);
+        TestTrue(TEXT("Night fallback"), !W->PanoramaSphere->IsVisible() && W->Backdrop->IsVisible());
+        W->SetWorkspace(false, 1, false, false, true);
+        TestTrue(TEXT("Lights only"), W->Workspace->IsHidden() && !W->PanoramaSphere->IsVisible());
+        TestTrue(TEXT("Default sun restored"), Sun->GetActorRotation().Equals(Original));
+    }
+    Scene->DestroyWorld(false);
+    TestNotNull(TEXT("Sky material"), LoadObject<UObject>(nullptr,TEXT("/Game/Homeform/Materials/M_Panorama.M_Panorama")));
+    IFileManager::Get().DeleteDirectory(*Store.Root, false, true);
+    return true;
+}
+#endif

@@ -123,6 +123,8 @@ public:
     void ShowOrbit() { SetView(EHomeView::Orbit); }
     void TogglePlan() { SetView(View == EHomeView::Plan ? EHomeView::Orbit : EHomeView::Plan); }
     void ToggleWalk();
+    void ToggleDay();
+    void SelectPanorama(const FString& Id);
     bool bFreeWalk = false;
     double FreeHeight = 160;
     void AdjustFreeHeight(double Delta);
@@ -217,7 +219,7 @@ private:
     void Look(float Value);
     void ToggleCove();
     void ToggleDirect();
-    void ToggleDay();
+
     void ToggleGI();
     void Brighter();
     void Darker();
@@ -288,6 +290,7 @@ private:
     float PackagedClock = 0;
     void TickPackagedSmoke(float DeltaSeconds);
     bool FindPath(const FVector& From, const FVector& To, TArray<FVector>& Out) const;
+    float DesignExposureBias() const { return View == EHomeView::Plan ? -2.f : (bDay ? -7.f : -2.f); }
     float WorkspaceGlow() const;
     FVector2D LastMouse = FVector2D::ZeroVector, PressMouse = FVector2D::ZeroVector;
     FVector DragOffset = FVector::ZeroVector, StandFallback = FVector::ZeroVector;

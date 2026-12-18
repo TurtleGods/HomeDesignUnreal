@@ -71,7 +71,7 @@ void AB09Walker::ClearSelection() { if (bDesign) Select(TEXT("")); }
 float AB09Walker::WorkspaceGlow() const
 {
     // The design camera's exposure is fixed, so the workspace colour is scaled to cancel it.
-    return 1.1f * FMath::Pow(2.f, (bDay ? 7.f : 2.f) - (bDesign ? 0.f : 1.f));
+    return 1.1f * FMath::Pow(2.f, bDesign ? -DesignExposureBias() : (bDay ? 6.f : 1.f));
 }
 
 void AB09Walker::TickStart()
@@ -81,6 +81,7 @@ void AB09Walker::TickStart()
     if (!World || !World->Document.Root || bSmoke || bModelSmoke) return;
     bool bHigh = true;
     if (!bDesignSmoke && GConfig->GetBool(TEXT("Homeform"), TEXT("HighQuality"), bHigh, GGameUserSettingsIni) && !bHigh) SetHighQuality(false, false);
+    if (!FHomeformDocument::String(World->Document.Root, TEXT("Panorama")).IsEmpty()) bDay = true;
     // Like the original, a project opens on its plan.
     ResetRoomView();
     SetView(EHomeView::Plan);
@@ -115,7 +116,7 @@ void AB09Walker::SetView(EHomeView NewView)
             DesignFill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
             DesignFill->GetLightComponent()->SetCastShadows(false);
             DesignFill->GetLightComponent()->SetIntensity(0);
-            // Standard orbit has no bounced light. Three fixed directions cover
+            // Plan and standard orbit use three fixed white lights to cover
             // all vertical normals without rotating the highlights with the view.
             for (double Yaw : { 0., 120., 240. })
             {
@@ -401,6 +402,16 @@ void AB09Walker::ToggleSelectedLight()
 }
 bool AB09Walker::LightsOnly() const { return World && World->LightsOnly(); }
 float AB09Walker::WalkFillIntensity() const { return WalkFill ? WalkFill->Intensity : 0.f; }
+void AB09Walker::SelectPanorama(const FString& Id)
+{
+    if (!World) return;
+    World->Document.SetRootString(TEXT("Panorama"), Id);
+    if (!Id.IsEmpty()) bDay = true;
+    World->ApplyPanorama(true);
+    ApplyLighting();
+    if (!Id.IsEmpty() && LightsOnly()) Notice = TEXT("僅燈光模式會隱藏窗景。按 B 恢復一般照明。");
+}
+
 void AB09Walker::ToggleLightsOnly()
 {
     if (!World || !World->Document.Root) return;
@@ -580,14 +591,14 @@ void AB09Walker::BrowsePack()
     Dialog.lStructSize = sizeof(Dialog);
     if (GEngine && GEngine->GameViewport && GEngine->GameViewport->GetWindow().IsValid() && GEngine->GameViewport->GetWindow()->GetNativeWindow().IsValid())
         Dialog.hwndOwner = static_cast<HWND>(GEngine->GameViewport->GetWindow()->GetNativeWindow()->GetOSWindowHandle());
-    Dialog.lpstrFilter = TEXT("Homeform 物件或材質包 (*.zip, catalog.json)\0*.zip;catalog.json\0所有檔案 (*.*)\0*.*\0");
+    Dialog.lpstrFilter = TEXT("Homeform 物件、材質或環境套件 (*.zip, catalog.json)\0*.zip;catalog.json\0所有檔案 (*.*)\0*.*\0");
     Dialog.lpstrFile = File;
     Dialog.nMaxFile = UE_ARRAY_COUNT(File);
-    Dialog.lpstrTitle = TEXT("選擇物件或材質包");
+    Dialog.lpstrTitle = TEXT("選擇物件、材質或環境套件");
     Dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
     if (GetOpenFileNameW(&Dialog)) InspectPack(FString(File).Replace(TEXT("\\"), TEXT("/")));
 #elif PLATFORM_MAC
-    const FString Chosen = FHomeformUpdates::MacChooseFile(false, TEXT("選擇物件或材質包（ZIP 或 catalog.json）"), FString());
+    const FString Chosen = FHomeformUpdates::MacChooseFile(false, TEXT("選擇物件、材質或環境套件（ZIP 或 catalog.json）"), FString());
     if (!Chosen.IsEmpty()) InspectPack(Chosen);
 #else
     Notice = TEXT("這個平台尚未提供檔案選擇視窗。");

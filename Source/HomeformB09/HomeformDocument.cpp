@@ -93,6 +93,12 @@ bool FHomeformDocument::LoadJson(const FString& Json)
     auto Parsed = ReadObject(Json);
     if (!Validate(Parsed)) return false;
     Root = Parsed;
+    // Early environment packs saved the versioned folder and JPEG filename.
+    FString Folder, File, PackId, PackVersion;
+    if (String(Root, TEXT("Panorama")).Split(TEXT("/"), &Folder, &File)
+        && Folder.Split(TEXT("@"), &PackId, &PackVersion) && File.EndsWith(TEXT(".jpg")))
+        Root->SetStringField(TEXT("Panorama"), PackId / File.LeftChop(4));
+    Root->RemoveField(TEXT("PanoramaHorizon"));
     for (const auto& Value : Items()) AnchorBeam(Value->AsObject());
     if (!Root->HasField(TEXT("StructuresLocked"))) Root->SetBoolField(TEXT("StructuresLocked"), true);
     UndoStates.Reset(); RedoStates.Reset(); PendingChange.Reset(); SelectedId.Reset();

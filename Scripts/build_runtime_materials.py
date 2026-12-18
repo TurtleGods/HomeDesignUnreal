@@ -47,7 +47,8 @@ def times(mat, a, b, a_pin=""):
 
 def finish(mat):
     LIB.layout_material_expressions(mat)
-    LIB.recompile_material(mat)
+    if "-nullrhi" not in u.SystemLibrary.get_command_line().lower():
+        LIB.recompile_material(mat)
     u.EditorAssetLibrary.save_loaded_asset(mat)
 
 
@@ -197,9 +198,36 @@ def glass():
     finish(mat)
 
 
-pack_model()
-surface()
-glass()
-flat("M_Flat", False)
-flat("M_Preview", True)
+def panorama():
+    mat = create("M_Panorama")
+    mat.set_editor_property("shading_model", u.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("is_sky", False)
+    uv = custom(mat, """
+float3 d = normalize(-ViewDir);
+return float2(0.5 + atan2(d.y,d.x)*0.159154943 + Yaw/360.0,
+              clamp(0.5 - asin(clamp(d.z,-1.0,1.0))*0.318309886 ,0.00013,0.99987));
+""", u.CustomMaterialOutputType.CMOT_FLOAT2, ["ViewDir", "Yaw"])
+    link(LIB.create_material_expression(mat, u.MaterialExpressionCameraVectorWS), "", uv, "ViewDir")
+    link(scalar(mat, "Yaw", 0), "", uv, "Yaw")
+    tex = sample(mat, "Panorama", "/Engine/EngineResources/WhiteSquareTexture", u.MaterialSamplerType.SAMPLERTYPE_COLOR, uv)
+    sky = custom(mat, """
+float weight = lerp(1.0, smoothstep(0.0, 0.12, -ViewDir.z), SkyOnly);
+return lerp(float3(0.46,0.53,0.60), Photo, weight);
+""", u.CustomMaterialOutputType.CMOT_FLOAT3, ["Photo", "ViewDir", "SkyOnly"])
+    link(tex, "RGB", sky, "Photo")
+    link(LIB.create_material_expression(mat, u.MaterialExpressionCameraVectorWS), "", sky, "ViewDir")
+    link(scalar(mat, "SkyOnly", 0), "", sky, "SkyOnly")
+    color = times(mat, sky, scalar(mat, "Brightness", 1))
+    assert LIB.connect_material_property(color, "", u.MaterialProperty.MP_EMISSIVE_COLOR)
+    finish(mat)
+
+
+if "-panoramaonly" not in u.SystemLibrary.get_command_line().lower():
+    pack_model()
+    surface()
+    glass()
+    flat("M_Flat", False)
+    flat("M_Preview", True)
+panorama()
 print("HOMEFORM_RUNTIME_MATERIALS_READY")

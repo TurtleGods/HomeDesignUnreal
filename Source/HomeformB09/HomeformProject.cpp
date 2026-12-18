@@ -96,6 +96,7 @@ void AB09Walker::ProjectOpened()
     bLevelPhoto = false;
     bFreeWalk = bHaveFreeView = false;
     WalkPersonId.Reset(); WalkPath.Reset();
+    if (!FHomeformDocument::String(World->Document.Root, TEXT("Panorama")).IsEmpty()) bDay = true;
     ResetRoomView();
     SetView(EHomeView::Plan);
     ApplyLighting();

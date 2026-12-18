@@ -61,6 +61,11 @@ public:
     void SetCeilingsVisible(bool bVisible);
 
     // Model packs.
+    struct FPanorama { FString Id, Name, File, Version; float SunAzimuth, SunElevation; };
+    TArray<FPanorama> Panoramas;
+    friend class FHomeformLandscapeTest;
+    void ApplyPanorama(bool bRetry = false);
+    class UTexture2D* PanoramaPreview() const;
     void RefreshPacks();
     TArray<FHomeformPack> BundledPacks() const;
     const FHomeformCatalogEntry* FindModel(const FString& Id) const;
@@ -82,7 +87,7 @@ public:
     void BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonObject>& Item, bool bExtrasOnly = false, const TArray<FHomeformBox>* Joined = nullptr);
 
     // The light working surface around the plan, shown in the design views only.
-    void SetWorkspace(bool bVisible, float Glow, bool bFromAbove = true);
+    void SetWorkspace(bool bVisible, float Glow, bool bFromAbove, bool bPlan, bool bDay);
     // The person whose eyes the camera is using is not drawn.
     void SetWalker(const FString& PersonId);
     bool FloorBounds(FBox2D& Out) const;
@@ -107,6 +112,9 @@ public:
     bool UsesBaked(const FString& Id) const { return BakedOnly.Contains(Id); }
 
 private:
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    void SetPhotoSky(bool bShow);
+    bool bRestoreAtmosphere = false;
     struct FBaked
     {
         FString SourceId, Material, MeshName, Color;
@@ -119,6 +127,17 @@ private:
     UPROPERTY() TMap<FString, TObjectPtr<AHomeDesignItem>> Actors;
     UPROPERTY() TMap<FString, TObjectPtr<UStaticMesh>> RuntimeMeshes;
     UPROPERTY() TObjectPtr<AActor> Workspace;
+    UPROPERTY() TObjectPtr<class UStaticMeshComponent> PanoramaSphere;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PanoramaMaterial;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> WorkspaceGround;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Backdrop;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> GridLines;
+    TWeakObjectPtr<class ADirectionalLight> DayLight;
+    FRotator DefaultSunRotation = FRotator::ZeroRotator;
+    FString ActivePanorama;
+    bool bOrbit = false, bDaytime = true;
+    float PanoramaGlow = 1;
+    bool bWorkspaceVisible=false, bDrawing=true;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> WorkspaceMaterials;
     TMap<FString, FString> Signatures;
     FString WalkerId;

@@ -1,4 +1,5 @@
 #include "HomeformWorld.h"
+#include "Engine/GameViewportClient.h"
 #include "HomeformUpdates.h"
 #include "Misc/CoreDelegates.h"
 #include "HomeDesignItem.h"
@@ -9,8 +10,11 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture.h"
+#include "Engine/Texture2D.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Engine/DirectionalLight.h"
 #include "EngineUtils.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -611,11 +615,12 @@ void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonO
 void AHomeformWorld::SyncItem(const FString& Id)
 {
     if (const auto Item = Document.Find(Id)) SyncObject(Item, true);
-    if (auto* Actor = FindActor(Id)) Actor->ApplyLightState(MasterLights());
+    if (auto* Actor = FindActor(Id)) Actor->ApplyLightState(!bDrawing && MasterLights());
 }
 
 void AHomeformWorld::Sync()
 {
+    ApplyPanorama();
     TSet<FString> Ids;
     SyncSeated();
     SyncWallJoints();
@@ -636,7 +641,7 @@ void AHomeformWorld::Sync()
 
 void AHomeformWorld::ApplyLights()
 {
-    const bool bMaster = MasterLights();
+    const bool bMaster = !bDrawing && MasterLights();
     for (const auto& Pair : Actors) if (Pair.Value) Pair.Value->ApplyLightState(bMaster);
 }
 
@@ -651,6 +656,42 @@ void AHomeformWorld::SetCeilingsVisible(bool bVisible)
 
 void AHomeformWorld::RefreshPacks()
 {
+    Panoramas.Reset();
+    TArray<FString> Environments;
+    IFileManager::Get().FindFiles(Environments, *(Packs.EnvironmentRoot() / TEXT("*")), false, true);
+    // Each version replaces the whole catalogue, including entries removed by the author.
+    Environments.Sort();
+    TMap<FString, FString> LatestEnvironment;
+    for (const FString& Folder : Environments)
+    {
+        FString PackId, Version;
+        if (!Folder.Split(TEXT("@"), &PackId, &Version)) continue;
+        FString& LatestVersion = LatestEnvironment.FindOrAdd(PackId);
+        if (!LatestVersion.IsEmpty() && FHomeformPackStore::CompareVersions(Version, LatestVersion) <= 0) continue;
+        const FString Dir = Packs.EnvironmentRoot() / Folder;
+        FString Json;
+        TSharedPtr<FJsonObject> Manifest;
+        const TArray<TSharedPtr<FJsonValue>>* Entries = nullptr;
+        if (!FFileHelper::LoadFileToString(Json, *(Dir / TEXT("catalog.json")))
+            || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Manifest)
+            || !Manifest || !Manifest->TryGetArrayField(TEXT("environments"), Entries)) continue;
+        if (!LatestVersion.IsEmpty())
+            Panoramas.RemoveAll([&](const FPanorama& P){ return P.Id.StartsWith(PackId + TEXT("/"), ESearchCase::CaseSensitive); });
+        LatestVersion = Version;
+        for (const auto& Entry : *Entries)
+        {
+            const auto Item = Entry->AsObject();
+            if (!Item) continue;
+            const FString File = FHomeformDocument::String(Item, TEXT("file"));
+            if (FPaths::GetCleanFilename(File) != File || File.Contains(TEXT(":")) || !File.EndsWith(TEXT(".jpg"))) continue;
+            const FString Id = PackId / FPaths::GetBaseFilename(File);
+            FPanorama Photo{Id, FHomeformDocument::String(Item, TEXT("name")), Dir / File, Version,
+                float(FHomeformDocument::Number(Item, TEXT("sunAzimuth"))),
+                float(FHomeformDocument::Number(Item, TEXT("sunElevation"), -1))};
+            Panoramas.Add(MoveTemp(Photo));
+        }
+    }
+    ApplyPanorama(true);
     Surfaces.Reset();
     MaterialVersions.Reset();
     LoadSurfaces(FPaths::ProjectContentDir() / TEXT("Homeform/Data/materials.json"));
@@ -877,9 +918,9 @@ void AHomeformWorld::BuildWorkspace()
         Workspace->AddInstanceComponent(Component);
     };
     // Floors are 12 cm slabs with their top at zero; the ground sits just under that top.
-    auto* Ground = NewObject<UStaticMeshComponent>(Workspace);
-    Ground->SetRelativeTransform(FTransform(FRotator::ZeroRotator, FVector(0, 0, -6.5), FVector(600, 600, .1)));
-    Prepare(Ground, Cube, TEXT("#e8e5df"));
+    WorkspaceGround = NewObject<UStaticMeshComponent>(Workspace);
+    WorkspaceGround->SetRelativeTransform(FTransform(FRotator::ZeroRotator, FVector(0, 0, -6.5), FVector(600, 600, .1)));
+    Prepare(WorkspaceGround, Cube, TEXT("#e8e5df"));
     // One line per metre over the same 40 m square the original lays out.
     for (int32 Index = -20; Index <= 20; ++Index)
     {
@@ -889,23 +930,51 @@ void AHomeformWorld::BuildWorkspace()
             auto* Line = NewObject<UStaticMeshComponent>(Workspace);
             Line->SetRelativeTransform(FTransform(FRotator::ZeroRotator, bAlongY ? FVector(Index * 100, 0, -1.2) : FVector(0, Index * 100, -1.2),
                 bAlongY ? FVector(Width / 100, 40, .004) : FVector(40, Width / 100, .004)));
+            GridLines.Add(Line);
             Prepare(Line, Cube, Index % 5 == 0 ? TEXT("#6f6d66") : TEXT("#96938b"));
         }
     }
-    auto* Backdrop = NewObject<UStaticMeshComponent>(Workspace);
+    for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+    {
+        if (!It->ActorHasTag(TEXT("Day"))) continue;
+        DayLight = *It;
+        DefaultSunRotation = It->GetActorRotation();
+        break;
+    }
+    Backdrop = NewObject<UStaticMeshComponent>(Workspace);
     Backdrop->SetRelativeScale3D(FVector(6000));
     Prepare(Backdrop, Sphere, TEXT("#e9e6df"));
+    PanoramaSphere = NewObject<UStaticMeshComponent>(this);
+    AddInstanceComponent(PanoramaSphere);
+    PanoramaSphere->SetStaticMesh(Sphere);
+    PanoramaSphere->SetWorldScale3D(FVector(6000));
+    PanoramaSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    PanoramaSphere->SetCastShadow(false);
+    PanoramaSphere->bAffectDynamicIndirectLighting = false;
+    PanoramaSphere->bAffectDistanceFieldLighting = false;
+    PanoramaSphere->SetVisibility(false);
+    PanoramaSphere->RegisterComponent();
     Workspace->SetActorHiddenInGame(true);
 }
 
-void AHomeformWorld::SetWorkspace(bool bVisible, float Glow, bool bFromAbove)
+void AHomeformWorld::SetWorkspace(bool bVisible, float Glow, bool bFromAbove, bool bPlan, bool bDay)
 {
     if (!Workspace) return;
-    Workspace->SetActorHiddenInGame(!bVisible);
+    bWorkspaceVisible = bVisible;
+    if (bDrawing != bPlan)
+    {
+        bDrawing = bPlan;
+        ApplyLights();
+    }
+    bOrbit = bFromAbove && !bPlan;
+    bDaytime = bDay;
+    for (UStaticMeshComponent* Line : GridLines) Line->SetVisibility(bFromAbove);
+    PanoramaGlow = Glow;
+    ApplyPanorama();
     // Seen from far above, the engine's occlusion test can drop the ground for a while;
     // the drawing views show one flat at a time, so they do without it.
     if (auto* Occlusion = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AllowOcclusionQueries"))) Occlusion->Set(bVisible && bFromAbove ? 0 : 1, ECVF_SetByCode);
-    for (UMaterialInstanceDynamic* Material : WorkspaceMaterials) if (Material) Material->SetScalarParameterValue(TEXT("Glow"), Glow);
+    for (UMaterialInstanceDynamic* Material : WorkspaceMaterials) if (Material) Material->SetScalarParameterValue(TEXT("Glow"), (!bFromAbove && !bDay) ? Glow * .04f : Glow);
 }
 
 void AHomeformWorld::SetWalker(const FString& PersonId)
@@ -971,4 +1040,98 @@ int32 AHomeformWorld::RuntimeStructures() const
     int32 Count = 0;
     for (const auto& Pair : Actors) if (Pair.Value && IsBoxy(Pair.Value->Data) && !BakedOnly.Contains(Pair.Key)) ++Count;
     return Count;
+}
+
+UTexture2D* AHomeformWorld::PanoramaPreview() const
+{
+    return PanoramaMaterial ? Cast<UTexture2D>(PanoramaMaterial->K2_GetTextureParameterValue(TEXT("Panorama"))) : nullptr;
+}
+
+void AHomeformWorld::SetPhotoSky(bool bShow)
+{
+    // The photo supplies the entire sky. Skip the procedural atmosphere and
+    // its editor coverage overlay only in this game viewport.
+    if (auto* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+    {
+        auto& Flags = Viewport->EngineShowFlags;
+        if (bShow && Flags.Atmosphere)
+        {
+            bRestoreAtmosphere = true;
+            Flags.SetAtmosphere(false);
+        }
+        else if (!bShow && bRestoreAtmosphere)
+        {
+            Flags.SetAtmosphere(true);
+            bRestoreAtmosphere = false;
+        }
+    }
+}
+
+void AHomeformWorld::EndPlay(const EEndPlayReason::Type Reason)
+{
+    SetPhotoSky(false);
+    Super::EndPlay(Reason);
+}
+
+void AHomeformWorld::ApplyPanorama(bool bRetry)
+{
+    if (!PanoramaSphere || !Workspace) return;
+    using D = FHomeformDocument;
+    const auto RootData = Document.Root;
+    const FString Key = D::String(RootData, TEXT("Panorama"));
+    const auto* Selected = Panoramas.FindByPredicate([&](const FPanorama& P){ return P.Id == Key; });
+    const bool bShowDay = Selected && bWorkspaceVisible && !bDrawing && bDaytime;
+    const FString File = Selected ? Selected->File : FString();
+    if (File != ActivePanorama || (bRetry && !PanoramaMaterial))
+    {
+        if (PanoramaMaterial) PanoramaSphere->SetMaterial(0, nullptr);
+        PanoramaMaterial = nullptr;
+        ActivePanorama.Reset();
+    }
+    if (Selected && ActivePanorama.IsEmpty())
+    {
+        ActivePanorama = File; // Cache failed attempts too, until reselection or pack refresh.
+        auto* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Homeform/Materials/M_Panorama.M_Panorama"));
+        if (UTexture* Photo = Base ? FHomeformPackStore::SurfaceMap(Selected->File, true) : nullptr)
+        {
+            PanoramaMaterial = UMaterialInstanceDynamic::Create(Base, this);
+            PanoramaMaterial->SetTextureParameterValue(TEXT("Panorama"), Photo);
+            PanoramaSphere->SetMaterial(0, PanoramaMaterial);
+        }
+        else UE_LOG(LogTemp, Warning, TEXT("Cannot load panorama %s"), *File);
+    }
+    const double Yaw = D::Number(RootData, TEXT("PanoramaYaw"));
+    const bool Show = bShowDay && PanoramaMaterial;
+    if (Show)
+    {
+        PanoramaMaterial->SetScalarParameterValue(TEXT("Yaw"), Yaw);
+        PanoramaMaterial->SetScalarParameterValue(TEXT("SkyOnly"), bOrbit ? 1.f : 0.f);
+        PanoramaMaterial->SetScalarParameterValue(TEXT("Brightness"), PanoramaGlow * D::Number(RootData, TEXT("PanoramaBrightness"), 1));
+    }
+    if (DayLight.IsValid())
+    {
+        const bool Follow = Show && Selected->SunElevation >= 0 && Selected->SunElevation <= 90
+            && D::Boolean(RootData, TEXT("PanoramaFollowSun"), true);
+        // UV adds yaw. Light rays travel opposite the direction towards the sun.
+        DayLight->SetActorRotation(Follow ? FRotator(-Selected->SunElevation, Selected->SunAzimuth - Yaw + 180, 0) : DefaultSunRotation);
+    }
+    // The 600 m drafting plane masks everything below eye level when viewed through a window.
+    // In a walk, keep the support directly under the building and reveal the distant landscape.
+    FVector Centre(0, 0, -6.5), Scale(600, 600, .1);
+    FBox2D Bounds(ForceInit);
+    if (Selected && !bOrbit && !bDrawing && FloorBounds(Bounds))
+    {
+        Centre = FVector(Bounds.GetCenter(), -6.5);
+        Scale = FVector(Bounds.GetSize() / 100., .1);
+    }
+    WorkspaceGround->SetRelativeTransform(FTransform(FRotator::ZeroRotator, Centre, Scale));
+    Workspace->SetActorHiddenInGame(!bWorkspaceVisible);
+    PanoramaSphere->SetVisibility(Show);
+    SetPhotoSky(Show);
+    Backdrop->SetVisibility(!Show);
+    if (auto* Mat = Cast<UMaterialInstanceDynamic>(Backdrop->GetMaterial(0)))
+    {
+        const bool Night = Selected && !bDrawing && !bDaytime;
+        Mat->SetVectorParameterValue(TEXT("Tint"), Night ? FLinearColor(.008f,.014f,.035f) : FLinearColor(FColor::FromHex(TEXT("#e9e6df"))));
+    }
 }

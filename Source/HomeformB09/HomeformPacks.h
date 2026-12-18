@@ -15,7 +15,7 @@ struct FHomeformPackModel
 struct FHomeformPack
 {
     FString Id, Version, Name, Directory;
-    int32 MaterialCount = 0;
+    int32 MaterialCount = 0, EnvironmentCount = 0;
     TArray<FHomeformPackModel> Models;
     FString Summary() const;
 };
@@ -28,6 +28,7 @@ class FHomeformPackStore
 {
 public:
     FString Root;
+    FString EnvironmentRoot() const { return Root / TEXT(".environments"); }
     FString SurfaceRoot() const { return Root / TEXT(".materials"); }
     static class UTexture* SurfaceMap(const FString& Path, bool bColor);
     TArray<FHomeformPack> List() const;

@@ -7,6 +7,9 @@
 #include "Misc/AutomationTest.h"
 #include "B09GameMode.h"
 #include "HomeformWorld.h"
+#include "Engine/Texture2D.h"
+#include "Slate/DeferredCleanupSlateBrush.h"
+#include "GameFramework/PlayerController.h"
 #include "HomeformPanelStyle.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
@@ -276,6 +279,8 @@ int32 SHomeformPanel::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry,
 
 FString SHomeformPanel::ListState(const AB09Walker& Walker) const
 {
+    if (LeftTab == 3) return TEXT("env:") + FHomeformDocument::String(Walker.World->Document.Root, TEXT("Panorama"))
+        + (Walker.LightsOnly() ? TEXT(":only") : TEXT(":normal"));
     FString State = FString::FromInt(LeftTab) + Walker.SelectedId();
     for (const auto& Value : Walker.World->Document.Items())
     {
@@ -402,6 +407,96 @@ void SHomeformPanel::Rebuild()
     Previews.Reset();
     if (LeftTab == 1) { BuildObjects(*Walker); return; }
     if (LeftTab == 2) { BuildLights(*Walker); return; }
+    if (LeftTab == 3)
+    {
+        using D = FHomeformDocument;
+        Catalog->AddSlot().AutoHeight()[ Caption(TEXT("窗外環景")) ];
+        if (auto* Texture = World.PanoramaPreview())
+        {
+            FSlateBrush Preview;
+            Preview.DrawAs = ESlateBrushDrawType::Image;
+            Preview.SetResourceObject(Texture);
+            Preview.SetImageSize(FVector2D(260, 100));
+            Preview.SetUVRegion(FBox2f(FVector2f(.35f,.35f), FVector2f(.65f,.58f)));
+            auto Brush = FDeferredCleanupSlateBrush::CreateBrush(Preview);
+            Catalog->AddSlot().AutoHeight().Padding(0,4)[ SNew(SBox).HeightOverride(100)
+                [ SNew(SImage).Image_Lambda([Brush](){ return Brush->GetSlateBrush(); }) ] ];
+        }
+        else if (!D::String(World.Document.Root,TEXT("Panorama")).IsEmpty())
+            Catalog->AddSlot().AutoHeight()[ Note(TEXT("無法載入景觀，請確認套件或重新選取。")) ];
+        Catalog->AddSlot().AutoHeight().Padding(0,4)[ Note(TEXT("選景會切到日間。3D 俯視只見地面，請在漫遊中朝窗外看。")) ];
+        if (Walker->LightsOnly())
+            Catalog->AddSlot().AutoHeight()[ Button(TEXT("窗景已隱藏｜恢復一般照明 (B)"), [](AB09Walker& T){ T.ToggleLightsOnly(); }) ];
+        Catalog->AddSlot().AutoHeight()[ Button([](AB09Walker& T){ return FString(T.bDay ? TEXT("日間｜切換夜間 (N)") : TEXT("夜間｜切換日間 (N)")); },
+            [](AB09Walker& T){ T.ToggleDay(); }) ];
+        auto Choice = [this](FString Id, FString Label)
+        {
+            Catalog->AddSlot().AutoHeight().Padding(0,2)[ Button(
+                [Id, Label](AB09Walker& Target)
+                {
+                    return D::String(Target.World->Document.Root,TEXT("Panorama")) == Id ? FString(TEXT("● ")) + Label : Label;
+                },
+                [Id](AB09Walker& Target)
+                {
+                    Target.SelectPanorama(Id);
+                }) ];
+        };
+        Choice(TEXT(""), TEXT("原始背景"));
+        for (const auto& Photo : World.Panoramas) Choice(Photo.Id, Photo.Name);
+        auto Adjust = [this](FString Field, FString Label, double Initial, double Step, double Low, double High)
+        {
+            auto Change = [=](AB09Walker& Target, double Delta)
+            {
+                auto& Doc = Target.World->Document;
+                double Value = Delta == 0 ? Initial : D::Number(Doc.Root,Field,Initial) + Delta;
+                Doc.BeginChange();
+                if (Field == TEXT("PanoramaYaw")) Value = FRotator::NormalizeAxis(Value);
+                Doc.Root->SetNumberField(Field, FMath::Clamp(Value, Low, High));
+                Doc.CommitChange();
+                Target.World->ApplyPanorama();
+            };
+            Catalog->AddSlot().AutoHeight().Padding(0,4)
+            [
+                SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("−"), [=](AB09Walker& T){ Change(T,-Step); }) ]
+                + SHorizontalBox::Slot().FillWidth(1)[ Button([=](AB09Walker& T){
+                    return Label + TEXT(" ") + FString::SanitizeFloat(D::Number(T.World->Document.Root,Field,Initial),0);
+                }, [=](AB09Walker& T){ Change(T,0); }) ]
+                + SHorizontalBox::Slot().AutoWidth()[ Button(TEXT("+"), [=](AB09Walker& T){ Change(T,Step); }) ]
+            ];
+        };
+        if (!World.Panoramas.IsEmpty())
+        {
+            Adjust(TEXT("PanoramaYaw"), TEXT("旋轉 °"), 0, 15, -180, 180);
+            Catalog->AddSlot().AutoHeight().Padding(0,2)[ Button(TEXT("將景觀正面對準目前視角"), [](AB09Walker& T)
+            {
+                auto* PC = Cast<APlayerController>(T.GetController());
+                if (!PC) return;
+                FVector Eye;
+                FRotator Facing;
+                PC->GetPlayerViewPoint(Eye, Facing);
+                auto& Doc = T.World->Document;
+                Doc.BeginChange();
+                Doc.Root->SetNumberField(TEXT("PanoramaYaw"), FRotator::NormalizeAxis(-Facing.Yaw));
+                Doc.CommitChange();
+                T.World->ApplyPanorama();
+            }) ];
+            Catalog->AddSlot().AutoHeight().Padding(0,2)[ Button([](AB09Walker& T)
+            {
+                return FString(D::Boolean(T.World->Document.Root, TEXT("PanoramaFollowSun"), true)
+                    ? TEXT("日光跟隨景觀：開") : TEXT("日光跟隨景觀：關"));
+            }, [](AB09Walker& T)
+            {
+                auto& Doc = T.World->Document;
+                Doc.SetRootBoolean(TEXT("PanoramaFollowSun"), !D::Boolean(Doc.Root, TEXT("PanoramaFollowSun"), true));
+                T.World->ApplyPanorama();
+            }) ];
+            Adjust(TEXT("PanoramaBrightness"), TEXT("亮度 ×"), 1, .1, .1, 3);
+            Catalog->AddSlot().AutoHeight()[ Note(TEXT("點中間數值可還原預設。")) ];
+        }
+        Catalog->AddSlot().AutoHeight().Padding(0,10)[ Button(TEXT("安裝環境套件 ZIP…"), [](AB09Walker& Target){ Target.BrowsePack(); }) ];
+        return;
+    }
     const auto Matches = [this](const FString& Name) { return Query.IsEmpty() || Name.Contains(Query); };
     auto PieceTile = [this](const FPiece& Piece)
     {
@@ -556,8 +651,8 @@ void SHomeformPanel::Rebuild()
             [ Button(Have ? TEXT("更新") : TEXT("安裝"), [Path](AB09Walker& Target) { Target.InspectPack(Path); }) ]
         ];
     }
-    Catalog->AddSlot().AutoHeight().Padding(0, 8, 0, 2) [ Button(TEXT("安裝物件或材質包…"), [](AB09Walker& Target) { Target.BrowsePack(); }) ];
-    Catalog->AddSlot().AutoHeight().Padding(0, 2, 0, 8) [ Note(TEXT("材質包請選 ZIP。物件包可選 ZIP 或 catalog.json。\n安裝位置：") + World.Packs.Root) ];
+    Catalog->AddSlot().AutoHeight().Padding(0, 8, 0, 2) [ Button(TEXT("安裝物件、材質或環境套件…"), [](AB09Walker& Target) { Target.BrowsePack(); }) ];
+    Catalog->AddSlot().AutoHeight().Padding(0, 2, 0, 8) [ Note(TEXT("環境與材質包請選 ZIP。物件包可選 ZIP 或 catalog.json。\n安裝位置：") + World.Packs.Root) ];
 }
 
 namespace
@@ -573,6 +668,7 @@ FString UpdateLine(const AB09Walker& Walker, int32 Index)
 void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
 {
     Owner = InOwner;
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformScenerySmoke"))) LeftTab = 3;
     const auto DesignOnly = [this]() { auto* Walker = Owner.Get(); return Walker && Walker->bDesign ? EVisibility::Visible : EVisibility::Collapsed; };
     const auto WalkOnly = [this]() { auto* Walker = Owner.Get(); return Walker && !Walker->bDesign && (Walker->bFreeWalk || !Walker->WalkPersonId.IsEmpty()) ? EVisibility::Visible : EVisibility::Collapsed; };
     const auto PackOnly = [this]() { auto* Walker = Owner.Get(); return Walker && Walker->bPendingPack ? EVisibility::Visible : EVisibility::Collapsed; };
@@ -667,9 +763,10 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 2, 0) [ Button([this](AB09Walker&) { return FString(LeftTab == 0 ? TEXT("● 目錄") : TEXT("目錄")); }, [this](AB09Walker&) { LeftTab = 0; bStale = true; }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button([this](AB09Walker&) { return FString(LeftTab == 1 ? TEXT("● 物件") : TEXT("物件")); }, [this](AB09Walker&) { LeftTab = 1; bStale = true; }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ Button([this](AB09Walker&) { return FString(LeftTab == 2 ? TEXT("● 燈源") : TEXT("燈源")); }, [this](AB09Walker&) { LeftTab = 2; bStale = true; }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ Button([this](AB09Walker&) { return FString(LeftTab == 3 ? TEXT("● 環境") : TEXT("環境")); }, [this](AB09Walker&) { LeftTab = 3; bStale = true; }) ]
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 6)
-                    [ SNew(SEditableTextBox).Font(PanelFont()).HintText(FText::FromString(TEXT("搜尋名稱、區域或家具別，例如 客廳 桌子"))).OnTextChanged(this, &SHomeformPanel::Filter) ]
+                    [ SNew(SEditableTextBox).Visibility_Lambda([this]{ return LeftTab == 3 ? EVisibility::Collapsed : EVisibility::Visible; }).Font(PanelFont()).HintText(FText::FromString(TEXT("搜尋名稱、區域或家具別，例如 客廳 桌子"))).OnTextChanged(this, &SHomeformPanel::Filter) ]
                     + SVerticalBox::Slot().FillHeight(1)
                     [ SAssignNew(CatalogScroll,SScrollBox) + SScrollBox::Slot() [ SAssignNew(Catalog, SVerticalBox) ] ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)
@@ -694,6 +791,9 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         SNew(SBox).MaxDesiredHeight(390).Visibility_Lambda([this]() { return Owner.IsValid() && Owner->bPhoto ? EVisibility::Visible : EVisibility::Collapsed; })
                         [ SNew(SScrollBox) + SScrollBox::Slot() [ PhotoControls ] ]
                     ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0,4)
+                    [ Button([](AB09Walker& T){ return FString(T.bDay ? TEXT("日間｜切換夜間 (N)") : TEXT("夜間｜切換日間 (N)")); },
+                        [](AB09Walker& T){ T.ToggleDay(); }) ]
                     + SVerticalBox::Slot().AutoHeight() [ Button(TEXT("返回編輯 (P)"), [](AB09Walker& Walker) { Walker.ToggleWalk(); }) ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
                     [
@@ -758,7 +858,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                 SNew(SBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f, .035f, .045f, .98f)).Padding(18)
                 [
                     SNew(SVerticalBox)
-                    + SVerticalBox::Slot().AutoHeight() [ Caption(TEXT("安裝物件或材質包")) ]
+                    + SVerticalBox::Slot().AutoHeight() [ Caption(TEXT("安裝物件、材質或環境套件")) ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 10)
                     [
                         SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(PanelInk).AutoWrapText(true)

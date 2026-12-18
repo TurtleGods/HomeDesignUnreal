@@ -77,7 +77,15 @@ void AB09Walker::BeginPlay()
         World->PackRootOverride = FHomeformUpdates::UserRoot() / TEXT(".homeform-check/model-packs");
         IFileManager::Get().DeleteDirectory(*World->PackRootOverride, false, true);
     }
-    if (bDesignSmoke)
+    if (bDesignSmoke && FParse::Param(FCommandLine::Get(), TEXT("HomeformPlanLightSmoke")))
+    {
+        World->PackRootOverride = FPaths::ProjectSavedDir() / TEXT("Tests/PlanTint/model-packs");
+    }
+    else if (bDesignSmoke && FParse::Param(FCommandLine::Get(), TEXT("HomeformScenerySmoke")))
+    {
+        World->PackRootOverride = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/ScenerySmoke/model-packs"));
+    }
+    else if (bDesignSmoke)
     {
         // The check installs and removes packs in a scratch folder, never in the user's own.
         World->PackRootOverride = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/model-packs"));
@@ -338,6 +346,10 @@ void AB09Walker::ResetView()
 
 void AB09Walker::ApplyLighting()
 {
+    // Preserve the chosen time of day while the drawing uses its own lighting.
+    const bool bPlan = View == EHomeView::Plan;
+    const bool bSun = !bPlan && bDay;
+    const bool bCoveVisible = !bPlan && bCove;
     if (auto* Camera = FindComponentByClass<UCameraComponent>())
     {
         Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
@@ -349,7 +361,11 @@ void AB09Walker::ApplyLighting()
         auto& Settings = DesignCamera->GetCameraComponent()->PostProcessSettings;
         Settings.bOverride_AutoExposureBias = true;
         // Seen from above the cove strips are in plain view, so the cut-away is exposed a stop lower.
-        Settings.AutoExposureBias = bDay ? -7.f : -2.f;
+        Settings.AutoExposureBias = DesignExposureBias();
+        Settings.bOverride_DynamicGlobalIlluminationMethod = bPlan;
+        Settings.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::None;
+        Settings.bOverride_ReflectionMethod = bPlan;
+        Settings.ReflectionMethod = EReflectionMethod::None;
         // The level grades towards warm lamps; the drawing views show colours as they are.
         Settings.bOverride_WhiteTemp = true;
         Settings.WhiteTemp = 6500.f;
@@ -358,33 +374,33 @@ void AB09Walker::ApplyLighting()
     // A soft working light for the cut-away view only; it never lights the walk-through.
     const bool bStandardOrbit = View == EHomeView::Orbit && !bHighQuality;
     const float WorkIntensity = bDay ? 160.f : 12.f;
-    if (DesignFill) DesignFill->GetLightComponent()->SetIntensity(bDesign && !bStandardOrbit ? WorkIntensity : 0.f);
+    if (DesignFill) DesignFill->GetLightComponent()->SetIntensity(bDesign && !bPlan && !bStandardOrbit ? WorkIntensity : 0.f);
     if (DesignCamera)
     {
         // 3 * sin(28 degrees) * 0.70 keeps floor illumination close to the original.
-        const float Intensity = bStandardOrbit && !LightsOnly() ? WorkIntensity * .70f : 0.f;
+        const float Intensity = bPlan ? 12.f * .70f : (bStandardOrbit && !LightsOnly() ? WorkIntensity * .70f : 0.f);
         TInlineComponentArray<UDirectionalLightComponent*> Fills(DesignCamera);
         for (auto* Fill : Fills) Fill->SetIntensity(Intensity);
     }
     if (WalkFill) WalkFill->SetIntensity(bDesign || LightsOnly() ? 0.f : (bDay ? 130.f : 4.f));
     // Outside the windows an ordinary walk shows the same pale surroundings as the drawing.
-    if (World) World->SetWorkspace(bDesign || !LightsOnly(), WorkspaceGlow(), bDesign);
+    if (World) World->SetWorkspace(bDesign || !LightsOnly(), WorkspaceGlow(), bDesign, bPlan, bSun);
     if (Preview) Preview->SetGlow(WorkspaceGlow());
     for (TActorIterator<ALight> It(GetWorld()); It; ++It)
     {
         auto* Light = It->GetLightComponent();
         if (It->ActorHasTag(TEXT("Cove")))
         {
-            Light->SetIntensity(bCove ? 1200.f * Dimmer : 0.f);
+            Light->SetIntensity(bCoveVisible ? 1200.f * Dimmer : 0.f);
             Light->SetUseTemperature(true);
             Light->SetTemperature(Kelvin);
         }
-        else if (It->ActorHasTag(TEXT("Direct"))) Light->SetIntensity(bDirect ? 1800.f : 0.f);
-        else if (It->ActorHasTag(TEXT("Day"))) Light->SetIntensity(bDay ? 25000.f : 0.f);
+        else if (It->ActorHasTag(TEXT("Direct"))) Light->SetIntensity(!bPlan && bDirect ? 1800.f : 0.f);
+        else if (It->ActorHasTag(TEXT("Day"))) Light->SetIntensity(bSun ? 25000.f : 0.f);
     }
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {
-        if (auto* Sky = It->FindComponentByClass<USkyLightComponent>()) Sky->SetIntensity(bDay ? 1.f : 0.f);
+        if (auto* Sky = It->FindComponentByClass<USkyLightComponent>()) Sky->SetIntensity(bSun ? 1.f : 0.f);
         if (!It->ActorHasTag(TEXT("LED"))) continue;
         auto* LEDMesh = It->FindComponentByClass<UStaticMeshComponent>();
         if (!LEDMesh) continue;
@@ -392,7 +408,7 @@ void AB09Walker::ApplyLighting()
         if (!Material) Material = LEDMesh->CreateAndSetMaterialInstanceDynamic(0);
         if (Material)
         {
-            Material->SetScalarParameterValue(TEXT("Glow"), bCove ? 2.f * Dimmer : 0.f);
+            Material->SetScalarParameterValue(TEXT("Glow"), bCoveVisible ? 2.f * Dimmer : 0.f);
             Material->SetVectorParameterValue(TEXT("Tint"), FLinearColor::MakeFromColorTemperature(Kelvin));
         }
     }

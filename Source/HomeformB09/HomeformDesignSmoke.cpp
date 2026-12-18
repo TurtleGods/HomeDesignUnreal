@@ -2,6 +2,11 @@
 // Optional -HomeformPackZip=<file> also installs a pack from a ZIP archive.
 #include "B09GameMode.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/CameraActor.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "EngineUtils.h"
 #include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
@@ -36,8 +41,106 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
 {
     if (!PendingCapture.IsEmpty() && (CaptureIn -= DeltaSeconds) <= 0)
     {
-        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (PendingCapture + TEXT(".png")), true, false);
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (PendingCapture + TEXT(".png")), !FParse::Param(FCommandLine::Get(), TEXT("HomeformPlanLightSmoke")), false);
         PendingCapture.Reset();
+    }
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformPlanLightSmoke")))
+    {
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 2.f) return;
+        DesignElapsed = 0;
+        switch (DesignStep++)
+        {
+        case 0: SetHighQuality(false, false); if (!bDay) ToggleDay(); PendingCapture = TEXT("plan-neutral-day"); break;
+        case 1: ToggleDay(); PendingCapture = TEXT("plan-neutral-night"); break;
+        case 2: SetHighQuality(true, false); PendingCapture = TEXT("plan-neutral-high-night"); break;
+        case 3: ToggleDay(); PendingCapture = TEXT("plan-neutral-high-day"); break;
+        case 4: ShowOrbit(); PendingCapture = TEXT("plan-return-orbit"); break;
+        case 5: ShowPlan(); ToggleDay(); ToggleWalk(); PendingCapture = TEXT("plan-return-walk-night"); break;
+        case 6: ToggleDay(); PendingCapture = TEXT("plan-return-walk-day"); break;
+        default:
+            UE_LOG(LogTemp, Display, TEXT("HOMEFORM_PLAN_LIGHT_COMPLETE failures=%d"), DesignFailures);
+            FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+            return;
+        }
+        const bool Plan = View == EHomeView::Plan;
+        const bool Sun = !Plan && bDay;
+        const auto& PP = DesignCamera->GetCameraComponent()->PostProcessSettings;
+        if (bDesign)
+            Check(PP.AutoExposureBias == (Sun ? -7.f : -2.f) && PP.bOverride_DynamicGlobalIlluminationMethod == Plan,
+                TEXT("Drawing exposure and GI overrides"));
+        int32 Sources = 0;
+        for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+        {
+            if (auto* Sky = It->FindComponentByClass<USkyLightComponent>())
+            {
+                Check(Sky->Intensity == (Sun ? 1.f : 0.f), TEXT("Sky intensity"));
+                ++Sources;
+            }
+            if (It->ActorHasTag(TEXT("Day")))
+                if (auto* Light = It->FindComponentByClass<UDirectionalLightComponent>())
+                {
+                    Check(Light->Intensity == (Sun ? 25000.f : 0.f), TEXT("Sun intensity"));
+                    ++Sources;
+                }
+        }
+        Check(Sources >= 2, TEXT("Sun and sky present"));
+        CaptureIn = 1.4f;
+        return;
+    }
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformScenerySmoke")))
+    {
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 3.f) return;
+        DesignElapsed = 0;
+        if (DesignStep == 0)
+        {
+            RunProject(TEXT("new:empty"));
+            AddRoomOpening(TEXT("Back"), true);
+            FString Zip, Error;
+            FHomeformPack Pack;
+            FParse::Value(FCommandLine::Get(), TEXT("SceneryZip="), Zip);
+            Check(World->Packs.Install(Zip, Pack, Error), TEXT("Install scenery"));
+            World->RefreshPacks();
+            Check(World->Panoramas.Num() == 1, TEXT("Only Shymkent remains"));
+            World->Document.Root->SetNumberField(TEXT("PanoramaYaw"), 90);
+            if (!World->Panoramas.IsEmpty()) SelectPanorama(World->Panoramas[0].Id);
+            PendingCapture = TEXT("landscape-panel");
+            CaptureIn = 1.7f;
+            ++DesignStep;
+            return;
+        }
+        if (DesignStep == 1)
+        {
+            // Use the same back window and camera position as the previous city.
+            const FString City = TEXT("homeform-landscapes/hotel_rooftop_balcony");
+            World->Document.Root->SetNumberField(TEXT("PanoramaYaw"), 114);
+            SelectPanorama(City);
+            Check(bDay && World->PanoramaPreview(), TEXT("City panorama loaded"));
+            if (bDesign) ToggleWalk();
+            SetActorLocation(FVector(0, -135, FreeHeight));
+            Controller->SetControlRotation(FRotator(0, -90, 0));
+            PendingCapture = TEXT("shymkent-level");
+        }
+        else if (DesignStep == 2)
+        {
+            Check(GetActorLocation().Equals(FVector(0, -135, FreeHeight), .1), TEXT("Same window viewpoint"));
+            Controller->SetControlRotation(FRotator(-28, -90, 0));
+            PendingCapture = TEXT("shymkent-down");
+        }
+        else if (DesignStep == 3)
+        {
+            ToggleDay();
+            PendingCapture = TEXT("landscape-night");
+        }
+        else
+        {
+            UE_LOG(LogTemp, Display, TEXT("HOMEFORM_SCENERY_COMPLETE failures=%d"), DesignFailures);
+            FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+        }
+        CaptureIn = 1.7f;
+        ++DesignStep;
+        return;
     }
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformPhotoSmoke")))
     {
