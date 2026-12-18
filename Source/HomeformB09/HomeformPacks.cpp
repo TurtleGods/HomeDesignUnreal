@@ -614,20 +614,19 @@ UTexture2D* DecodeTexture(const TArray<uint8>& Bytes, UObject* Outer, bool bColo
 }
 }
 
-UStaticMesh* FHomeformGlb::Load(const FString& Filename, UObject* Outer, UMaterialInterface* Parent, const FVector& TargetSize, FString& Error)
+static bool ReadGeometry(const FString& Filename, TArray<uint8>& Bytes, FGlbFile& File,
+    TArray<FGlbPart>& Parts, FBox& Bounds, FString& Error)
 {
-    TArray<uint8> Bytes;
-    if (!FFileHelper::LoadFileToArray(Bytes, *Filename) || !IsGlb(Bytes)) { Error = TEXT("不是有效的 GLB 模型：") + Filename; return nullptr; }
-    FGlbFile File;
+    if (!FFileHelper::LoadFileToArray(Bytes, *Filename) || !IsGlb(Bytes)) { Error = TEXT("不是有效的 GLB 模型：") + Filename; return false; }
     for (int64 Offset = 12; Offset + 8 <= Bytes.Num();)
     {
         const uint32 Length = ReadLE<uint32>(Bytes, Offset), Kind = ReadLE<uint32>(Bytes, Offset + 4);
-        if (Offset + 8 + Length > Bytes.Num()) { Error = TEXT("GLB 區塊不完整。"); return nullptr; }
+        if (Offset + 8 + Length > Bytes.Num()) { Error = TEXT("GLB 區塊不完整。"); return false; }
         if (Kind == 0x4E4F534A) File.Document = ParseUtf8(Bytes.GetData() + Offset + 8, Length);
         else if (Kind == 0x004E4942) { File.Binary = Bytes.GetData() + Offset + 8; File.BinarySize = Length; }
         Offset += 8 + static_cast<int64>(Length);
     }
-    if (!File.Document) { Error = TEXT("GLB 沒有場景資料。"); return nullptr; }
+    if (!File.Document) { Error = TEXT("GLB 沒有場景資料。"); return false; }
 
     TArray<int32> Roots;
     const auto Scene = File.Object(TEXT("scenes"), static_cast<int32>(FHomeformDocument::Number(File.Document, TEXT("scene"))));
@@ -644,11 +643,123 @@ UStaticMesh* FHomeformGlb::Load(const FString& Filename, UObject* Outer, UMateri
         }
         for (int32 Index = 0; Index < Nodes.Num(); ++Index) if (!Children.Contains(Index)) Roots.Add(Index);
     }
-    TArray<FGlbPart> Parts;
-    for (const int32 Root : Roots) if (!File.Visit(Root, FGlbMatrix(), Parts, 0)) { Error = TEXT("無法讀取 GLB 幾何資料。"); return nullptr; }
-    FBox Bounds(ForceInit);
+    for (const int32 Root : Roots) if (!File.Visit(Root, FGlbMatrix(), Parts, 0)) { Error = TEXT("無法讀取 GLB 幾何資料。"); return false; }
     for (const FGlbPart& Part : Parts) for (const FVector& Position : Part.Positions) Bounds += Position;
-    if (!Bounds.IsValid || Bounds.GetSize().GetMin() < 0) { Error = TEXT("GLB 沒有幾何。"); return nullptr; }
+    if (!Bounds.IsValid || Bounds.GetSize().GetMin() < 0) { Error = TEXT("GLB 沒有幾何。"); return false; }
+    return true;
+}
+
+// Orthographic software preview. No world, GPU mesh or UObject is created on the worker.
+TArray<uint8> FHomeformGlb::Thumbnail(const FString& Filename, IImageWrapperModule& Images)
+{
+    constexpr int32 N = 256;
+    FString Error;
+    TArray<uint8> Bytes;
+    FGlbFile File;
+    TArray<FGlbPart> Parts;
+    FBox Bounds(ForceInit);
+    // Pack versions are immutable. A file replacement in a development pack invalidates the cached PNG.
+    const auto Stat = IFileManager::Get().GetStatData(*Filename);
+    if (!Stat.bIsValid) return {};
+    const FString Signature = FPaths::ConvertRelativePathToFull(Filename) + FString::Printf(TEXT("|%lld|%lld"), Stat.FileSize, Stat.ModificationTime.GetTicks());
+    const FString Key = FMD5::HashBytes(reinterpret_cast<const uint8*>(*Signature), Signature.Len()*sizeof(TCHAR));
+    const FString Path = FPaths::ProjectSavedDir() / TEXT("CatalogThumbs/v1") / (Key + TEXT(".png"));
+    TArray<uint8> Cached;
+    auto PNG = Images.CreateImageWrapper(EImageFormat::PNG);
+    TArray64<uint8> Raw;
+    if (FFileHelper::LoadFileToArray(Cached, *Path, FILEREAD_Silent) && PNG->SetCompressed(Cached.GetData(), Cached.Num())
+        && PNG->GetWidth() == N && PNG->GetHeight() == N && PNG->GetRaw(ERGBFormat::BGRA, 8, Raw))
+        return TArray<uint8>(Raw.GetData(), N*N*4);
+    if (!ReadGeometry(Filename, Bytes, File, Parts, Bounds, Error)) return {};
+    const FVector Eye = FVector(.55,.48,1).GetSafeNormal();
+    const FVector Right = FVector(Eye.Z,0,-Eye.X).GetSafeNormal();
+    const FVector Up = Eye ^ Right;
+    FBox Screen(ForceInit);
+    for (auto& Part : Parts)
+        for (auto& P : Part.Positions)
+        {
+            P = FVector(P | Right, -(P | Up), P | Eye);
+            Screen += P;
+        }
+    const double Scale = N * .89 / FMath::Max3(Screen.GetSize().X, Screen.GetSize().Y, 1.e-6);
+    TArray<float> Depth;
+    Depth.Init(-FLT_MAX, N*N);
+    TArray<uint8> Pixels;
+    Pixels.SetNumUninitialized(N*N*4);
+    FColor* Out = reinterpret_cast<FColor*>(Pixels.GetData());
+    for (int32 K=0; K<N*N; ++K) Out[K] = FColor(244,242,237);
+    const FVector Light = FVector(-.35,1,.6).GetSafeNormal();
+    for (auto& Part : Parts)
+    {
+        for (auto& P : Part.Positions) P = (P - Screen.GetCenter()) * Scale + FVector(N/2,N/2,0);
+        auto Pbr = FHomeformDocument::Child(File.Object(TEXT("materials"), Part.Material), TEXT("pbrMetallicRoughness"));
+        FLinearColor Base = FLinearColor::White;
+        const TArray<TSharedPtr<FJsonValue>>* Factor;
+        if (Pbr && Pbr->TryGetArrayField(TEXT("baseColorFactor"),Factor) && Factor->Num()>=3)
+            Base = FLinearColor((*Factor)[0]->AsNumber(), (*Factor)[1]->AsNumber(), (*Factor)[2]->AsNumber());
+        TArray64<uint8> Map;
+        int32 W=0,H=0;
+        if (auto Info = FHomeformDocument::Child(Pbr,TEXT("baseColorTexture")))
+        {
+            auto Texture = File.Object(TEXT("textures"), FHomeformDocument::Number(Info,TEXT("index"),-1));
+            TArray<uint8> Src;
+            if (File.ImageBytes(FHomeformDocument::Number(Texture,TEXT("source"),-1),Src) && Src.Num())
+            {
+                const auto Format = Images.DetectImageFormat(Src.GetData(),Src.Num());
+                if (Format == EImageFormat::PNG || Format == EImageFormat::JPEG)
+                {
+                    auto Img = Images.CreateImageWrapper(Format);
+                    if (Img->SetCompressed(Src.GetData(),Src.Num()) && Img->GetWidth()<=4096 && Img->GetHeight()<=4096
+                        && Img->GetRaw(ERGBFormat::BGRA,8,Map))
+                    { W=Img->GetWidth(); H=Img->GetHeight(); }
+                }
+            }
+        }
+        for (int32 I=0; I+2<Part.Indices.Num(); I+=3)
+        {
+            const int32 A=Part.Indices[I], B=Part.Indices[I+1], C=Part.Indices[I+2];
+            if (!Part.Positions.IsValidIndex(A)||!Part.Positions.IsValidIndex(B)||!Part.Positions.IsValidIndex(C)) continue;
+            const FVector P=Part.Positions[A], Q=Part.Positions[B], R=Part.Positions[C], U=Q-P, V=R-P;
+            const double Det=U.X*V.Y-U.Y*V.X;
+            if (FMath::Abs(Det)<1.e-6) continue;
+            const int32 X1=FMath::Min(N-1,FMath::CeilToInt(FMath::Max3(P.X,Q.X,R.X)));
+            const int32 Y1=FMath::Min(N-1,FMath::CeilToInt(FMath::Max3(P.Y,Q.Y,R.Y)));
+            for (int32 Y=FMath::Max(0,FMath::FloorToInt(FMath::Min3(P.Y,Q.Y,R.Y))); Y<=Y1; ++Y)
+            for (int32 X=FMath::Max(0,FMath::FloorToInt(FMath::Min3(P.X,Q.X,R.X))); X<=X1; ++X)
+            {
+                const float J=((X-P.X)*V.Y-(Y-P.Y)*V.X)/Det, K=((Y-P.Y)*U.X-(X-P.X)*U.Y)/Det, L=1-J-K;
+                if (FMath::Min3(J,K,L)<0) continue;
+                const int32 Pixel=Y*N+X;
+                const float Z=P.Z+U.Z*J+V.Z*K;
+                if (Depth[Pixel]>=Z) continue;
+                Depth[Pixel]=Z;
+                FLinearColor Color=Base;
+                if (W && H)
+                {
+                    const auto UV=Part.UVs[A]*L+Part.UVs[B]*J+Part.UVs[C]*K;
+                    auto Wrap=[](float T,int32 Size){return FMath::Clamp(int32((T-FMath::FloorToFloat(T))*Size),0,Size-1);};
+                    Color *= FLinearColor::FromSRGBColor(reinterpret_cast<const FColor*>(Map.GetData())[Wrap(UV.Y,H)*W+Wrap(UV.X,W)]);
+                }
+                const FVector Normal=Part.Normals[A]*L+Part.Normals[B]*J+Part.Normals[C]*K;
+                Out[Pixel]=(Color*(.42f+.55f*float(FMath::Max(0.,Normal|Light)))).ToFColorSRGB();
+                Out[Pixel].A=255;
+            }
+        }
+    }
+    PNG = Images.CreateImageWrapper(EImageFormat::PNG);
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+    if (PNG->SetRaw(Pixels.GetData(),Pixels.Num(),N,N,ERGBFormat::BGRA,8))
+        FFileHelper::SaveArrayToFile(PNG->GetCompressed(), *Path);
+    return Pixels;
+}
+
+UStaticMesh* FHomeformGlb::Load(const FString& Filename, UObject* Outer, UMaterialInterface* Parent, const FVector& TargetSize, FString& Error)
+{
+    TArray<uint8> Bytes;
+    FGlbFile File;
+    TArray<FGlbPart> Parts;
+    FBox Bounds(ForceInit);
+    if (!ReadGeometry(Filename, Bytes, File, Parts, Bounds, Error)) return nullptr;
     const FVector Origin((Bounds.Min.X + Bounds.Max.X) / 2, Bounds.Min.Y, (Bounds.Min.Z + Bounds.Max.Z) / 2);
     // glTF is metres with Y up; the scene is centimetres with Z up.
     auto Convert = [](const FVector& V) { return FVector3f(static_cast<float>(V.X), static_cast<float>(V.Z), static_cast<float>(V.Y)); };

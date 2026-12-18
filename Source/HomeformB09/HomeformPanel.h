@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Async/Future.h"
 #include "Widgets/SCompoundWidget.h"
 #include "HomeformDocument.h"
 
@@ -21,7 +22,14 @@ public:
 private:
     TWeakObjectPtr<AB09Walker> Owner;
     TSharedPtr<SVerticalBox> Catalog;
-    FString Query;
+    FString Query, RoomFilter, KindFilter;
+    int32 CatalogPage = 0;
+    TSharedPtr<class SScrollBox> CatalogScroll;
+    TArray<FString> PreviewQueue;
+    TMap<FString,TSharedPtr<struct FSlateDynamicImageBrush>> Previews;
+    TFuture<TArray<uint8>> PreviewTask;
+    FString LoadingPreview;
+    void PumpPreviews();
     // Sections the user opened or closed by hand; the rest follow their size.
     TMap<FString, bool> Opened;
     int32 SeenRevision = -1;

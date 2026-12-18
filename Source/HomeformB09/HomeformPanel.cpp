@@ -1,4 +1,10 @@
 #include "HomeformPanel.h"
+#include "Async/Async.h"
+#include "Brushes/SlateDynamicImageBrush.h"
+#include "Widgets/Images/SImage.h"
+#include "IImageWrapperModule.h"
+#include "Modules/ModuleManager.h"
+#include "Misc/AutomationTest.h"
 #include "B09GameMode.h"
 #include "HomeformWorld.h"
 #include "HomeformPanelStyle.h"
@@ -21,26 +27,88 @@ namespace
 {
 struct FPiece { const TCHAR* Kind; const TCHAR* Name; };
 
-// The same sections the original application sorts its catalogue into.
-FString CatalogSection(const FHomeformCatalogEntry& Entry)
+struct FPlacementGroup
 {
-    const FString Type = FHomeformDocument::String(Entry.Properties, TEXT("type"), TEXT("object"));
-    const bool bLight = Entry.Properties && Entry.Properties->HasTypedField<EJson::Object>(TEXT("light"));
-    if (Type == TEXT("lamp") || (bLight && Type == TEXT("object"))) return TEXT("燈光");
-    if (Type == TEXT("cabinet") || FHomeformDocument::String(Entry.Properties, TEXT("category")) == TEXT("kitchen")) return TEXT("廚房");
-    return TEXT("家具");
-}
-FString FurnitureSection(const FString& Type)
+    FString Kind, Rooms;
+};
+
+// Older packs use generic types such as object or cabinet. Specific names take precedence.
+FPlacementGroup Classify(const FString& Name, const FString& Type)
 {
-    if (Type == TEXT("chair")) return TEXT("椅子");
-    if (Type == TEXT("sofa")) return TEXT("沙發");
-    if (Type == TEXT("bed")) return TEXT("床");
-    if (Type == TEXT("table")) return TEXT("桌子");
-    if (Type == TEXT("shelf")) return TEXT("架子");
-    if (Type == TEXT("storage") || Type == TEXT("tvstand")) return TEXT("收納櫃");
-    if (Type == TEXT("rug")) return TEXT("地毯");
-    return TEXT("其他配件");
+    struct FRule { const TCHAR* Match; const TCHAR* Kind; const TCHAR* Rooms; };
+    static const FRule Rules[] = {
+        {TEXT("化妝桌小物|床頭書"), TEXT("擺飾"), TEXT("主臥室")},
+        {TEXT("床頭牆|床頭壁板|收納床"), TEXT("床鋪"), TEXT("主臥室")},
+        {TEXT("衣櫃|床頭櫃"), TEXT("櫃子"), TEXT("主臥室")},
+        {TEXT("化妝桌"), TEXT("桌子"), TEXT("主臥室")},
+        {TEXT("南瓜圓凳"), TEXT("椅子"), TEXT("主臥室 客廳 玄關")},
+        {TEXT("書桌|desk"), TEXT("桌子"), TEXT("書房 主臥室")},
+        {TEXT("辦公椅"), TEXT("椅子"), TEXT("書房 主臥室")},
+        {TEXT("茶几|邊几"), TEXT("桌子"), TEXT("客廳")},
+        {TEXT("圓桌"), TEXT("桌子"), TEXT("餐廳 客廳")},
+        {TEXT("餐桌"), TEXT("桌子"), TEXT("餐廳")},
+        {TEXT("餐椅|板凳"), TEXT("椅子"), TEXT("餐廳 客廳")},
+        {TEXT("休閒椅"), TEXT("椅子"), TEXT("客廳 書房 主臥室")},
+        {TEXT("電視櫃"), TEXT("櫃子"), TEXT("客廳")},
+        {TEXT("電視牆"), TEXT("牆面"), TEXT("客廳")},
+        {TEXT("電視"), TEXT("家電"), TEXT("客廳 主臥室")},
+        {TEXT("鞋櫃|門邊"), TEXT("櫃子"), TEXT("玄關")},
+        {TEXT("屏風|地磚"), TEXT("隔間與地面"), TEXT("玄關")},
+        {TEXT("中島櫃|餐邊|電器高櫃"), TEXT("櫃子"), TEXT("餐廳 廚房")},
+        {TEXT("廚房|廚櫃"), TEXT("櫃子"), TEXT("廚房")},
+        {TEXT("咖啡機|水壺|微波爐|烤箱"), TEXT("家電"), TEXT("廚房 餐廳")},
+        {TEXT("瓦斯爐|油煙機|水槽|爐台|冰箱"), TEXT("廚具"), TEXT("廚房")},
+        {TEXT("冷氣|除濕機"), TEXT("家電"), TEXT("客廳 主臥室 書房 餐廳")},
+        {TEXT("燈"), TEXT("燈具"), TEXT("客廳 餐廳 主臥室 書房 廚房 玄關")},
+        {TEXT("窗簾|調光簾"), TEXT("窗飾"), TEXT("客廳 主臥室 書房")},
+        {TEXT("抱枕|腰枕"), TEXT("靠枕"), TEXT("客廳 主臥室")},
+        {TEXT("魚缸"), TEXT("魚缸"), TEXT("客廳 餐廳 書房")},
+        {TEXT("植栽|盆栽"), TEXT("植栽"), TEXT("客廳 餐廳 書房 陽台")},
+        {TEXT("托盤|花器|陶罐|木框畫"), TEXT("擺飾"), TEXT("客廳 餐廳 玄關 書房")},
+        {TEXT("柯基"), TEXT("寵物"), TEXT("客廳 玄關")},
+        {TEXT("抽櫃|收納櫃|抽屜櫃"), TEXT("櫃子"), TEXT("客廳 餐廳 書房 主臥室 玄關")},
+        {TEXT("壁掛收納|層板|層架|架子"), TEXT("層架"), TEXT("客廳 書房 廚房 陽台")},
+        {TEXT("地毯"), TEXT("地毯"), TEXT("客廳 主臥室 玄關")},
+        {TEXT("沙發"), TEXT("沙發"), TEXT("客廳 書房")}
+    };
+    for (const FRule& Rule : Rules)
+    {
+        TArray<FString> Words;
+        FString(Rule.Match).ParseIntoArray(Words,TEXT("|"));
+        for (const FString& Word : Words) if (Name.Contains(Word)) return {Rule.Kind,Rule.Rooms};
+    }
+    static const TMap<FString,FPlacementGroup> Types = {
+        {TEXT("chair"),{TEXT("椅子"),TEXT("客廳 餐廳 主臥室 書房")}},
+        {TEXT("table"),{TEXT("桌子"),TEXT("客廳 餐廳 主臥室 書房")}},
+        {TEXT("sofa"),{TEXT("沙發"),TEXT("客廳")}},
+        {TEXT("bed"),{TEXT("床鋪"),TEXT("主臥室")}},
+        {TEXT("rug"),{TEXT("地毯"),TEXT("客廳 主臥室")}},
+        {TEXT("shelf"),{TEXT("層架"),TEXT("客廳 書房")}},
+        {TEXT("lamp"),{TEXT("燈具"),TEXT("客廳 餐廳 主臥室")}},
+        {TEXT("tvstand"),{TEXT("櫃子"),TEXT("客廳")}},
+        {TEXT("cabinet"),{TEXT("櫃子"),TEXT("廚房 餐廳")}},
+        {TEXT("storage"),{TEXT("櫃子"),TEXT("客廳 書房 主臥室")}}
+    };
+    if (const auto* Found=Types.Find(Type)) return *Found;
+    return {TEXT("其他"),TEXT("")};
 }
+}
+
+void SHomeformPanel::PumpPreviews()
+{
+    if (PreviewTask.IsValid())
+    {
+        if (!PreviewTask.IsReady()) return;
+        auto Pixels = PreviewTask.Get();
+        PreviewTask = {};
+        if (Previews.Contains(LoadingPreview) && Pixels.Num()==256*256*4)
+            Previews[LoadingPreview] = FSlateDynamicImageBrush::CreateWithImageData(FName(*LoadingPreview), FVector2D(256,256), Pixels);
+    }
+    if (PreviewQueue.IsEmpty()) return;
+    LoadingPreview = PreviewQueue[0];
+    PreviewQueue.RemoveAt(0);
+    auto* Images = &FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
+    PreviewTask = Async(EAsyncExecution::ThreadPool, [File=LoadingPreview, Images]() { return FHomeformGlb::Thumbnail(File,*Images); });
 }
 
 TSharedRef<SWidget> SHomeformPanel::Button(TFunction<FString(AB09Walker&)> Label, TFunction<void(AB09Walker&)> Action)
@@ -293,6 +361,8 @@ void SHomeformPanel::BuildLights(AB09Walker& Walker)
 
 void SHomeformPanel::Filter(const FText& Text)
 {
+    CatalogPage = 0;
+    if (CatalogScroll) CatalogScroll->ScrollToStart();
     Query = Text.ToString().TrimStartAndEnd();
     bStale = true;
 }
@@ -308,6 +378,7 @@ void SHomeformPanel::Tick(const FGeometry& Geometry, const double Time, const fl
         if (!FSlateApplication::Get().GetPressedMouseButtons().Contains(EKeys::LeftMouseButton)) { HeldField.Reset(); Walker->World->Document.EndHold(); }
         else if (HeldStep != 0 && Time >= HeldNext) StepHeld(.08);
     }
+    PumpPreviews();
     const FString Key = InspectorState(*Walker) + TEXT("|") + FString::FromInt(Walker->World->CatalogRevision);
     if (Key != InspectorKey) { InspectorKey = Key; RebuildInspector(); }
     if (LeftTab != 0)
@@ -327,6 +398,8 @@ void SHomeformPanel::Rebuild()
     if (!Catalog || !Walker || !Walker->World) return;
     AHomeformWorld& World = *Walker->World;
     Catalog->ClearChildren();
+    PreviewQueue.Reset();
+    Previews.Reset();
     if (LeftTab == 1) { BuildObjects(*Walker); return; }
     if (LeftTab == 2) { BuildLights(*Walker); return; }
     const auto Matches = [this](const FString& Name) { return Query.IsEmpty() || Name.Contains(Query); };
@@ -335,12 +408,6 @@ void SHomeformPanel::Rebuild()
         const FString Kind = Piece.Kind, Name = Piece.Name;
         return Tile(Name, TEXT("加入") + Name, [Kind, Name](AB09Walker& Target) { Target.PlaceBuiltin(Kind, Name); });
     };
-    auto ModelTile = [this](const FHomeformCatalogEntry& Entry)
-    {
-        const FString Id = Entry.Id;
-        return Tile(Entry.Name, FString::Printf(TEXT("%s\n寬 %.0f × 深 %.0f × 高 %.0f cm"), *Entry.Name, Entry.Size.X, Entry.Size.Y, Entry.Size.Z),
-            [Id](AB09Walker& Target) { Target.PlaceModel(Id); });
-    };
     auto AddTiles = [this](const TArray<TSharedRef<SWidget>>& Tiles)
     {
         const TSharedRef<SWrapBox> Wrap = SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(4, 4));
@@ -348,50 +415,107 @@ void SHomeformPanel::Rebuild()
         Catalog->AddSlot().AutoHeight().Padding(0, 2, 0, 6) [ Wrap ];
     };
     auto Heading = [this](const FString& Title) { Catalog->AddSlot().AutoHeight().Padding(0, 8, 0, 2) [ Caption(Title) ]; };
-    // A collapsible sub-section; returns whether its tiles should be shown.
-    auto Section = [this](const FString& Title, int32 Count)
+    auto Choices = [&](const TArray<FString>& Options, bool bRooms)
     {
-        const bool* Chosen = Opened.Find(Title);
-        const bool bOpen = !Query.IsEmpty() || (Chosen ? *Chosen : Count <= 6);
-        Catalog->AddSlot().AutoHeight().Padding(0, 2)
-        [
-            SNew(SButton).IsFocusable(false).HAlign(HAlign_Left)
-            .OnClicked_Lambda([this, Title, bOpen]() { Opened.Add(Title, !bOpen); bStale = true; return FReply::Handled(); })
-            [ SNew(STextBlock).Font(PanelFont()).Text(FText::FromString(FString::Printf(TEXT("%s  %s · %d"), bOpen ? TEXT("－") : TEXT("＋"), *Title, Count))) ]
-        ];
-        return bOpen;
+        TArray<TSharedRef<SWidget>> Buttons;
+        for (const FString& Option : Options)
+        {
+            const bool Active = (bRooms ? RoomFilter : KindFilter) == Option;
+            Buttons.Add(SNew(SButton).IsFocusable(false)
+                .ButtonColorAndOpacity(Active ? PanelAccent : FLinearColor(.23f,.28f,.32f))
+                .OnClicked_Lambda([this,Option,bRooms]()
+                {
+                    if (bRooms) { RoomFilter=Option; KindFilter.Reset(); }
+                    else KindFilter=Option;
+                    CatalogPage=0; bStale=true; CatalogScroll->ScrollToStart();
+                    return FReply::Handled();
+                })
+                [ SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(Active ? PanelBack : PanelInk)
+                    .Text(FText::FromString(Option.IsEmpty() ? TEXT("全部") : Option)) ]);
+        }
+        AddTiles(Buttons);
     };
-    auto Simple = [&](const FString& Title, std::initializer_list<FPiece> Pieces)
+    Heading(TEXT("區域"));
+    Choices({TEXT(""),TEXT("客廳"),TEXT("餐廳"),TEXT("主臥室"),TEXT("書房"),TEXT("廚房"),TEXT("玄關"),TEXT("陽台")},true);
+    TArray<FString> Kinds = {TEXT("")};
+    TArray<const FHomeformCatalogEntry*> Results;
+    TArray<TSharedRef<SWidget>> Basic;
+    TArray<FString> Terms;
+    Query.ParseIntoArrayWS(Terms);
+    auto Accept = [&](const FString& Name,const FString& Type,const FString& Id,const TSharedPtr<FJsonObject>& Props=nullptr)
     {
-        TArray<TSharedRef<SWidget>> Tiles;
-        for (const FPiece& Piece : Pieces) if (Matches(Piece.Name)) Tiles.Add(PieceTile(Piece));
-        for (const auto& Entry : World.Installed) if (CatalogSection(Entry) == Title && Matches(Entry.Name)) Tiles.Add(ModelTile(Entry));
-        if (Tiles.IsEmpty()) return;
-        Heading(Title);
-        AddTiles(Tiles);
+        const auto Group=Classify(Name,Type);
+        if (!RoomFilter.IsEmpty() && !Group.Rooms.Contains(RoomFilter)) return false;
+        Kinds.AddUnique(Group.Kind);
+        if (!KindFilter.IsEmpty() && KindFilter!=Group.Kind) return false;
+        FString Search=Name+TEXT(" ")+Group.Kind+TEXT(" ")+Group.Rooms+TEXT(" ")+Id;
+        TArray<FString> Tags;
+        if (Props && Props->TryGetStringArrayField(TEXT("tags"),Tags)) Search+=TEXT(" ")+FString::Join(Tags,TEXT(" "));
+        for (const auto& Term : Terms) if (!Search.Contains(Term)) return false;
+        return true;
     };
-
-    Simple(TEXT("結構"), { { TEXT("floorzone"), TEXT("地板區域") }, { TEXT("ceilingpanel"), TEXT("天花板") }, { TEXT("wall"), TEXT("牆") }, { TEXT("column"), TEXT("柱子") }, { TEXT("beam"), TEXT("橫樑") }, { TEXT("doorway"), TEXT("門") }, { TEXT("slidingdoor"), TEXT("拉門") }, { TEXT("windowwall"), TEXT("窗") } });
-
-    bool bFurnitureHeading = false;
-    const FPiece Furniture[] = { { TEXT("chair"), TEXT("椅子") }, { TEXT("sofa"), TEXT("沙發") }, { TEXT("bed"), TEXT("床") }, { TEXT("table"), TEXT("桌子") }, { TEXT("shelf"), TEXT("架子") } };
-    for (const TCHAR* Title : { TEXT("椅子"), TEXT("沙發"), TEXT("床"), TEXT("桌子"), TEXT("架子"), TEXT("收納櫃"), TEXT("地毯"), TEXT("其他配件") })
+    for (const auto& Entry : World.Installed)
+        if (Accept(Entry.Name,FHomeformDocument::String(Entry.Properties,TEXT("type")),Entry.Id,Entry.Properties)) Results.Add(&Entry);
+    const FPiece Furniture[] = {
+        {TEXT("chair"),TEXT("椅子")},{TEXT("sofa"),TEXT("沙發")},{TEXT("bed"),TEXT("床")},{TEXT("table"),TEXT("桌子")},
+        {TEXT("cabinet"),TEXT("廚櫃")},{TEXT("sink"),TEXT("水槽")},{TEXT("cooktop"),TEXT("爐台")},{TEXT("fridge"),TEXT("冰箱")},
+        {TEXT("light"),TEXT("吸頂燈")},{TEXT("lightstrip"),TEXT("燈條")}
+    };
+    for (const auto& Piece : Furniture) if (Accept(Piece.Name,Piece.Kind,Piece.Kind)) Basic.Add(PieceTile(Piece));
+    if (!Kinds.Contains(KindFilter)) { KindFilter.Reset(); bStale=true; }
+    Heading(TEXT("家具別"));
+    Choices(Kinds,false);
+    constexpr int32 PageSize=8;
+    const int32 Pages=FMath::Max(1,FMath::DivideAndRoundUp(Results.Num(),PageSize));
+    CatalogPage=FMath::Clamp(CatalogPage,0,Pages-1);
+    auto Pager = [&]()
     {
-        TArray<TSharedRef<SWidget>> Tiles;
-        for (const FPiece& Piece : Furniture) if (FurnitureSection(Piece.Kind) == Title && Matches(Piece.Name)) Tiles.Add(PieceTile(Piece));
-        for (const auto& Entry : World.Installed)
-            if (CatalogSection(Entry) == TEXT("家具") && FurnitureSection(FHomeformDocument::String(Entry.Properties, TEXT("type"), TEXT("object"))) == Title && Matches(Entry.Name))
-                Tiles.Add(ModelTile(Entry));
-        if (Tiles.IsEmpty()) continue;
-        if (!bFurnitureHeading) { Heading(TEXT("家具")); bFurnitureHeading = true; }
-        if (Section(Title, Tiles.Num())) AddTiles(Tiles);
+        Catalog->AddSlot().AutoHeight().Padding(0,4)
+        [ SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).IsEnabled(CatalogPage>0)
+                [ Button(TEXT("上一頁"),[this](AB09Walker&){ --CatalogPage; bStale=true; CatalogScroll->ScrollToStart(); }) ] ]
+            + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).HAlign(HAlign_Center)
+                [ Note(FString::Printf(TEXT("%d 件   %d / %d"),Results.Num(),CatalogPage+1,Pages)) ]
+            + SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).IsEnabled(CatalogPage+1<Pages)
+                [ Button(TEXT("下一頁"),[this](AB09Walker&){ ++CatalogPage; bStale=true; CatalogScroll->ScrollToStart(); }) ] ] ];
+    };
+    if (Pages>1) Pager();
+    TArray<TSharedRef<SWidget>> Cards;
+    for (int32 I=CatalogPage*PageSize; I<FMath::Min(Results.Num(),(CatalogPage+1)*PageSize); ++I)
+    {
+        const auto& E=*Results[I];
+        const FString File=E.GlbPath, Id=E.Id;
+        Previews.Add(File);
+        if (!PreviewTask.IsValid() || File!=LoadingPreview) PreviewQueue.AddUnique(File);
+        const FString Size=FString::Printf(TEXT("%.0f × %.0f × %.0f cm"),E.Size.X,E.Size.Y,E.Size.Z);
+        Cards.Add(SNew(SBox).WidthOverride(131).HeightOverride(180)
+            [ SNew(SButton).IsFocusable(false).ContentPadding(4).ToolTipText(FText::FromString(E.Name+TEXT("\n寬 × 深 × 高  ")+Size))
+                .OnClicked_Lambda([this,Id](){ if (auto* Target=Owner.Get()) Target->PlaceModel(Id); return FReply::Handled(); })
+                [ SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                    [ SNew(SBox).WidthOverride(116).HeightOverride(116)
+                        [ SNew(SImage).Image_Lambda([this,File]() -> const FSlateBrush*
+                            { return Previews.FindRef(File).Get(); }) ] ]
+                    + SVerticalBox::Slot().FillHeight(1).VAlign(VAlign_Center)
+                        [ SNew(STextBlock).Font(PanelFont(10)).Text(FText::FromString(E.Name)).AutoWrapText(true)
+                            .OverflowPolicy(ETextOverflowPolicy::Ellipsis).Justification(ETextJustify::Center) ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Note(Size) ]
+                ] ]);
+    }
+    if (!Cards.IsEmpty()) AddTiles(Cards);
+    if (Pages>1) Pager();
+
+    if (!Basic.IsEmpty()) { Heading(TEXT("基本元件")); AddTiles(Basic); }
+    bool HasResults = !Cards.IsEmpty() || !Basic.IsEmpty();
+    if (RoomFilter.IsEmpty() && KindFilter.IsEmpty())
+    {
+        TArray<TSharedRef<SWidget>> Tools;
+        const FPiece Structure[] = {{TEXT("floorzone"),TEXT("地板區域")},{TEXT("ceilingpanel"),TEXT("天花板")},{TEXT("wall"),TEXT("牆")},{TEXT("column"),TEXT("柱子")},{TEXT("beam"),TEXT("橫樑")},{TEXT("doorway"),TEXT("門")},{TEXT("slidingdoor"),TEXT("拉門")},{TEXT("windowwall"),TEXT("窗")},{TEXT("person"),TEXT("人物 170 cm")}};
+        for (const auto& Piece : Structure) if (Matches(Piece.Name)) Tools.Add(PieceTile(Piece));
+        if (!Tools.IsEmpty()) { HasResults=true; Heading(TEXT("結構與人物")); AddTiles(Tools); }
     }
 
-    Simple(TEXT("廚房"), { { TEXT("cabinet"), TEXT("廚櫃") }, { TEXT("sink"), TEXT("水槽") }, { TEXT("cooktop"), TEXT("爐台") }, { TEXT("fridge"), TEXT("冰箱") } });
-    Simple(TEXT("燈光"), { { TEXT("light"), TEXT("吸頂燈") }, { TEXT("lightstrip"), TEXT("燈條") } });
-    Simple(TEXT("人物"), { { TEXT("person"), TEXT("人物 170 cm") } });
-
-    // ---- Packs ----
+    if (!HasResults) Catalog->AddSlot().AutoHeight()[ Note(TEXT("沒有符合的家具，請更換篩選條件。")) ];
     Heading(TEXT("已安裝的物件套件"));
     const TArray<FHomeformPack> Installed = World.Packs.Latest();
     if (Installed.IsEmpty()) Catalog->AddSlot().AutoHeight().Padding(0, 2) [ Note(TEXT("還沒有安裝套件。安裝後，套件裡的家具會出現在上面的分類中。")) ];
@@ -545,9 +669,9 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ Button([this](AB09Walker&) { return FString(LeftTab == 2 ? TEXT("● 燈源") : TEXT("燈源")); }, [this](AB09Walker&) { LeftTab = 2; bStale = true; }) ]
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 6)
-                    [ SNew(SEditableTextBox).Font(PanelFont()).HintText(FText::FromString(TEXT("搜尋名稱，例如 沙發、燈"))).OnTextChanged(this, &SHomeformPanel::Filter) ]
+                    [ SNew(SEditableTextBox).Font(PanelFont()).HintText(FText::FromString(TEXT("搜尋名稱、區域或家具別，例如 客廳 桌子"))).OnTextChanged(this, &SHomeformPanel::Filter) ]
                     + SVerticalBox::Slot().FillHeight(1)
-                    [ SNew(SScrollBox) + SScrollBox::Slot() [ SAssignNew(Catalog, SVerticalBox) ] ]
+                    [ SAssignNew(CatalogScroll,SScrollBox) + SScrollBox::Slot() [ SAssignNew(Catalog, SVerticalBox) ] ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)
                     [ Note(TEXT("點選物件後移動滑鼠，左鍵放下，右鍵取消。")) ]
                 ]
@@ -716,3 +840,40 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
         ]
     ];
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHomeformCatalogTest, "Homeform.Catalog.Previews",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FHomeformCatalogTest::RunTest(const FString& Parameters)
+{
+    auto& Images = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
+    FHomeformPackStore Store;
+    Store.Root = FPaths::ProjectSavedDir() / TEXT("model-packs");
+    TArray<FHomeformPack> Packs;
+    if (FParse::Param(FCommandLine::Get(),TEXT("IncludeInstalledModels"))) Packs = Store.Latest();
+    const FString Root = FPaths::ProjectDir() / TEXT("SourceAssets/model-packs");
+    TArray<FString> Folders;
+    IFileManager::Get().FindFiles(Folders, *(Root / TEXT("*")), false,true);
+    for (const FString& Folder : Folders)
+    {
+        FHomeformPack Pack;
+        FString Error;
+        if (!Store.Install(Root / Folder,Pack,Error,true)) { AddError(Error); continue; }
+        Pack.Directory = Root / Folder;
+        Packs.Add(Pack);
+    }
+    int32 Count=0;
+    for (const auto& Pack : Packs)
+        for (const auto& Model : Pack.Models)
+        {
+            const auto Group=Classify(Model.Name,FHomeformDocument::String(Model.Properties,TEXT("type")));
+            TestFalse(Model.Id,Group.Rooms.IsEmpty());
+            auto Pixels=FHomeformGlb::Thumbnail(Pack.Directory / Model.File,Images);
+            TestTrue(Model.Id,Pixels.Num()==256*256*4 && Pixels.ContainsByPredicate([](uint8 V){return V<230;}));
+            ++Count;
+        }
+    AddInfo(FString::Printf(TEXT("Checked %d catalogue previews"),Count));
+    return Count>0;
+}
+#endif

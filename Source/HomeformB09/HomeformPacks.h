@@ -44,6 +44,7 @@ public:
 // model exactly like the prepared assets, in centimetres with Z up.
 struct FHomeformGlb
 {
+    static TArray<uint8> Thumbnail(const FString& Filename, class IImageWrapperModule& Images);
     // TargetSize (cm, X width, Y depth, Z height) stretches the model to its catalogue dimensions.
     static UStaticMesh* Load(const FString& Filename, UObject* Outer, UMaterialInterface* Parent, const FVector& TargetSize, FString& Error);
 };

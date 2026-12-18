@@ -185,7 +185,7 @@ def prepare(model, catalog, folder):
 def build():
     entries = []
     source = ROOT / "SourceAssets" / "model-packs"
-    catalogs = sorted(source.glob("*/catalog.json"), key=lambda path: (path.parent.name == "kenney", path.parent.name != "lounge", str(path)))
+    catalogs = sorted(source.glob("*/catalog.json"), key=lambda path: (path.parent.name != "lounge", str(path)))
     limit = int(os.environ.get("HF_MODEL_LIMIT", "10000"))
     for catalog in catalogs:
         manifest = json.loads(catalog.read_text(encoding="utf-8-sig"))
