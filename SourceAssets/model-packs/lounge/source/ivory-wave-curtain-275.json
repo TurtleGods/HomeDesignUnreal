@@ -1,0 +1,24 @@
+{
+  "id": "ivory-wave-curtain-275",
+  "name": "米白波浪摺紗窗簾 275 cm",
+  "file": "models/ivory-wave-curtain-275.glb",
+  "dimensions_m": [
+    2.75,
+    1.85,
+    0.14
+  ],
+  "accuracy": "visual approximation",
+  "reference": "User photos. Static drape, estimated opacity and hardware.",
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "default_elevation_m": 0.66,
+    "ceiling_offset_m": 0.49
+  },
+  "construction": {
+    "static": true,
+    "folds": 16,
+    "opacity": 0.81
+  },
+  "sha256": "98cce44a8fdd536391ec4b5dae1fea2e9fe42ab7c021f28cebf7e41facbd1e34"
+}

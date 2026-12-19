@@ -1,0 +1,22 @@
+{
+  "id": "pale-wood-pedestal-table-90",
+  "name": "淺木黑色單柱圓桌 90 cm",
+  "file": "models/pale-wood-pedestal-table-90.glb",
+  "dimensions_m": [
+    0.9,
+    0.725,
+    0.9
+  ],
+  "properties": {
+    "type": "table",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User product photo. Top thickness, fittings and metal base estimated.",
+  "construction": {
+    "top_thickness_m": 0.025,
+    "column_diameter_m": 0.05,
+    "base_diameter_m": 0.485
+  },
+  "sha256": "5bc8b030b8b10020d5c78377aff0bb1e21ff04cd3b5951cf51f3e6152a02ccfc"
+}

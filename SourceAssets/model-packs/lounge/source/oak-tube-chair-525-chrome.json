@@ -1,0 +1,94 @@
+{
+  "id": "oak-tube-chair-525-chrome",
+  "name": "淺橡木彎管椅 52.5 cm · 鍍鉻",
+  "file": "models/oak-tube-chair-525-chrome.glb",
+  "dimensions_m": [
+    0.525,
+    0.765,
+    0.5
+  ],
+  "accuracy": "visual approximation",
+  "reference": "User photos and dimensions. Inferred veneer, bends and hardware.",
+  "properties": {
+    "type": "chair",
+    "can_sit": true,
+    "seat_height_ratio": 0.6013071895424836,
+    "seat_back_ratio": -0.31,
+    "seat_width_ratio": 0.8380952380952381,
+    "seat_depth_ratio": 0.8
+  },
+  "construction": {
+    "seat_height_m": 0.46,
+    "armrests": false
+  },
+  "sha256": "a8df4fd196422b98ec346bbe01f0da71738e9705ce0cb11024af1ce34e61c94d",
+  "finish": {
+    "model": "oak-tube-chair-525",
+    "id": "chrome",
+    "materials": [
+      {
+        "name": "Pale oak veneer",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "roughnessFactor": 0.43,
+          "metallicFactor": 0
+        }
+      },
+      {
+        "name": "Chrome",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.79,
+            0.81,
+            0.84,
+            1
+          ],
+          "roughnessFactor": 0.15,
+          "metallicFactor": 1
+        }
+      },
+      {
+        "name": "Rubber",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.014,
+            0.013,
+            0.012,
+            1
+          ],
+          "roughnessFactor": 0.76,
+          "metallicFactor": 0
+        }
+      }
+    ],
+    "assignments": {
+      "Seat face": 0,
+      "Seat reverse": 0,
+      "Seat edge 0": 0,
+      "Seat edge 1": 0,
+      "Seat edge 2": 0,
+      "Seat edge 3": 0,
+      "Back face": 0,
+      "Back reverse": 0,
+      "Back edge 0": 0,
+      "Back edge 1": 0,
+      "Back edge 2": 0,
+      "Back edge 3": 0,
+      "Continuous back frame": 1,
+      "Fastener -1": 1,
+      "Spacer -1": 1,
+      "Seat support -1": 1,
+      "Glide -204": 2,
+      "Glide -251.5": 2,
+      "Tie -1": 2,
+      "Fastener 1": 1,
+      "Spacer 1": 1,
+      "Seat support 1": 1,
+      "Glide 204": 2,
+      "Glide 251.5": 2,
+      "Tie 1": 2
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "daylight-roman-blind-275",
+  "name": "天光白透景羅馬窗簾 275 cm",
+  "file": "models/daylight-roman-blind-275.glb",
+  "dimensions_m": [
+    2.75,
+    1.85,
+    0.08
+  ],
+  "accuracy": "visual approximation",
+  "reference": "User photos. Static drape, estimated opacity and hardware.",
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "default_elevation_m": 0.66,
+    "ceiling_offset_m": 0.49
+  },
+  "construction": {
+    "static": true,
+    "folds": 5,
+    "opacity": 0.74
+  },
+  "sha256": "643c11fe0d13205df0743e204c57b90f818eb239810b00231ca6ee73bc24d460"
+}

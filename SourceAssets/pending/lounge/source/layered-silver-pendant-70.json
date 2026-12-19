@@ -1,0 +1,38 @@
+{
+  "id": "layered-silver-pendant-70",
+  "name": "銀色多層圓盤吊燈 70 cm",
+  "file": "models/layered-silver-pendant-70.glb",
+  "dimensions_m": [
+    0.7,
+    0.88,
+    0.7
+  ],
+  "properties": {
+    "type": "lamp",
+    "can_sit": false,
+    "light": {
+      "enabled": true,
+      "kind": "spot",
+      "lumens": 600,
+      "range_m": 5,
+      "color_temperature_kelvin": 3000,
+      "spot_angle_degrees": 80,
+      "position_ratio": [
+        0,
+        0.056818,
+        0
+      ]
+    },
+    "hanging": {
+      "shade_height_m": 0.28,
+      "shade_diameter_m": 0.7
+    }
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photo. Body diameter 700 mm, height 280 mm. Reflector profiles, finish, suspension and lighting inferred.",
+  "construction": {
+    "cord_length_m": 0.6,
+    "includes_ceiling_cup": true
+  },
+  "sha256": "c4ac83156fda69a11bb1a1b60ebb4473d4989942ec9ebd8c898edb9a4d307c71"
+}

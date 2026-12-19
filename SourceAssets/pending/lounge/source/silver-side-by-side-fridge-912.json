@@ -1,0 +1,22 @@
+{
+  "id": "silver-side-by-side-fridge-912",
+  "name": "銀灰雙門對開冰箱 91.2 cm",
+  "file": "models/silver-side-by-side-fridge-912.glb",
+  "dimensions_m": [
+    0.912,
+    1.78,
+    0.716
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "Three product views. Door split and finish estimated.",
+  "construction": {
+    "static_doors": true,
+    "depth_includes_handles": true,
+    "height_includes_hinges": true
+  },
+  "sha256": "cd0a4ca38e8ad1c455e5d80ac1ccb31b46527bb8579b37ae9b45c4ed4962475c"
+}

@@ -1,7 +1,7 @@
 {
   "format": "homeform-model-pack-v1",
   "id": "homeform-lounge",
-  "version": "1.12.0",
+  "version": "1.19.0",
   "name": "居家家具套件",
   "models": [
     {
@@ -459,18 +459,19 @@
       "name": "橡木色收納床 152 × 190 cm",
       "file": "models/platform-bed-oak-152.glb",
       "dimensions_m": [
-        1.63,
-        0.987912,
-        1.93
+        1.64,
+        0.885,
+        1.94
       ],
-      "sha256": "da103a9d9c5dc567f0a60822c04959a0fa820b3a29040e843bec9d07e07b9214",
+      "sha256": "7140553b04b9e83ed76dd04bcea4fb1d4e8683dd5a872318c44da0c8832afcfe",
       "properties": {
         "type": "bed",
         "can_sit": true,
-        "seat_height_ratio": 0.485873,
-        "seat_width_ratio": 0.907975,
-        "seat_back_ratio": 0.251295,
-        "seat_depth_ratio": 0.233161
+        "seat_height_ratio": 0.542373,
+        "seat_width_ratio": 0.902439,
+        "seat_back_ratio": 0.25,
+        "seat_depth_ratio": 0.231959,
+        "default_elevation_m": 0
       },
       "accuracy": "visual approximation"
     },
@@ -512,6 +513,22 @@
         0.601
       ],
       "sha256": "34c8756ceb143d4f13ed1779a20de30bb030fb1db04a289c0131682a2af2205b",
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "wardrobe-white-doors-60",
+      "name": "白色雙門高衣櫃 60 × 42 × 201 cm",
+      "file": "models/wardrobe-white-doors-60.glb",
+      "dimensions_m": [
+        0.6,
+        2.01,
+        0.439
+      ],
+      "sha256": "b1c2ef738d986047cf344674a2abcb6c69687492984d729497ee1b82b2cbe5a0",
       "properties": {
         "type": "storage",
         "can_sit": false
@@ -1000,6 +1017,466 @@
         "can_sit": false
       },
       "accuracy": "visual approximation"
+    },
+    {
+      "id": "birch-bentwood-cabinet-95",
+      "name": "淺樺木彎腳雙門櫃 95 cm",
+      "file": "models/birch-bentwood-cabinet-95.glb",
+      "dimensions_m": [
+        0.95,
+        1,
+        0.4
+      ],
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photo and dimensions. Birch finish and hardware estimated.",
+      "construction": {
+        "body_height_m": 0.6,
+        "leg_height_m": 0.4,
+        "static_doors": true,
+        "depth_includes_key": true
+      },
+      "sha256": "e0f02d9aa1d0cf802f2107a863d52f508941b574167d5ca9c40d302e0df58cee"
+    },
+    {
+      "id": "chrome-dome-pendant-16",
+      "name": "鏡面半球吊燈 16 cm",
+      "file": "models/chrome-dome-pendant-16.glb",
+      "dimensions_m": [
+        0.16,
+        0.73,
+        0.16
+      ],
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 400,
+          "range_m": 5,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 80,
+          "position_ratio": [
+            0,
+            0.054795,
+            0
+          ]
+        },
+        "hanging": {
+          "shade_height_m": 0.13,
+          "shade_diameter_m": 0.16
+        }
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photo. Body diameter 160 mm, height 130 mm. Bulb and dome profiles, finish, suspension and lighting inferred.",
+      "construction": {
+        "cord_length_m": 0.6,
+        "includes_ceiling_cup": true
+      },
+      "sha256": "1e4dddc6a732d3f7536b39da1eb45cf04ec451fa349b8156bc016478851b56a1"
+    },
+    {
+      "id": "daylight-roman-blind-275",
+      "name": "天光白透景羅馬窗簾 275 cm",
+      "file": "models/daylight-roman-blind-275.glb",
+      "dimensions_m": [
+        2.75,
+        1.85,
+        0.08
+      ],
+      "accuracy": "visual approximation",
+      "reference": "User photos. Static drape, estimated opacity and hardware.",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "default_elevation_m": 0.66,
+        "ceiling_offset_m": 0.49
+      },
+      "construction": {
+        "static": true,
+        "folds": 5,
+        "opacity": 0.74
+      },
+      "sha256": "643c11fe0d13205df0743e204c57b90f818eb239810b00231ca6ee73bc24d460"
+    },
+    {
+      "id": "ivory-wave-curtain-275",
+      "name": "米白波浪摺紗窗簾 275 cm",
+      "file": "models/ivory-wave-curtain-275.glb",
+      "dimensions_m": [
+        2.75,
+        1.85,
+        0.14
+      ],
+      "accuracy": "visual approximation",
+      "reference": "User photos. Static drape, estimated opacity and hardware.",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "default_elevation_m": 0.66,
+        "ceiling_offset_m": 0.49
+      },
+      "construction": {
+        "static": true,
+        "folds": 16,
+        "opacity": 0.81
+      },
+      "sha256": "98cce44a8fdd536391ec4b5dae1fea2e9fe42ab7c021f28cebf7e41facbd1e34"
+    },
+    {
+      "id": "layered-silver-pendant-70",
+      "name": "銀色多層圓盤吊燈 70 cm",
+      "file": "models/layered-silver-pendant-70.glb",
+      "dimensions_m": [
+        0.7,
+        0.88,
+        0.7
+      ],
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 600,
+          "range_m": 5,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 80,
+          "position_ratio": [
+            0,
+            0.056818,
+            0
+          ]
+        },
+        "hanging": {
+          "shade_height_m": 0.28,
+          "shade_diameter_m": 0.7
+        }
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photo. Body diameter 700 mm, height 280 mm. Reflector profiles, finish, suspension and lighting inferred.",
+      "construction": {
+        "cord_length_m": 0.6,
+        "includes_ceiling_cup": true
+      },
+      "sha256": "c4ac83156fda69a11bb1a1b60ebb4473d4989942ec9ebd8c898edb9a4d307c71"
+    },
+    {
+      "id": "oak-tube-chair-525",
+      "name": "淺橡木彎管椅 52.5 cm",
+      "file": "models/oak-tube-chair-525.glb",
+      "dimensions_m": [
+        0.525,
+        0.765,
+        0.5
+      ],
+      "accuracy": "visual approximation",
+      "reference": "User photos and dimensions. Inferred veneer, bends and hardware.",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.6013071895424836,
+        "seat_back_ratio": -0.31,
+        "seat_width_ratio": 0.8380952380952381,
+        "seat_depth_ratio": 0.8
+      },
+      "construction": {
+        "seat_height_m": 0.46,
+        "armrests": false
+      },
+      "sha256": "29778147c4566f71060c2c356ddee3d9b3fbb3304bf25cd92297fac9c7c1473d"
+    },
+    {
+      "id": "pale-wood-pedestal-table-90",
+      "name": "淺木黑色單柱圓桌 90 cm",
+      "file": "models/pale-wood-pedestal-table-90.glb",
+      "dimensions_m": [
+        0.9,
+        0.725,
+        0.9
+      ],
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "User product photo. Top thickness, fittings and metal base estimated.",
+      "construction": {
+        "top_thickness_m": 0.025,
+        "column_diameter_m": 0.05,
+        "base_diameter_m": 0.485
+      },
+      "sha256": "5bc8b030b8b10020d5c78377aff0bb1e21ff04cd3b5951cf51f3e6152a02ccfc"
+    },
+    {
+      "id": "rabbit-plywood-chair-245",
+      "name": "淺木兔耳椅 24.5 cm",
+      "file": "models/rabbit-plywood-chair-245.glb",
+      "dimensions_m": [
+        0.245,
+        0.552,
+        0.28
+      ],
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.519927536231884,
+        "seat_back_ratio": -0.17,
+        "seat_width_ratio": 0.6448979591836734,
+        "seat_depth_ratio": 0.6214285714285714
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photo, dimension drawing and wood closeup",
+      "construction": {
+        "seat_height_m": 0.287,
+        "plywood_mm": 11,
+        "texture": "rabbit-wood.png"
+      },
+      "sha256": "c32762461433e5c4e86f462a8649dc31735fbaa1eec0ca21c73c35cac880f1e2"
+    },
+    {
+      "id": "rounded-oak-table-105",
+      "name": "暖橡木圓角長桌 105 cm",
+      "file": "models/rounded-oak-table-105.glb",
+      "dimensions_m": [
+        1.05,
+        0.72,
+        0.75
+      ],
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "Four user photos. Estimated 21 mm board, apron and leg angles.",
+      "construction": {
+        "top_thickness_m": 0.021,
+        "texture": "SourceAssets/b03-tv/oak.png"
+      },
+      "sha256": "ff80f6e3591b6714a53fb16c52a8085d6f7970889c3183d5802de923a4f2d5f6"
+    },
+    {
+      "id": "walnut-tripod-table-67",
+      "name": "胡桃木色三腳圓桌 67 cm",
+      "file": "models/walnut-tripod-table-67.glb",
+      "dimensions_m": [
+        0.67,
+        0.55,
+        0.67
+      ],
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photo. Estimated 26 mm top, tapered splayed legs with supplied walnut C-0 swatch.",
+      "construction": {
+        "finish": "Walnut C-0",
+        "texture": "walnut-c0.png",
+        "top_thickness_m": 0.026,
+        "leg_count": 3
+      },
+      "sha256": "69928cc6c69ca7a64dfa69772b92a8e7ba734cbd4eb08286fbfc9c0352953950"
+    },
+    {
+      "id": "walnut-tube-armchair-56",
+      "name": "胡桃木彎管扶手椅 56 cm",
+      "file": "models/walnut-tube-armchair-56.glb",
+      "dimensions_m": [
+        0.56,
+        0.775,
+        0.525
+      ],
+      "accuracy": "visual approximation",
+      "reference": "User photos and dimensions. Inferred veneer, bends and hardware.",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.5935483870967742,
+        "seat_back_ratio": -0.31,
+        "seat_width_ratio": 0.7857142857142857,
+        "seat_depth_ratio": 0.7619047619047619
+      },
+      "construction": {
+        "seat_height_m": 0.46,
+        "armrests": true
+      },
+      "sha256": "a5482b1acaaa4e586ef0ebdec9094a001f948cd94c3bd41774d2047240dcdbe1"
+    },
+    {
+      "id": "white-birch-round-table-125",
+      "name": "白面樺木彎腳圓桌 125 cm",
+      "file": "models/white-birch-round-table-125.glb",
+      "dimensions_m": [
+        1.25,
+        0.74,
+        1.25
+      ],
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photo, specified diameter and height. Estimated birch legs and 44 mm top.",
+      "construction": {
+        "top_thickness_m": 0.044,
+        "leg_count": 4
+      },
+      "sha256": "4643e76e6a033ba1dfcba6457cbe34e98c1bede22e73ca983e361487b19c9097"
+    },
+    {
+      "id": "chrome-dome-pendant-16-cobalt",
+      "name": "鈷藍半球吊燈 16 cm",
+      "file": "models/chrome-dome-pendant-16-cobalt.glb",
+      "dimensions_m": [
+        0.16,
+        0.73,
+        0.16
+      ],
+      "properties": {
+        "type": "lamp",
+        "can_sit": false,
+        "light": {
+          "enabled": true,
+          "kind": "spot",
+          "lumens": 400,
+          "range_m": 5,
+          "color_temperature_kelvin": 3000,
+          "spot_angle_degrees": 80,
+          "position_ratio": [
+            0,
+            0.054795,
+            0
+          ]
+        },
+        "hanging": {
+          "shade_height_m": 0.13,
+          "shade_diameter_m": 0.16
+        }
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photo. Body diameter 160 mm, height 130 mm. Bulb and dome profiles, finish, suspension and lighting inferred.",
+      "construction": {
+        "cord_length_m": 0.6,
+        "includes_ceiling_cup": true
+      },
+      "sha256": "f56a0d8c6b284f13233043acf422bea8d8fec190e5899185110e38d80a4e1f7e"
+    },
+    {
+      "id": "oak-tube-chair-525-chrome",
+      "name": "淺橡木彎管椅 52.5 cm · 鍍鉻",
+      "file": "models/oak-tube-chair-525-chrome.glb",
+      "dimensions_m": [
+        0.525,
+        0.765,
+        0.5
+      ],
+      "accuracy": "visual approximation",
+      "reference": "User photos and dimensions. Inferred veneer, bends and hardware.",
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_height_ratio": 0.6013071895424836,
+        "seat_back_ratio": -0.31,
+        "seat_width_ratio": 0.8380952380952381,
+        "seat_depth_ratio": 0.8
+      },
+      "construction": {
+        "seat_height_m": 0.46,
+        "armrests": false
+      },
+      "sha256": "a8df4fd196422b98ec346bbe01f0da71738e9705ce0cb11024af1ce34e61c94d"
+    },
+    {
+      "id": "rice-boy-plush-13",
+      "name": "飯糰男孩絨毛娃娃",
+      "file": "models/rice-boy-plush-13.glb",
+      "dimensions_m": [
+        0.13,
+        0.12,
+        0.09
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "rests_on_surfaces": true
+      },
+      "accuracy": "visual approximation",
+      "reference": "Five user photographs. 60 mm padded body plus protruding nose.",
+      "construction": {
+        "body_depth_m": 0.06,
+        "static": true
+      },
+      "sha256": "1be46b30ad72aa25310ce654a1fa3fbb5ee155f4470ba10ba0bc9bafb9ada8b2"
+    },
+    {
+      "id": "baguette-cat-plush-25",
+      "name": "法棍小貓絨毛娃娃",
+      "file": "models/baguette-cat-plush-25.glb",
+      "dimensions_m": [
+        0.08,
+        0.25,
+        0.08
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "rests_on_surfaces": true
+      },
+      "accuracy": "visual approximation",
+      "reference": "Seven user photos. Seated pose including paws.",
+      "construction": {
+        "pose": "seated",
+        "static": true
+      },
+      "sha256": "94d02817ca3406d46dd06dede645f85208c1892cf8e9aaceba67985ff7a6810e"
+    },
+    {
+      "id": "black-glass-fridge-913",
+      "name": "玻璃黑雙門對開冰箱 91.3 cm",
+      "file": "models/black-glass-fridge-913.glb",
+      "dimensions_m": [
+        0.913,
+        1.79,
+        0.735
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "Two product photos, unlit right glass.",
+      "construction": {
+        "static_doors": true,
+        "depth_includes_doors": true
+      },
+      "sha256": "8b101d076963bda0dd73c7a21251fd61afc86c3085ac4702c2d077431d9f47db"
+    },
+    {
+      "id": "silver-side-by-side-fridge-912",
+      "name": "銀灰雙門對開冰箱 91.2 cm",
+      "file": "models/silver-side-by-side-fridge-912.glb",
+      "dimensions_m": [
+        0.912,
+        1.78,
+        0.716
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "Three product views. Door split and finish estimated.",
+      "construction": {
+        "static_doors": true,
+        "depth_includes_handles": true,
+        "height_includes_hinges": true
+      },
+      "sha256": "cd0a4ca38e8ad1c455e5d80ac1ccb31b46527bb8579b37ae9b45c4ed4962475c"
     }
   ]
 }

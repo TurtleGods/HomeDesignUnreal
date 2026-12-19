@@ -1,0 +1,120 @@
+{
+  "id": "chrome-dome-pendant-16-cobalt",
+  "name": "鈷藍半球吊燈 16 cm",
+  "file": "models/chrome-dome-pendant-16-cobalt.glb",
+  "dimensions_m": [
+    0.16,
+    0.73,
+    0.16
+  ],
+  "properties": {
+    "type": "lamp",
+    "can_sit": false,
+    "light": {
+      "enabled": true,
+      "kind": "spot",
+      "lumens": 400,
+      "range_m": 5,
+      "color_temperature_kelvin": 3000,
+      "spot_angle_degrees": 80,
+      "position_ratio": [
+        0,
+        0.054795,
+        0
+      ]
+    },
+    "hanging": {
+      "shade_height_m": 0.13,
+      "shade_diameter_m": 0.16
+    }
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photo. Body diameter 160 mm, height 130 mm. Bulb and dome profiles, finish, suspension and lighting inferred.",
+  "construction": {
+    "cord_length_m": 0.6,
+    "includes_ceiling_cup": true
+  },
+  "sha256": "f56a0d8c6b284f13233043acf422bea8d8fec190e5899185110e38d80a4e1f7e",
+  "finish": {
+    "id": "cobalt-blue-gloss",
+    "name": "亮面鈷藍",
+    "model": "chrome-dome-pendant-16",
+    "materials": [
+      {
+        "name": "Polished chrome",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.85,
+            0.86,
+            0.88,
+            1
+          ],
+          "roughnessFactor": 0.085,
+          "metallicFactor": 1
+        }
+      },
+      {
+        "name": "White enamel lining",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.9,
+            0.89,
+            0.86,
+            1
+          ],
+          "roughnessFactor": 0.35,
+          "metallicFactor": 0.08
+        }
+      },
+      {
+        "name": "Cobalt globe",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.009,
+            0.012,
+            0.26,
+            1
+          ],
+          "metallicFactor": 0,
+          "roughnessFactor": 0.27
+        }
+      },
+      {
+        "name": "Blue flex",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.006,
+            0.011,
+            0.16,
+            1
+          ],
+          "metallicFactor": 0,
+          "roughnessFactor": 0.52
+        }
+      },
+      {
+        "name": "Gloss cobalt lacquer",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.008,
+            0.012,
+            0.29,
+            1
+          ],
+          "metallicFactor": 0.08,
+          "roughnessFactor": 0.19
+        }
+      }
+    ],
+    "assignments": {
+      "Globe": 2,
+      "Porcelain socket": 1,
+      "Inner reflector": 1,
+      "Outer dome": 4,
+      "Finial washer": 0,
+      "Cord fitting": 0,
+      "Suspension cord": 3,
+      "Ceiling cup": 4
+    }
+  }
+}

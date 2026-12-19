@@ -157,7 +157,7 @@ public:
     void PlaceModel(const FString& ModelId);
     void PlaceBuiltin(const FString& Kind, const FString& Name);
     bool IsPlacing() const { return Pending.IsValid(); }
-    bool ConfirmPlacementAt(const FVector& Location);
+    bool ConfirmPlacementAt(const FVector& Location, bool bFromCursor = false);
     void CancelPlacement();
 
     // Walking as a person placed in the plan.
@@ -254,7 +254,7 @@ private:
     float PathStall = 0;
     double PathRemaining = 0;
     void BeginPlacement(const TSharedPtr<FJsonObject>& Item);
-    bool UpdatePlacement(const FVector& Location);
+    bool UpdatePlacement(const FVector& Location, bool bFromCursor = false);
     void LeaveWalk();
     TSharedPtr<FJsonObject> FieldOwner(const FString& Path, FString& Leaf) const;
     bool EditField(const FString& Path, TFunctionRef<void(FJsonObject&, const FString&)> Change);
@@ -276,6 +276,8 @@ private:
     void SitKey();
     void TickStart();
     bool ScreenOnPlane(const FVector2D& Screen, double Z, FVector& Out) const;
+    bool RestsOnFurniture(const TSharedPtr<FJsonObject>& Item) const;
+    bool FurniturePoint(const TSharedPtr<FJsonObject>& Item, FVector& Point, bool bFromCursor) const;
     bool CursorRay(FVector& Origin, FVector& Direction) const;
     bool FloorUnder(const FVector2D& Point, double Near, double& OutZ) const;
     bool CanStandAt(const FVector2D& Point, double Near, double* OutZ = nullptr) const;

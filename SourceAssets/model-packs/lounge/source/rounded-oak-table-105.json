@@ -1,0 +1,21 @@
+{
+  "id": "rounded-oak-table-105",
+  "name": "暖橡木圓角長桌 105 cm",
+  "file": "models/rounded-oak-table-105.glb",
+  "dimensions_m": [
+    1.05,
+    0.72,
+    0.75
+  ],
+  "properties": {
+    "type": "table",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "Four user photos. Estimated 21 mm board, apron and leg angles.",
+  "construction": {
+    "top_thickness_m": 0.021,
+    "texture": "SourceAssets/b03-tv/oak.png"
+  },
+  "sha256": "ff80f6e3591b6714a53fb16c52a8085d6f7970889c3183d5802de923a4f2d5f6"
+}

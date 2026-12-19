@@ -14,6 +14,7 @@
         1
       ],
       "Key": "homeform-surfaces@1.0.0/white-plaster",
+      "DefaultHeight": 1.0,
       "Pack": "白牆與無縫瓷面",
       "Color": "/Game/Homeform/Surfaces/homeform_surfaces_1_0_0/T_Plaster001_Color.T_Plaster001_Color",
       "Normal": "/Game/Homeform/Surfaces/homeform_surfaces_1_0_0/T_Plaster001_NormalGL.T_Plaster001_NormalGL",
@@ -32,10 +33,220 @@
         0.109375
       ],
       "Key": "homeform-surfaces@1.0.0/white-porcelain",
+      "DefaultHeight": 0.6,
       "Pack": "白牆與無縫瓷面",
       "Color": "/Game/Homeform/Surfaces/homeform_surfaces_1_0_0/T_Tiles107_Color.T_Tiles107_Color",
       "Normal": "/Game/Homeform/Surfaces/homeform_surfaces_1_0_0/T_Tiles107_NormalGL.T_Tiles107_NormalGL",
       "Roughness": "/Game/Homeform/Surfaces/homeform_surfaces_1_0_0/T_Tiles107_Roughness.T_Tiles107_Roughness"
+    },
+    {
+      "Name": "磚石 · 大理石",
+      "DefaultSize": 1.5,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-tiles@1.1.0/marble_01",
+      "DefaultHeight": 1.5,
+      "Pack": "磚石與釉面磁磚",
+      "Color": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_marble_01_Color.T_marble_01_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_marble_01_Normal.T_marble_01_Normal",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_marble_01_Roughness.T_marble_01_Roughness"
+    },
+    {
+      "Name": "磚石 · 大理石磚",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-tiles@1.1.0/marble_tiles",
+      "DefaultHeight": 2.0,
+      "Pack": "磚石與釉面磁磚",
+      "Color": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_marble_tiles_Color.T_marble_tiles_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_marble_tiles_Normal.T_marble_tiles_Normal",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_marble_tiles_Roughness.T_marble_tiles_Roughness"
+    },
+    {
+      "Name": "磚石 · 大理石馬賽克",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-tiles@1.1.0/marble_mosaic_tiles",
+      "DefaultHeight": 2.0,
+      "Pack": "磚石與釉面磁磚",
+      "Color": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_marble_mosaic_tiles_Color.T_marble_mosaic_tiles_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_marble_mosaic_tiles_Normal.T_marble_mosaic_tiles_Normal",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_marble_mosaic_tiles_Roughness.T_marble_mosaic_tiles_Roughness"
+    },
+    {
+      "Name": "磚石 · 長條白磚",
+      "DefaultSize": 1.27,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-tiles@1.1.0/long_white_tiles",
+      "DefaultHeight": 1.27,
+      "Pack": "磚石與釉面磁磚",
+      "Color": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_long_white_tiles_Color.T_long_white_tiles_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_long_white_tiles_Normal.T_long_white_tiles_Normal",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_long_white_tiles_Roughness.T_long_white_tiles_Roughness"
+    },
+    {
+      "Name": "磚石 · 大灰磚",
+      "DefaultSize": 3.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-tiles@1.1.0/large_grey_tiles",
+      "DefaultHeight": 3.0,
+      "Pack": "磚石與釉面磁磚",
+      "Color": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_large_grey_tiles_Color.T_large_grey_tiles_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_large_grey_tiles_Normal.T_large_grey_tiles_Normal",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_large_grey_tiles_Roughness.T_large_grey_tiles_Roughness"
+    },
+    {
+      "Name": "磚石 · 室內磚",
+      "DefaultSize": 1.9,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-tiles@1.1.0/interior_tiles",
+      "DefaultHeight": 1.9,
+      "Pack": "磚石與釉面磁磚",
+      "Color": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_interior_tiles_Color.T_interior_tiles_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_interior_tiles_Normal.T_interior_tiles_Normal",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_interior_tiles_Roughness.T_interior_tiles_Roughness"
+    },
+    {
+      "Name": "磚石 · 灰磚",
+      "DefaultSize": 2.2,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-tiles@1.1.0/grey_tiles",
+      "DefaultHeight": 2.2,
+      "Pack": "磚石與釉面磁磚",
+      "Color": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_grey_tiles_Color.T_grey_tiles_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_grey_tiles_Normal.T_grey_tiles_Normal",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_grey_tiles_Roughness.T_grey_tiles_Roughness"
+    },
+    {
+      "Name": "磚石 · 藍地磚",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-tiles@1.1.0/blue_floor_tiles_01",
+      "DefaultHeight": 2.0,
+      "Pack": "磚石與釉面磁磚",
+      "Color": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_blue_floor_tiles_01_Color.T_blue_floor_tiles_01_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_blue_floor_tiles_01_Normal.T_blue_floor_tiles_01_Normal",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_blue_floor_tiles_01_Roughness.T_blue_floor_tiles_01_Roughness"
+    },
+    {
+      "Name": "磚石 · 石磚",
+      "DefaultSize": 3.17,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-tiles@1.1.0/stone_tiles",
+      "DefaultHeight": 3.17,
+      "Pack": "磚石與釉面磁磚",
+      "Color": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_stone_tiles_Color.T_stone_tiles_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_stone_tiles_Normal.T_stone_tiles_Normal",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_stone_tiles_Roughness.T_stone_tiles_Roughness"
+    },
+    {
+      "Name": "磚石 · 水泥地坪",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-tiles@1.1.0/concrete_floor_02",
+      "DefaultHeight": 2.0,
+      "Pack": "磚石與釉面磁磚",
+      "Color": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_concrete_floor_02_Color.T_concrete_floor_02_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_concrete_floor_02_Normal.T_concrete_floor_02_Normal",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_concrete_floor_02_Roughness.T_concrete_floor_02_Roughness"
+    },
+    {
+      "Name": "苔綠亮釉長條磚 · 319 × 302 mm",
+      "DefaultSize": 0.319,
+      "NormalDepth": 1,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Key": "homeform-tiles@1.1.0/green-kitkat",
+      "DefaultHeight": 0.302,
+      "Pack": "磚石與釉面磁磚",
+      "Color": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_GreenKitkat_Color.T_GreenKitkat_Color",
+      "Normal": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_GreenKitkat_NormalGL.T_GreenKitkat_NormalGL",
+      "Roughness": "/Game/Homeform/Surfaces/homeform_tiles_1_1_0/T_GreenKitkat_Roughness.T_GreenKitkat_Roughness"
     }
   ]
 }

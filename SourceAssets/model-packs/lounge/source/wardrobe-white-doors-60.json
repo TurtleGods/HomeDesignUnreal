@@ -1,0 +1,16 @@
+{
+  "id": "wardrobe-white-doors-60",
+  "name": "白色雙門高衣櫃 60 × 42 × 201 cm",
+  "size_m": [
+    0.6,
+    2.01,
+    0.439
+  ],
+  "doors": 2,
+  "reference": "User-supplied product photo with stated size 60 x 42 x 201 cm",
+  "accuracy": "Independent visual approximation. Outer size as stated; body 42 cm deep plus 1.9 cm for the pulls; two equal 30 cm full-overlay doors with black half-round edge pulls (40 x 60 mm) at the centre gap, fixed closed, so the interior is not modelled.",
+  "properties": {
+    "type": "storage",
+    "can_sit": false
+  }
+}

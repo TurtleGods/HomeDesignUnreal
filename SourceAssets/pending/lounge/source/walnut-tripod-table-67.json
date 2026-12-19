@@ -1,0 +1,23 @@
+{
+  "id": "walnut-tripod-table-67",
+  "name": "胡桃木色三腳圓桌 67 cm",
+  "file": "models/walnut-tripod-table-67.glb",
+  "dimensions_m": [
+    0.67,
+    0.55,
+    0.67
+  ],
+  "properties": {
+    "type": "table",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photo. Estimated 26 mm top, tapered splayed legs with supplied walnut C-0 swatch.",
+  "construction": {
+    "finish": "Walnut C-0",
+    "texture": "walnut-c0.png",
+    "top_thickness_m": 0.026,
+    "leg_count": 3
+  },
+  "sha256": "69928cc6c69ca7a64dfa69772b92a8e7ba734cbd4eb08286fbfc9c0352953950"
+}

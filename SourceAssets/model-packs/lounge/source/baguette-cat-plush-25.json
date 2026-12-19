@@ -1,0 +1,22 @@
+{
+  "id": "baguette-cat-plush-25",
+  "name": "法棍小貓絨毛娃娃",
+  "file": "models/baguette-cat-plush-25.glb",
+  "dimensions_m": [
+    0.08,
+    0.25,
+    0.08
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "rests_on_surfaces": true
+  },
+  "accuracy": "visual approximation",
+  "reference": "Seven user photos. Seated pose including paws.",
+  "construction": {
+    "pose": "seated",
+    "static": true
+  },
+  "sha256": "94d02817ca3406d46dd06dede645f85208c1892cf8e9aaceba67985ff7a6810e"
+}

@@ -3,6 +3,7 @@
 #include "HomeformWorld.h"
 #include "Engine/Texture.h"
 #include "Components/SceneComponent.h"
+#include "Materials/Material.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -106,6 +107,7 @@ void AHomeDesignItem::AddPart(const FHomeformPart& Part, const FVector& Scale)
     Component->SetCollisionProfileName(bPreview ? TEXT("NoCollision") : TEXT("BlockAll"));
     Component->SetGenerateOverlapEvents(false);
     Component->SetCastShadow(!bPreview);
+    Component->bCastVolumetricTranslucentShadow = Part.bSheer && !bPreview;
     if (!Part.MaterialPath.IsEmpty())
         if (auto* Material = LoadObject<UMaterialInterface>(nullptr, *Part.MaterialPath)) Component->SetMaterial(0, Material);
     if (Part.bSurface) ApplyFinish(Component, 0, Part, Transform);
@@ -129,6 +131,31 @@ void AHomeDesignItem::AddPart(const FHomeformPart& Part, const FVector& Scale)
     Component->RegisterComponent();
     AddInstanceComponent(Component);
     Geometry.Add(Component);
+    // Virtual shadow maps omit the translucent weave. Keep diffuse fill and
+    // the visible fabric, but intercept direct rays with a shadow-only copy.
+    if (Part.bSheer && !bPreview && PreparedMesh)
+    {
+        auto* Shade = NewObject<UStaticMeshComponent>(this);
+        Shade->SetupAttachment(Component);
+        Shade->SetMobility(EComponentMobility::Movable);
+        Shade->SetStaticMesh(PreparedMesh);
+        for (int32 Slot = 0; Slot < Component->GetNumMaterials(); ++Slot)
+            Shade->SetMaterial(Slot, UMaterial::GetDefaultMaterial(MD_Surface));
+        Shade->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Shade->SetGenerateOverlapEvents(false);
+        Shade->SetCanEverAffectNavigation(false);
+        Shade->bAffectDynamicIndirectLighting = false;
+        Shade->bAffectDistanceFieldLighting = false;
+        Shade->bCastShadowAsTwoSided = true;
+        Shade->SetHiddenInGame(true);
+        Shade->bCastHiddenShadow = true;
+        Shade->SetCastShadow(!IsHidden());
+        Shade->ComponentTags.Add(TEXT("SheerShadow"));
+        Shade->RegisterComponent();
+        AddInstanceComponent(Shade);
+        // Material editing expects the visible model at Geometry.Last().
+        Geometry.Insert(Shade, Geometry.Num() - 1);
+    }
 }
 FLinearColor AHomeDesignItem::ColorOf(const TSharedPtr<FJsonObject>& Item)
 {
@@ -148,6 +175,8 @@ void AHomeDesignItem::SetGlow(float Glow)
 void AHomeDesignItem::SetShown(bool bShown)
 {
     SetActorHiddenInGame(!bShown);
+    for (UStaticMeshComponent* Mesh : Geometry)
+        if (Mesh->ComponentHasTag(TEXT("SheerShadow"))) Mesh->SetCastShadow(bShown);
     SetActorEnableCollision(bShown && !bPreview);
 }
 void AHomeDesignItem::BuildModel(const TSharedPtr<FJsonObject>& Item, const FHomeformCatalogEntry* Model, UStaticMesh* RuntimeMesh)
@@ -183,7 +212,13 @@ void AHomeDesignItem::BuildModel(const TSharedPtr<FJsonObject>& Item, const FHom
                 AddPart(Cord, FVector::OneVector);
             }
         }
+        Part.bSheer = Model->Id == TEXT("homeform-lounge/daylight-roman-blind-275")
+            || Model->Id == TEXT("homeform-lounge/ivory-wave-curtain-275");
         AddPart(Part, Scale);
+        // The paper ribs surround the bulb. Keep their detail visible without
+        // projecting rings, while walls and furniture still occlude the light.
+        if (Model->Id == TEXT("homeform-lounge/paper-globe-pendant-45"))
+            for (UStaticMeshComponent* Piece : Geometry) Piece->SetCastShadow(false);
     }
     else
     {
@@ -312,7 +347,9 @@ void AHomeDesignItem::CreateFixture()
     if (auto* Rect = Cast<URectLightComponent>(Source)) { Rect->SetSourceWidth(Size.X); Rect->SetSourceHeight(FMath::Max(2.f, static_cast<float>(Size.Y))); }
     // The project stores brightness as energy; the original app shows it as 800 lm per unit.
     Lumens = Data->HasTypedField<EJson::Number>(TEXT("Brightness")) ? Doc::Number(Data, TEXT("Brightness")) * 800 : Doc::Number(Light, TEXT("lumens"), 1000);
-    if (bLine) Lumens = Doc::Number(Data, TEXT("StripLumensPerMeter"), Doc::Number(Light, TEXT("lumens"), 800)) * Size.X / 100 * Doc::Number(Data, TEXT("StripDimmer"), 1);
+    // Only built-in strips expose lm/m. A catalogue line fixture uses total lm.
+    if (Kind == TEXT("lightstrip"))
+        Lumens = Doc::Number(Data, TEXT("StripLumensPerMeter"), 800) * Size.X / 100 * Doc::Number(Data, TEXT("StripDimmer"), 1);
     Source->RegisterComponent(); AddInstanceComponent(Source); Sources.Add(Source);
     ApplyLightState(true);
 }
@@ -328,12 +365,14 @@ void AHomeDesignItem::ApplyLightState(bool bMasterEnabled)
         Source->SetUseTemperature(true); Source->SetTemperature(Temperature);
     }
     if (Sources.IsEmpty()) return;
+    const float Glow = Light && Doc::Boolean(Light, TEXT("line"))
+        ? Lumens / FMath::Max(1.f, static_cast<float>(Doc::Number(Light, TEXT("lumens"), 800))) : 1.f;
     for (UStaticMeshComponent* Component : Geometry)
         for (int32 Slot = 0; Slot < Component->GetNumMaterials(); ++Slot)
         {
             auto* Material = Cast<UMaterialInstanceDynamic>(Component->GetMaterial(Slot));
             if (!Material) Material = Component->CreateAndSetMaterialInstanceDynamic(Slot);
-            if (Material) Material->SetScalarParameterValue(TEXT("LightOn"), bEnabled ? 1 : 0);
+            if (Material) Material->SetScalarParameterValue(TEXT("LightOn"), bEnabled ? Glow : 0);
         }
 }
 bool AHomeDesignItem::LightPosition(FVector& Out) const

@@ -1,0 +1,262 @@
+{
+  "Format": "homeform-material-pack-v1",
+  "Id": "homeform-tiles",
+  "Version": "1.1.0",
+  "Name": "磚石與釉面磁磚",
+  "Materials": [
+    {
+      "Id": "marble_01",
+      "Name": "磚石 · 大理石",
+      "DefaultSize": 1.5,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "marble_01_Color.jpg": "d403786171716f86718bdd67eba923d4fb6125c0636bacef0e6a21dd5d623a48",
+        "marble_01_Normal.jpg": "d5e17ccb2913adbf28fcb781fddf0aa711259ddea6c1c918442f9a3589aa4660",
+        "marble_01_Roughness.jpg": "1b970e033856c93ee7390d947da5340e101b489fc8c1463354ea9e6655ce039a"
+      },
+      "Source": "https://polyhaven.com/a/marble_01",
+      "Color": "marble_01_Color.jpg",
+      "Normal": "marble_01_Normal.jpg",
+      "Roughness": "marble_01_Roughness.jpg"
+    },
+    {
+      "Id": "marble_tiles",
+      "Name": "磚石 · 大理石磚",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "marble_tiles_Color.jpg": "9a73fe867cf0c4a14b903542106dee4e33a1de8abf942b1725ff679c00492668",
+        "marble_tiles_Normal.jpg": "632eda29b682fb3757fc5d646e53577f80d1546985bf2adae04ec6c4c4c84df0",
+        "marble_tiles_Roughness.jpg": "2692b2228443814fb762c39e5f829c3c4be07826264c7f6e19934e0f9b7c52b4"
+      },
+      "Source": "https://polyhaven.com/a/marble_tiles",
+      "Color": "marble_tiles_Color.jpg",
+      "Normal": "marble_tiles_Normal.jpg",
+      "Roughness": "marble_tiles_Roughness.jpg"
+    },
+    {
+      "Id": "marble_mosaic_tiles",
+      "Name": "磚石 · 大理石馬賽克",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "marble_mosaic_tiles_Color.jpg": "d853a543e869e38c257f270acb2ad7f181e6fd05bcd25b1ae57f9ca5f2840dac",
+        "marble_mosaic_tiles_Normal.jpg": "c64bbabdfc0e14b519f8a4c6882751f2b31f01c1cdb71c30969f2f605eeca29a",
+        "marble_mosaic_tiles_Roughness.jpg": "fd7aaa733a510cadf27c0c0b347a50970a88f30d4aa4999c7df67cf766590798"
+      },
+      "Source": "https://polyhaven.com/a/marble_mosaic_tiles",
+      "Color": "marble_mosaic_tiles_Color.jpg",
+      "Normal": "marble_mosaic_tiles_Normal.jpg",
+      "Roughness": "marble_mosaic_tiles_Roughness.jpg"
+    },
+    {
+      "Id": "long_white_tiles",
+      "Name": "磚石 · 長條白磚",
+      "DefaultSize": 1.27,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "long_white_tiles_Color.jpg": "476ccb9f93aa78dbf3be31a4de66a7b2a180c199c6ee18381498e3159d40655a",
+        "long_white_tiles_Normal.jpg": "df34d8a821182acff16a8c76e6149ab2d90fa23687893c2230273de2f8413d39",
+        "long_white_tiles_Roughness.jpg": "bd5a07527998ec222238d155034b069ae594417bbca6417521298409f612d045"
+      },
+      "Source": "https://polyhaven.com/a/long_white_tiles",
+      "Color": "long_white_tiles_Color.jpg",
+      "Normal": "long_white_tiles_Normal.jpg",
+      "Roughness": "long_white_tiles_Roughness.jpg"
+    },
+    {
+      "Id": "large_grey_tiles",
+      "Name": "磚石 · 大灰磚",
+      "DefaultSize": 3.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "large_grey_tiles_Color.jpg": "6ee421e93ecf3d68d4788356a9eba76e0aabab620a7055ef57af34da7898850f",
+        "large_grey_tiles_Normal.jpg": "87183caf28504115fa2001be3c7bbfbc2e1da4313a49ddab23ece6cd5286c03e",
+        "large_grey_tiles_Roughness.jpg": "a9c2cc6d8607f163797d5a41d9a2304eec18f6d29c9e31ce0c471a3646c11f09"
+      },
+      "Source": "https://polyhaven.com/a/large_grey_tiles",
+      "Color": "large_grey_tiles_Color.jpg",
+      "Normal": "large_grey_tiles_Normal.jpg",
+      "Roughness": "large_grey_tiles_Roughness.jpg"
+    },
+    {
+      "Id": "interior_tiles",
+      "Name": "磚石 · 室內磚",
+      "DefaultSize": 1.9,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "interior_tiles_Color.jpg": "57d3ce95255500e7b0fa677b99b258427a1b1676bd452e90f710eb4ac41f531f",
+        "interior_tiles_Normal.jpg": "67dc47321ca45fc71123eb3c285f7859ca47147d2a93655ee53d44f6a284bffe",
+        "interior_tiles_Roughness.jpg": "4e67f21f3ea84926e5f32b439b0200ea0abdf9ccc27a9f5084b98df5c77c5662"
+      },
+      "Source": "https://polyhaven.com/a/interior_tiles",
+      "Color": "interior_tiles_Color.jpg",
+      "Normal": "interior_tiles_Normal.jpg",
+      "Roughness": "interior_tiles_Roughness.jpg"
+    },
+    {
+      "Id": "grey_tiles",
+      "Name": "磚石 · 灰磚",
+      "DefaultSize": 2.2,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "grey_tiles_Color.jpg": "50a2b6eab72fa33e6baa8700f49912d75040f9ec23ce201ea360d3494111fe29",
+        "grey_tiles_Normal.jpg": "7d93a579daa9e954546201530a8a3ce1934ed4793f5eade17161ebe195868430",
+        "grey_tiles_Roughness.jpg": "ce6a9338a398d582adec5f66868d68162e22f761004c1a950c7d75685136403f"
+      },
+      "Source": "https://polyhaven.com/a/grey_tiles",
+      "Color": "grey_tiles_Color.jpg",
+      "Normal": "grey_tiles_Normal.jpg",
+      "Roughness": "grey_tiles_Roughness.jpg"
+    },
+    {
+      "Id": "blue_floor_tiles_01",
+      "Name": "磚石 · 藍地磚",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "blue_floor_tiles_01_Color.jpg": "705866e2a133b0b4cde1bd034128e4b9aebb1f5cd12acd9ff4328528a49eae97",
+        "blue_floor_tiles_01_Normal.jpg": "f3abed29aac3c34f05af03117fac1535f73eda77b1e43b33a83a57c92df5a542",
+        "blue_floor_tiles_01_Roughness.jpg": "b9388020a8d68a4d1a5fe4ff7f95b6cd491df25e2ee72a1a53d305d473b2aa15"
+      },
+      "Source": "https://polyhaven.com/a/blue_floor_tiles_01",
+      "Color": "blue_floor_tiles_01_Color.jpg",
+      "Normal": "blue_floor_tiles_01_Normal.jpg",
+      "Roughness": "blue_floor_tiles_01_Roughness.jpg"
+    },
+    {
+      "Id": "stone_tiles",
+      "Name": "磚石 · 石磚",
+      "DefaultSize": 3.17,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "stone_tiles_Color.jpg": "61b9bdd8d545bcf8487d75df81639e2f8a7875b6ead4858485108eb8c8511afa",
+        "stone_tiles_Normal.jpg": "b059a73c4f321de90f9b7225ff4938edff77923ebd11f259d3f0d8f31363e734",
+        "stone_tiles_Roughness.jpg": "06a7c1be2cd908284ed63aa657912d6f5fd50b6921584ac680b226ff7e8198b1"
+      },
+      "Source": "https://polyhaven.com/a/stone_tiles",
+      "Color": "stone_tiles_Color.jpg",
+      "Normal": "stone_tiles_Normal.jpg",
+      "Roughness": "stone_tiles_Roughness.jpg"
+    },
+    {
+      "Id": "concrete_floor_02",
+      "Name": "磚石 · 水泥地坪",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "concrete_floor_02_Color.jpg": "b08a20dcb306d08ee7f4a05ec216b19b7fd37e95745998ec5f81ecedaac1f0e9",
+        "concrete_floor_02_Normal.jpg": "ce12d18f283f884f4be6f6c110f81582376049caada1e226958659d3d5fbaae1",
+        "concrete_floor_02_Roughness.jpg": "cb539b0f8fdc8c63241683e01c923eb040fa701ec4c60cff27b674294746ae67"
+      },
+      "Source": "https://polyhaven.com/a/concrete_floor_02",
+      "Color": "concrete_floor_02_Color.jpg",
+      "Normal": "concrete_floor_02_Normal.jpg",
+      "Roughness": "concrete_floor_02_Roughness.jpg"
+    },
+    {
+      "Id": "green-kitkat",
+      "Name": "苔綠亮釉長條磚 · 319 × 302 mm",
+      "DefaultSize": 0.319,
+      "DefaultHeight": 0.302,
+      "NormalDepth": 1,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "GreenKitkat_Color.png": "af1c82bf5399e8b2e38d9b644b4589f73bee21c1e3cbed039bca30add9f2cde8",
+        "GreenKitkat_NormalGL.png": "db136b9366d76fa40af4772df37a010037de1fe6d99c40c4e4579d183958ed91",
+        "GreenKitkat_Roughness.png": "b50a141215b86adf8186da03570837e7911356b411d9aacc919a4932ee779163"
+      },
+      "Source": "Procedural glaze based on user reference, 12 columns by 2 rows per sheet.",
+      "Color": "GreenKitkat_Color.png",
+      "Normal": "GreenKitkat_NormalGL.png",
+      "Roughness": "GreenKitkat_Roughness.png"
+    }
+  ]
+}

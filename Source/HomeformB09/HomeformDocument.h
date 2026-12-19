@@ -72,7 +72,7 @@ private:
 struct FHomeformSurface
 {
     FString Key, Name, Color, Normal, Roughness;
-    float DefaultSize = 1, NormalDepth = .3f, RoughnessScale = 1;
+    float DefaultSize = 1, DefaultHeight = 1, NormalDepth = .3f, RoughnessScale = 1;
     bool bMirror = false;
     FLinearColor Region = FLinearColor(0, 0, 1, 1);
 };

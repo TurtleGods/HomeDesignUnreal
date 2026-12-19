@@ -1,0 +1,69 @@
+{
+  "model": "oak-tube-chair-525",
+  "id": "chrome",
+  "materials": [
+    {
+      "name": "Pale oak veneer",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "roughnessFactor": 0.43,
+        "metallicFactor": 0
+      }
+    },
+    {
+      "name": "Chrome",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.79,
+          0.81,
+          0.84,
+          1
+        ],
+        "roughnessFactor": 0.15,
+        "metallicFactor": 1
+      }
+    },
+    {
+      "name": "Rubber",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.014,
+          0.013,
+          0.012,
+          1
+        ],
+        "roughnessFactor": 0.76,
+        "metallicFactor": 0
+      }
+    }
+  ],
+  "assignments": {
+    "Seat face": 0,
+    "Seat reverse": 0,
+    "Seat edge 0": 0,
+    "Seat edge 1": 0,
+    "Seat edge 2": 0,
+    "Seat edge 3": 0,
+    "Back face": 0,
+    "Back reverse": 0,
+    "Back edge 0": 0,
+    "Back edge 1": 0,
+    "Back edge 2": 0,
+    "Back edge 3": 0,
+    "Continuous back frame": 1,
+    "Fastener -1": 1,
+    "Spacer -1": 1,
+    "Seat support -1": 1,
+    "Glide -204": 2,
+    "Glide -251.5": 2,
+    "Tie -1": 2,
+    "Fastener 1": 1,
+    "Spacer 1": 1,
+    "Seat support 1": 1,
+    "Glide 204": 2,
+    "Glide 251.5": 2,
+    "Tie 1": 2
+  }
+}

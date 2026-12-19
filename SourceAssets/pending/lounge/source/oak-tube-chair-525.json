@@ -1,0 +1,25 @@
+{
+  "id": "oak-tube-chair-525",
+  "name": "淺橡木彎管椅 52.5 cm",
+  "file": "models/oak-tube-chair-525.glb",
+  "dimensions_m": [
+    0.525,
+    0.765,
+    0.5
+  ],
+  "accuracy": "visual approximation",
+  "reference": "User photos and dimensions. Inferred veneer, bends and hardware.",
+  "properties": {
+    "type": "chair",
+    "can_sit": true,
+    "seat_height_ratio": 0.6013071895424836,
+    "seat_back_ratio": -0.31,
+    "seat_width_ratio": 0.8380952380952381,
+    "seat_depth_ratio": 0.8
+  },
+  "construction": {
+    "seat_height_m": 0.46,
+    "armrests": false
+  },
+  "sha256": "29778147c4566f71060c2c356ddee3d9b3fbb3304bf25cd92297fac9c7c1473d"
+}

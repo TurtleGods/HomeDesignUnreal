@@ -28,6 +28,16 @@
 
 namespace
 {
+// Let child controls handle input first. Stop unhandled presses at the painted
+// panel, leaving the viewport free to receive releases for drags begun outside.
+class SHomeformPanelBorder final : public SBorder
+{
+public:
+    FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
+    FReply OnMouseButtonDoubleClick(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
+    FReply OnMouseWheel(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
+};
+
 struct FPiece { const TCHAR* Kind; const TCHAR* Name; };
 
 struct FPlacementGroup
@@ -59,7 +69,7 @@ FPlacementGroup Classify(const FString& Name, const FString& Type)
         {TEXT("屏風|地磚"), TEXT("隔間與地面"), TEXT("玄關")},
         {TEXT("中島櫃|餐邊|電器高櫃"), TEXT("櫃子"), TEXT("餐廳 廚房")},
         {TEXT("廚房|廚櫃"), TEXT("櫃子"), TEXT("廚房")},
-        {TEXT("咖啡機|水壺|微波爐|烤箱"), TEXT("家電"), TEXT("廚房 餐廳")},
+        {TEXT("咖啡機|水壺|微波爐|烤箱|冰箱"), TEXT("家電"), TEXT("廚房 餐廳")},
         {TEXT("瓦斯爐|油煙機|水槽|爐台|冰箱"), TEXT("廚具"), TEXT("廚房")},
         {TEXT("冷氣|除濕機"), TEXT("家電"), TEXT("客廳 主臥室 書房 餐廳")},
         {TEXT("燈"), TEXT("燈具"), TEXT("客廳 餐廳 主臥室 書房 廚房 玄關")},
@@ -67,6 +77,7 @@ FPlacementGroup Classify(const FString& Name, const FString& Type)
         {TEXT("抱枕|腰枕"), TEXT("靠枕"), TEXT("客廳 主臥室")},
         {TEXT("魚缸"), TEXT("魚缸"), TEXT("客廳 餐廳 書房")},
         {TEXT("植栽|盆栽"), TEXT("植栽"), TEXT("客廳 餐廳 書房 陽台")},
+        {TEXT("絨毛娃娃"), TEXT("擺飾"), TEXT("客廳 主臥室 書房")},
         {TEXT("托盤|花器|陶罐|木框畫"), TEXT("擺飾"), TEXT("客廳 餐廳 玄關 書房")},
         {TEXT("柯基"), TEXT("寵物"), TEXT("客廳 玄關")},
         {TEXT("抽櫃|收納櫃|抽屜櫃"), TEXT("櫃子"), TEXT("客廳 餐廳 書房 主臥室 玄關")},
@@ -675,6 +686,12 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
     const auto HasSelection = [this]() { auto* Walker = Owner.Get(); return Walker && Walker->SelectedItem().IsValid(); };
     const auto LightOnly = [this]() { auto* Walker = Owner.Get(); return Walker && Walker->SelectedHasLight() ? EVisibility::Visible : EVisibility::Collapsed; };
     const FSlateBrush* Back = FCoreStyle::Get().GetBrush("GenericWhiteBox");
+    // Reserve a row above the sidebars when they would overlap the view switcher.
+    const auto SidebarInset = [this]()
+    {
+        const float Width = GetCachedGeometry().GetLocalSize().X;
+        return FMargin(0, Width < 1064.f ? 52.f : 0.f, 0, 0);
+    };
     auto ViewTab = [this](const FString& Label, EHomeView Which, TFunction<void(AB09Walker&)> Action)
     { return Button([Label, Which](AB09Walker& Walker) { return (Walker.View == Which ? TEXT("● ") : TEXT("")) + Label; }, Action); };
 
@@ -729,9 +746,9 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
         SNew(SOverlay).Visibility_Lambda([this]() { return Owner.IsValid() && Owner->bHidePhotoUI ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })
         + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill).Padding(12, 12, 12, 56)
         [
-            SNew(SBox).WidthOverride(312).Visibility_Lambda(DesignOnly)
+            SNew(SBox).WidthOverride(312).Padding_Lambda(SidebarInset).Visibility_Lambda(DesignOnly)
             [
-                SNew(SBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(10)
+                SNew(SHomeformPanelBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(10)
                 [
                     SNew(SVerticalBox)
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
@@ -749,13 +766,6 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         + SVerticalBox::Slot().AutoHeight().Padding(0, 1) [ Button(TEXT("空白房間"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("new:empty")); }) ]
                         + SVerticalBox::Slot().AutoHeight().Padding(0, 1) [ Button(TEXT("B9 範例平面圖"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("new:b9")); }) ]
                         + SVerticalBox::Slot().AutoHeight().Padding(0, 1) [ Button(TEXT("B03F07 平面圖"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("new:b03f07")); }) ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight()
-                    [
-                        SNew(SHorizontalBox)
-                        + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 2, 0) [ ViewTab(TEXT("平面圖"), EHomeView::Plan, [](AB09Walker& Walker) { Walker.ShowPlan(); }) ]
-                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ ViewTab(TEXT("3D"), EHomeView::Orbit, [](AB09Walker& Walker) { Walker.ShowOrbit(); }) ]
-                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ ViewTab(TEXT("自由漫遊"), EHomeView::Walk, [](AB09Walker& Walker) { Walker.ToggleWalk(); }) ]
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
                     [
@@ -776,7 +786,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
         ]
         + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(12)
         [
-            SNew(SBox).WidthOverride(240).Visibility_Lambda(WalkOnly)
+            SNew(SBox).WidthOverride(240).Padding_Lambda(SidebarInset).Visibility_Lambda(WalkOnly)
             [
                 SNew(SBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(8)
                 [
@@ -805,9 +815,9 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
         ]
         + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Fill).Padding(12, 12, 12, 56)
         [
-            SNew(SBox).WidthOverride(300).Visibility_Lambda(DesignOnly)
+            SNew(SBox).WidthOverride(300).Padding_Lambda(SidebarInset).Visibility_Lambda(DesignOnly)
             [
-                SNew(SBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(10)
+                SNew(SHomeformPanelBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(10)
                 [
                     SNew(SVerticalBox)
                     + SVerticalBox::Slot().FillHeight(1)
@@ -851,11 +861,32 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                 ]
             ]
         ]
+        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 12, 0, 0)
+        [
+            SNew(SBox).WidthOverride(400).HeightOverride(44)
+            .Visibility_Lambda([this]()
+            {
+                const auto* W = Owner.Get();
+                return W && (W->bDesign || W->bFreeWalk) ? EVisibility::Visible : EVisibility::Collapsed;
+            })
+            [
+                SNew(SHomeformPanelBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(6)
+                [
+                    SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 2, 0) [ ViewTab(TEXT("平面"), EHomeView::Plan, [](AB09Walker& Walker) { Walker.ShowPlan(); }) ]
+                    + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ ViewTab(TEXT("3D"), EHomeView::Orbit, [](AB09Walker& Walker) { Walker.ShowOrbit(); }) ]
+                    + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ ViewTab(TEXT("自由漫遊"), EHomeView::Walk, [](AB09Walker& Walker) { if (!Walker.bFreeWalk) Walker.ToggleWalk(); }) ]
+                    + SHorizontalBox::Slot().FillWidth(1).Padding(6, 0, 0, 0)
+                    [ Button([](AB09Walker& T){ return FString(T.bDay ? TEXT("日間 (N)") : TEXT("夜間 (N)")); },
+                        [](AB09Walker& T){ T.ToggleDay(); }) ]
+                ]
+            ]
+        ]
         + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
         [
             SNew(SBox).WidthOverride(460).Visibility_Lambda(PackOnly)
             [
-                SNew(SBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f, .035f, .045f, .98f)).Padding(18)
+                SNew(SHomeformPanelBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f, .035f, .045f, .98f)).Padding(18)
                 [
                     SNew(SVerticalBox)
                     + SVerticalBox::Slot().AutoHeight() [ Caption(TEXT("安裝物件、材質或環境套件")) ]
@@ -883,7 +914,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
         [
             SNew(SBox).WidthOverride(560).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && Walker->bUpdatesOpen ? EVisibility::Visible : EVisibility::Collapsed; })
             [
-                SNew(SBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f, .035f, .045f, .98f)).Padding(18)
+                SNew(SHomeformPanelBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f, .035f, .045f, .98f)).Padding(18)
                 [
                     SNew(SVerticalBox)
                     + SVerticalBox::Slot().AutoHeight() [ Caption(TEXT("線上更新")) ]
@@ -914,7 +945,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
         [
             SNew(SBox).WidthOverride(460).Visibility_Lambda([this]() { auto* Walker = Owner.Get(); return Walker && !Walker->PendingProject.IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed; })
             [
-                SNew(SBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f, .035f, .045f, .98f)).Padding(18)
+                SNew(SHomeformPanelBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f, .035f, .045f, .98f)).Padding(18)
                 [
                     SNew(SVerticalBox)
                     + SVerticalBox::Slot().AutoHeight() [ Caption(TEXT("目前專案尚未儲存")) ]
@@ -942,6 +973,26 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
 }
 
 #if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHomeformPanelInputTest, "Homeform.Panel.InputBoundary",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FHomeformPanelInputTest::RunTest(const FString& Parameters)
+{
+    const auto Border = SNew(SHomeformPanelBorder);
+    const FGeometry Geometry;
+    const TSet<FKey> Buttons;
+    for (const FKey& Key : {EKeys::LeftMouseButton, EKeys::RightMouseButton, EKeys::MiddleMouseButton})
+    {
+        const FPointerEvent Press(0, FVector2D::ZeroVector, FVector2D::ZeroVector, Buttons, Key, 0.f, FModifierKeysState());
+        TestTrue(TEXT("Panel consumes presses"), Border->OnMouseButtonDown(Geometry, Press).IsEventHandled());
+        TestTrue(TEXT("Panel consumes double clicks"), Border->OnMouseButtonDoubleClick(Geometry, Press).IsEventHandled());
+        TestFalse(TEXT("Viewport can finish an existing drag"), Border->OnMouseButtonUp(Geometry, Press).IsEventHandled());
+    }
+    const FPointerEvent Wheel(0, FVector2D::ZeroVector, FVector2D::ZeroVector, Buttons, EKeys::Invalid, 1.f, FModifierKeysState());
+    TestTrue(TEXT("Scroll boundary prevents zoom"), Border->OnMouseWheel(Geometry, Wheel).IsEventHandled());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHomeformCatalogTest, "Homeform.Catalog.Previews",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

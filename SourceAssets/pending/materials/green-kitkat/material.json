@@ -1,0 +1,24 @@
+{
+  "Id": "green-kitkat",
+  "Name": "苔綠亮釉長條磚 · 319 × 302 mm",
+  "DefaultSize": 0.319,
+  "DefaultHeight": 0.302,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "GreenKitkat_Color.png": "af1c82bf5399e8b2e38d9b644b4589f73bee21c1e3cbed039bca30add9f2cde8",
+    "GreenKitkat_NormalGL.png": "db136b9366d76fa40af4772df37a010037de1fe6d99c40c4e4579d183958ed91",
+    "GreenKitkat_Roughness.png": "b50a141215b86adf8186da03570837e7911356b411d9aacc919a4932ee779163"
+  },
+  "Source": "Procedural glaze based on user reference, 12 columns by 2 rows per sheet.",
+  "Color": "GreenKitkat_Color.png",
+  "Normal": "GreenKitkat_NormalGL.png",
+  "Roughness": "GreenKitkat_Roughness.png"
+}

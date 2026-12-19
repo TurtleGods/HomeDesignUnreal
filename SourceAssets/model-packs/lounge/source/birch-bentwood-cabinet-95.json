@@ -1,0 +1,23 @@
+{
+  "id": "birch-bentwood-cabinet-95",
+  "name": "淺樺木彎腳雙門櫃 95 cm",
+  "file": "models/birch-bentwood-cabinet-95.glb",
+  "dimensions_m": [
+    0.95,
+    1,
+    0.4
+  ],
+  "properties": {
+    "type": "storage",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photo and dimensions. Birch finish and hardware estimated.",
+  "construction": {
+    "body_height_m": 0.6,
+    "leg_height_m": 0.4,
+    "static_doors": true,
+    "depth_includes_key": true
+  },
+  "sha256": "e0f02d9aa1d0cf802f2107a863d52f508941b574167d5ca9c40d302e0df58cee"
+}

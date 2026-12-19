@@ -1,0 +1,19 @@
+{
+  "id": "blue-organic-clock-28",
+  "name": "藍框不規則掛鐘 28 cm",
+  "file": "models/blue-organic-clock-28.glb",
+  "dimensions_m": [
+    0.28,
+    0.3,
+    0.03
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "default_elevation_m": 1.45
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photo. Static hands at 10:30, estimated depth including centre pin.",
+  "sha256": "1b08dc92bcf1cbfdab550096f1432c6126bf52a72147c98afc79c94752238c0b",
+  "pack_id": "homeform-art"
+}

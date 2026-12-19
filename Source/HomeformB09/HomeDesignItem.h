@@ -22,6 +22,7 @@ struct FHomeformPart
     bool bCeiling = false;
     // Clear glass: seen and walked into, but it neither shades nor bounces light.
     bool bGlass = false;
+    bool bSheer = false;
     // Set for geometry that has no prepared asset: a mesh built at run time, or a plain tinted shape.
     UStaticMesh* Mesh = nullptr;
     bool bTint = false;

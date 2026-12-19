@@ -1,0 +1,62 @@
+{
+  "format": "homeform-model-pack-v1",
+  "id": "homeform-art",
+  "version": "1.1.0",
+  "name": "Homeform · 壁畫與掛飾",
+  "models": [
+    {
+      "id": "white-dog",
+      "name": "白狗木框畫 · 畫芯 34.5 × 43.49 cm",
+      "file": "models/white-dog.glb",
+      "dimensions_m": [
+        0.375,
+        0.4649,
+        0.022
+      ],
+      "sha256": "f49b0e4e8695eedcaee5a00319bbfb09e89de07f94ce1c7d5bc2371fca6e7c54",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "default_elevation_m": 1.35
+      }
+    },
+    {
+      "id": "blue-organic-clock-28",
+      "name": "藍框不規則掛鐘 28 cm",
+      "file": "models/blue-organic-clock-28.glb",
+      "dimensions_m": [
+        0.28,
+        0.3,
+        0.03
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "default_elevation_m": 1.45
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photo. Static hands at 10:30, estimated depth including centre pin.",
+      "sha256": "1b08dc92bcf1cbfdab550096f1432c6126bf52a72147c98afc79c94752238c0b",
+      "pack_id": "homeform-art"
+    },
+    {
+      "id": "calendar-april-2027",
+      "name": "黑底大字月曆 · 2027 年 4 月",
+      "file": "models/calendar-april-2027.glb",
+      "dimensions_m": [
+        1.22,
+        0.92,
+        0.008
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "default_elevation_m": 1.05
+      },
+      "reference": "User photo, static April 2027 wall calendar",
+      "accuracy": "Estimated paper and binding thickness",
+      "sha256": "2ac706f2279581ee72d764e454770acef3122ed00e69ce788e64d80207a57d28",
+      "pack_id": "homeform-art"
+    }
+  ]
+}

@@ -396,7 +396,16 @@ void AB09Walker::ApplyLighting()
             Light->SetTemperature(Kelvin);
         }
         else if (It->ActorHasTag(TEXT("Direct"))) Light->SetIntensity(!bPlan && bDirect ? 1800.f : 0.f);
-        else if (It->ActorHasTag(TEXT("Day"))) Light->SetIntensity(bSun ? 25000.f : 0.f);
+        else if (It->ActorHasTag(TEXT("Day")))
+        {
+            if (!Light->CastTranslucentShadows)
+            {
+                Light->CastTranslucentShadows = true;
+                Light->MarkRenderStateDirty();
+            }
+            // Soft daylight preview for the fixed-exposure interior and open-roof orbit.
+            Light->SetIntensity(bSun ? 6250.f : 0.f);
+        }
     }
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {

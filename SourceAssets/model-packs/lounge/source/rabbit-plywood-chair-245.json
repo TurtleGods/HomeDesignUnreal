@@ -1,0 +1,26 @@
+{
+  "id": "rabbit-plywood-chair-245",
+  "name": "淺木兔耳椅 24.5 cm",
+  "file": "models/rabbit-plywood-chair-245.glb",
+  "dimensions_m": [
+    0.245,
+    0.552,
+    0.28
+  ],
+  "properties": {
+    "type": "chair",
+    "can_sit": true,
+    "seat_height_ratio": 0.519927536231884,
+    "seat_back_ratio": -0.17,
+    "seat_width_ratio": 0.6448979591836734,
+    "seat_depth_ratio": 0.6214285714285714
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photo, dimension drawing and wood closeup",
+  "construction": {
+    "seat_height_m": 0.287,
+    "plywood_mm": 11,
+    "texture": "rabbit-wood.png"
+  },
+  "sha256": "c32762461433e5c4e86f462a8649dc31735fbaa1eec0ca21c73c35cac880f1e2"
+}

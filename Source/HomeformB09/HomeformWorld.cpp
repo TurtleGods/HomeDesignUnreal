@@ -235,6 +235,7 @@ void AHomeformWorld::LoadSurfaces(const FString& Filename, const FString& PackKe
             Surface.Roughness = Dir / Surface.Roughness;
         }
         Surface.DefaultSize = FMath::Clamp(D::Number(Entry, TEXT("DefaultSize"), 1), .05, 20.0);
+        Surface.DefaultHeight = FMath::Clamp(D::Number(Entry, TEXT("DefaultHeight"), Surface.DefaultSize), .05, 20.0);
         Surface.NormalDepth = FMath::Clamp(D::Number(Entry, TEXT("NormalDepth"), .3), 0.0, 2.0);
         Surface.RoughnessScale = FMath::Clamp(D::Number(Entry, TEXT("RoughnessScale"), 1), .05, 2.0);
         Surface.bMirror = D::Boolean(Entry, TEXT("MirrorRepeat"));

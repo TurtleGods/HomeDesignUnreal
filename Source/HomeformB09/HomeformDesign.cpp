@@ -243,7 +243,7 @@ void AB09Walker::TickDesign(float DeltaSeconds)
     }
     UpdateDesignCamera();
     FVector Point;
-    if (IsPlacing() && bHaveMouse && CursorOnPlane(0, Point)) UpdatePlacement(Point);
+    if (IsPlacing() && bHaveMouse && CursorOnPlane(0, Point)) UpdatePlacement(Point, true);
     if (bResizing && bHaveMouse) TickResize();
     if (bDragging && bHaveMouse)
     {
@@ -253,6 +253,13 @@ void AB09Walker::TickDesign(float DeltaSeconds)
             Point += DragOffset;
             Point = FVector(FMath::RoundToDouble(Point.X), FMath::RoundToDouble(Point.Y), DragPlaneZ);
             const FString Id = SelectedId();
+            const auto Moving = SelectedItem();
+            if (RestsOnFurniture(Moving))
+            {
+                if (!CursorOnPlane(0, Point)) return;
+                if (!FurniturePoint(Moving, Point, true))
+                    Point = FVector(FMath::RoundToDouble(Point.X), FMath::RoundToDouble(Point.Y), 0);
+            }
             if (World->Document.SetPosition(Id, Point))
             {
                 // Pre-built structure has no movable actor until its first edit.
@@ -281,7 +288,7 @@ void AB09Walker::PrimaryPressed()
     if (IsPlacing())
     {
         FVector Point;
-        if (CursorOnPlane(0, Point)) ConfirmPlacementAt(Point);
+        if (CursorOnPlane(0, Point)) ConfirmPlacementAt(Point, true);
         return;
     }
     if (BeginResize(FVector2D(X, Y))) return;
@@ -466,7 +473,56 @@ void AB09Walker::PlaceModel(const FString& ModelId)
 }
 void AB09Walker::PlaceBuiltin(const FString& Kind, const FString& Name) { if (World) BeginPlacement(World->NewBuiltinItem(Kind, Name)); }
 
-bool AB09Walker::UpdatePlacement(const FVector& Location)
+bool AB09Walker::RestsOnFurniture(const TSharedPtr<FJsonObject>& Item) const
+{
+    using D = FHomeformDocument;
+    if (!Item || D::String(Item, TEXT("Kind")) != TEXT("model")) return false;
+    const auto Props = D::Child(Item, TEXT("Properties"));
+    if (Props && Props->HasField(TEXT("rests_on_surfaces")))
+        return D::Boolean(Props, TEXT("rests_on_surfaces"));
+    // Existing projects hold a copy of the old pack properties.
+    if (const auto* Entry = World->FindModel(D::String(Item, TEXT("ModelId"))))
+        if (D::Boolean(Entry->Properties, TEXT("rests_on_surfaces"))) return true;
+    const FString Name = D::String(Item, TEXT("Name"));
+    return Name.Contains(TEXT("絨毛娃娃")) || Name.Contains(TEXT("托盤")) ||
+           Name.Contains(TEXT("花器")) || Name.Contains(TEXT("陶罐"));
+}
+
+bool AB09Walker::FurniturePoint(const TSharedPtr<FJsonObject>& Item, FVector& Point, bool bFromCursor) const
+{
+    using D = FHomeformDocument;
+    const double Ceiling = World->RoomHeight() * 100;
+    FVector Origin(Point.X, Point.Y, Ceiling - 1), Direction = FVector::DownVector;
+    // Use the actual sight line so an open shelf can be targeted below its top.
+    if (bFromCursor && View != EHomeView::Plan && !CursorRay(Origin, Direction)) return false;
+    FCollisionQueryParams Query;
+    Query.bTraceComplex = true;
+    Query.AddIgnoredActor(this);
+    if (Preview) Query.AddIgnoredActor(Preview.Get());
+    if (Item != Pending)
+        if (auto* Self = World->FindActor(D::String(Item, TEXT("Id")))) Query.AddIgnoredActor(Self);
+    for (int32 Pass = 0; Pass < 12; ++Pass)
+    {
+        FHitResult Hit;
+        if (!GetWorld()->LineTraceSingleByChannel(Hit, Origin, Origin + Direction * 100000, ECC_Visibility, Query)) return false;
+        const auto Under = World->Document.Find(World->IdOf(Hit.GetActor()));
+        FString Type = D::String(Under, TEXT("Kind"));
+        if (Type == TEXT("model")) Type = D::String(D::Child(Under, TEXT("Properties")), TEXT("type"));
+        if (Type == TEXT("beam") || Type == TEXT("ceiling") || Type == TEXT("roof"))
+        {
+            if (!Hit.GetActor()) return false;
+            Query.AddIgnoredActor(Hit.GetActor());
+            continue;
+        }
+        if (Hit.ImpactNormal.Z < .85 || Hit.ImpactPoint.Z + D::Number(Item, TEXT("Height")) * 100 > Ceiling + .1) return false;
+        for (const TCHAR* Surface : { TEXT("table"), TEXT("cabinet"), TEXT("tvstand"), TEXT("storage"), TEXT("shelf"), TEXT("sink"), TEXT("cooktop") })
+            if (Type == Surface) { Point = Hit.ImpactPoint; return true; }
+        return false;
+    }
+    return false;
+}
+
+bool AB09Walker::UpdatePlacement(const FVector& Location, bool bFromCursor)
 {
     if (!IsPlacing()) return false;
     using D = FHomeformDocument;
@@ -484,26 +540,14 @@ bool AB09Walker::UpdatePlacement(const FVector& Location)
         if (D::String(Properties, TEXT("type")) == TEXT("rug")) Y = .01;
         else if (Properties && Properties->HasTypedField<EJson::Object>(TEXT("hanging"))) Y = FMath::Max(0.0, Ceiling - Height);
         else if (Properties && Properties->HasTypedField<EJson::Number>(TEXT("ceiling_offset_m"))) Y = FMath::Max(0.0, Ceiling - D::Number(Properties, TEXT("ceiling_offset_m")) - Height);
-        else if (D::Boolean(Properties, TEXT("rests_on_surfaces")))
+        else if (RestsOnFurniture(Pending))
         {
-            // Small appliances sit on the table or cabinet under the pointer.
-            FHitResult Hit;
-            FCollisionQueryParams Query; Query.bTraceComplex = true; Query.AddIgnoredActor(this);
-            // A countertop remains usable directly below an overhead beam.
-            for (const auto& Value : World->Document.Items())
+            FVector Support(Point.X, Point.Y, 0);
+            if (FurniturePoint(Pending, Support, bFromCursor))
             {
-                const auto Above = Value->AsObject();
-                if (D::String(Above, TEXT("Kind")) == TEXT("beam"))
-                    if (auto* Beam = World->FindActor(D::String(Above, TEXT("Id")))) Query.AddIgnoredActor(Beam);
-            }
-            if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(Point.X, Point.Y, Ceiling * 100 - 5), FVector(Point.X, Point.Y, 5), ECC_Visibility, Query))
-            {
-                const auto Under = World->Document.Find(World->IdOf(Hit.GetActor()));
-                const TSharedPtr<FJsonObject>* UnderProperties = nullptr;
-                FString Type = D::String(Under, TEXT("Kind"));
-                if (Under && Type == TEXT("model") && Under->TryGetObjectField(TEXT("Properties"), UnderProperties)) Type = D::String(*UnderProperties, TEXT("type"));
-                for (const TCHAR* Surface : { TEXT("table"), TEXT("cabinet"), TEXT("tvstand"), TEXT("storage"), TEXT("shelf"), TEXT("sink"), TEXT("cooktop") })
-                    if (Type == Surface) Y = Hit.ImpactPoint.Z / 100;
+                Pending->SetNumberField(TEXT("X"), Support.X / 100);
+                Pending->SetNumberField(TEXT("Z"), Support.Y / 100);
+                Y = Support.Z / 100;
             }
         }
         Pending->SetNumberField(TEXT("Y"), Y);
@@ -518,10 +562,10 @@ bool AB09Walker::UpdatePlacement(const FVector& Location)
     return bPlacementValid;
 }
 
-bool AB09Walker::ConfirmPlacementAt(const FVector& Location)
+bool AB09Walker::ConfirmPlacementAt(const FVector& Location, bool bFromCursor)
 {
     if (!IsPlacing()) return false;
-    if (!UpdatePlacement(Location)) { Notice = TEXT("人物需要放在沒有被擋住的地板上。"); return false; }
+    if (!UpdatePlacement(Location, bFromCursor)) { Notice = TEXT("人物需要放在沒有被擋住的地板上。"); return false; }
     const FString Name = FHomeformDocument::String(Pending, TEXT("Name"));
     const FString Id = World->AddItem(Pending);
     CancelPlacement();

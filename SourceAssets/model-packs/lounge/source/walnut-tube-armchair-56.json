@@ -1,0 +1,25 @@
+{
+  "id": "walnut-tube-armchair-56",
+  "name": "胡桃木彎管扶手椅 56 cm",
+  "file": "models/walnut-tube-armchair-56.glb",
+  "dimensions_m": [
+    0.56,
+    0.775,
+    0.525
+  ],
+  "accuracy": "visual approximation",
+  "reference": "User photos and dimensions. Inferred veneer, bends and hardware.",
+  "properties": {
+    "type": "chair",
+    "can_sit": true,
+    "seat_height_ratio": 0.5935483870967742,
+    "seat_back_ratio": -0.31,
+    "seat_width_ratio": 0.7857142857142857,
+    "seat_depth_ratio": 0.7619047619047619
+  },
+  "construction": {
+    "seat_height_m": 0.46,
+    "armrests": true
+  },
+  "sha256": "a5482b1acaaa4e586ef0ebdec9094a001f948cd94c3bd41774d2047240dcdbe1"
+}

@@ -324,7 +324,7 @@ void AB09Walker::ChooseSurface(const FString& Holder, const FString& Key)
     EditField(Holder + TEXT(".Material"), [&](FJsonObject& Style, const FString& Name)
     {
         Style.SetStringField(Name, Next ? Next->Key : FString());
-        if (Next) { Style.SetNumberField(TEXT("Width"), Next->DefaultSize); Style.SetNumberField(TEXT("Height"), Next->DefaultSize); }
+        if (Next) { Style.SetNumberField(TEXT("Width"), Next->DefaultSize); Style.SetNumberField(TEXT("Height"), Next->DefaultHeight); }
         if (!Style.HasField(TEXT("RotationDegrees"))) Style.SetNumberField(TEXT("RotationDegrees"), 0);
     });
     Notice = TEXT("材質：") + SurfaceLabel(Holder);

@@ -161,10 +161,10 @@ for(let i=0;i<3;i++){
 }
 finish('white-three-drawer-80','白色落地三抽櫃 80 cm',[.8,.76,.47],{reference:'User photograph, 80 × 47 × 76 cm',drawers:3});
 const catalogPath=path.join(pack,'catalog.json'),catalog=JSON.parse(fs.readFileSync(catalogPath,'utf8'));
-catalog.version='1.12.0';
+// Preserve the current pack version when rebuilding this subset.
 catalog.models=catalog.models.map(m=>entries.find(e=>e.id===m.id)||m).concat(entries.filter(e=>!catalog.models.some(m=>m.id===e.id)));
 write('catalog.json',Buffer.from(JSON.stringify(catalog,null,2)+'\n'));
-if(!check){
+if(!check && catalog.version==='1.12.0'){
   const files=['catalog.json','README.md','RELEASE-NOTES.md',...catalog.models.map(m=>m.file),...fs.readdirSync(path.join(pack,'source')).map(f=>'source/'+f)];
   const bytes=zip(files.map(f=>[f,fs.readFileSync(path.join(pack,f))]));
   const out=path.join(root,'Saved/Release');fs.mkdirSync(out,{recursive:true});

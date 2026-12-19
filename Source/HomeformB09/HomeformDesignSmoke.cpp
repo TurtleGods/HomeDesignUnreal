@@ -4,6 +4,8 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/RectLightComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Texture2D.h"
@@ -40,10 +42,155 @@ float CaptureIn = 0;
 
 void AB09Walker::TickDesignSmoke(float DeltaSeconds)
 {
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformFixtureSmoke")))
+    {
+        if (DesignStep++ != 0) return;
+        RunProject(TEXT("new:empty"));
+        ShowOrbit();
+        FString Zip, Error;
+        FHomeformPack Pack;
+        FParse::Value(FCommandLine::Get(), TEXT("HomeformPackZip="), Zip);
+        Check(World->Packs.Install(Zip, Pack, Error), TEXT("Install furniture"));
+        World->RefreshPacks();
+        auto CheckOutput = [this](float Expected)
+        {
+            auto* Actor = World->FindActor(SelectedId());
+            auto* Rect = Actor ? Actor->FindComponentByClass<URectLightComponent>() : nullptr;
+            Check(Rect && Rect->IntensityUnits == ELightUnits::Lumens && FMath::IsNearlyEqual(Rect->Intensity, Expected, .01f), TEXT("Rect light matches inspector"));
+        };
+        PlaceModel(TEXT("homeform-lounge/light-channel-down-corner-100"));
+        Check(ConfirmPlacementAt(FVector::ZeroVector), TEXT("Place channel"));
+        SetSelectedValue(TEXT("Width"),110);
+        SetSelectedValue(TEXT("Brightness"),5);
+        CheckOutput(5);
+        SetSelectedValue(TEXT("Width"),200);
+        CheckOutput(5);
+        SetSelectedValue(TEXT("Brightness"),50);
+        CheckOutput(50);
+        SetSelectedValue(TEXT("Brightness"),0);
+        CheckOutput(0);
+        DeleteSelected();
+        PlaceBuiltin(TEXT("lightstrip"), TEXT("燈條"));
+        Check(ConfirmPlacementAt(FVector::ZeroVector), TEXT("Place strip"));
+        SetSelectedValue(TEXT("Width"),200);
+        SetSelectedValue(TEXT("StripLumensPerMeter"),600);
+        SetSelectedValue(TEXT("StripDimmer"),25);
+        CheckOutput(300);
+        DeleteSelected();
+        PlaceModel(TEXT("homeform-lounge/paper-globe-pendant-45"));
+        Check(ConfirmPlacementAt(FVector::ZeroVector), TEXT("Place paper globe"));
+        auto* Globe = World->FindActor(SelectedId());
+        auto* Bulb = Globe ? Globe->FindComponentByClass<UPointLightComponent>() : nullptr;
+        Check(Bulb && Bulb->CastShadows && Bulb->Intensity > 0, TEXT("Paper globe respects room occlusion"));
+        if (Globe)
+        {
+            TInlineComponentArray<UStaticMeshComponent*> Pieces(Globe);
+            Check(!Pieces.IsEmpty(), TEXT("Paper globe mesh present"));
+            for (auto* Piece : Pieces) Check(!Piece->CastShadow, TEXT("Paper globe projects no rings"));
+        }
+        DeleteSelected();
+        for (const TCHAR* Id : {TEXT("homeform-lounge/daylight-roman-blind-275"), TEXT("homeform-lounge/ivory-wave-curtain-275")})
+        {
+            PlaceModel(Id);
+            Check(ConfirmPlacementAt(FVector::ZeroVector), TEXT("Place sheer"));
+            auto* Actor = World->FindActor(SelectedId());
+            auto* ClothMesh = Actor ? Actor->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+            Check(ClothMesh && ClothMesh->CastShadow && ClothMesh->bCastVolumetricTranslucentShadow, TEXT("Sheer casts translucent shadows"));
+            DeleteSelected();
+        }
+        UE_LOG(LogTemp, Display, TEXT("HOMEFORM_FIXTURE_COMPLETE failures=%d"), DesignFailures);
+        FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+        return;
+    }
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformSupportSmoke")))
+    {
+        if (DesignStep++ != 0) return;
+        RunProject(TEXT("new:empty"));
+        ShowPlan();
+        FString Zip, Error;
+        FHomeformPack Pack;
+        FParse::Value(FCommandLine::Get(), TEXT("HomeformPackZip="), Zip);
+        Check(World->Packs.Install(Zip, Pack, Error), TEXT("Install furniture for placement"));
+        World->RefreshPacks();
+        PlaceModel(TEXT("homeform-lounge/pale-wood-pedestal-table-90"));
+        Check(ConfirmPlacementAt(FVector(-100,0,0)), TEXT("Place table"));
+        PlaceModel(TEXT("homeform-lounge/metal-wall-shelf-bracket-120"));
+        Check(ConfirmPlacementAt(FVector(100,0,0)), TEXT("Place shelf"));
+        const FString Shelf = SelectedId();
+        World->Document.SetPosition(Shelf, FVector(100,0,100));
+        World->SyncItem(Shelf);
+        for (const TCHAR* Toy : {TEXT("homeform-lounge/rice-boy-plush-13"), TEXT("homeform-lounge/baguette-cat-plush-25")})
+        {
+            PlaceModel(Toy);
+            Check(ConfirmPlacementAt(FVector(-100,0,0)), TEXT("Place toy"));
+            const auto Item = SelectedItem();
+            if (!Item) continue;
+            Check(FMath::IsNearlyEqual(AHomeDesignItem::PositionOf(Item).Z,72.5,.2), TEXT("Toy rests on table"));
+            FHomeformDocument::Child(Item,TEXT("Properties"),true)->RemoveField(TEXT("rests_on_surfaces"));
+            Check(RestsOnFurniture(Item), TEXT("Old saved toy inherits placement"));
+            FVector P(100,0,0);
+            Check(FurniturePoint(Item,P,false) && FMath::IsNearlyEqual(P.Z,105.,.2), TEXT("Move to shelf"));
+            P = FVector(-100,0,0);
+            Check(FurniturePoint(Item,P,false) && FMath::IsNearlyEqual(P.Z,72.5,.2), TEXT("Ignore dragged toy"));
+            P = FVector(0,150,0);
+            Check(!FurniturePoint(Item,P,false), TEXT("Clear floor"));
+            DeleteSelected();
+        }
+        UE_LOG(LogTemp, Display, TEXT("HOMEFORM_SUPPORT_COMPLETE failures=%d"), DesignFailures);
+        FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+        return;
+    }
     if (!PendingCapture.IsEmpty() && (CaptureIn -= DeltaSeconds) <= 0)
     {
-        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (PendingCapture + TEXT(".png")), !FParse::Param(FCommandLine::Get(), TEXT("HomeformPlanLightSmoke")), false);
+        const bool LightingTest = FParse::Param(FCommandLine::Get(), TEXT("HomeformPlanLightSmoke"))
+            || FParse::Param(FCommandLine::Get(), TEXT("HomeformSheerSmoke"));
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (PendingCapture + TEXT(".png")), !LightingTest, false);
         PendingCapture.Reset();
+    }
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformSheerSmoke")))
+    {
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 2.5f) return;
+        DesignElapsed = 0;
+        if (DesignStep == 0)
+        {
+            RunProject(TEXT("new:empty"));
+            ShowOrbit();
+            FString Zip, Error;
+            FHomeformPack Pack;
+            FParse::Value(FCommandLine::Get(), TEXT("HomeformPackZip="), Zip);
+            Check(World->Packs.Install(Zip, Pack, Error), TEXT("Install curtains"));
+            World->RefreshPacks();
+            if (!bDay) ToggleDay();
+            auto* Floor = NewObject<UStaticMeshComponent>(this);
+            Floor->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+            Floor->SetWorldTransform(FTransform(FRotator::ZeroRotator,FVector(0,0,995),FVector(9,9,.1)));
+            Floor->RegisterComponent();
+            Focus = FVector(100,50,1000-World->RoomHeight()*30);
+            OrbitDistance = 560; OrbitPitch = -78; OrbitYaw = 90;
+            UpdateDesignCamera();
+            PendingCapture = TEXT("sheer-open");
+        }
+        else if (DesignStep <= 2)
+        {
+            if (DesignStep == 2) DeleteSelected();
+            PlaceModel(DesignStep == 1 ? TEXT("homeform-lounge/ivory-wave-curtain-275") : TEXT("homeform-lounge/daylight-roman-blind-275"));
+            Check(ConfirmPlacementAt(FVector::ZeroVector), TEXT("Place curtain"));
+            if (auto* Cloth = World->FindActor(SelectedId()))
+                Cloth->SetActorLocationAndRotation(FVector(0,0,1000), FRotator(0,90,0));
+            PendingCapture = DesignStep == 1 ? TEXT("sheer-wave") : TEXT("sheer-roman");
+        }
+        else if (DesignStep == 3)
+        {
+            auto* Cloth = World->FindActor(SelectedId());
+            Check(Cloth != nullptr, TEXT("Hide placed curtain"));
+            if (Cloth) Cloth->SetShown(false);
+            PendingCapture = TEXT("sheer-hidden");
+        }
+        else { FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0); return; }
+        ++DesignStep;
+        CaptureIn = 2.f;
+        return;
     }
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformPlanLightSmoke")))
     {
@@ -81,7 +228,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             if (It->ActorHasTag(TEXT("Day")))
                 if (auto* Light = It->FindComponentByClass<UDirectionalLightComponent>())
                 {
-                    Check(Light->Intensity == (Sun ? 25000.f : 0.f), TEXT("Sun intensity"));
+                    Check(Light->Intensity == (Sun ? 6250.f : 0.f), TEXT("Sun intensity"));
                     ++Sources;
                 }
         }

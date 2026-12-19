@@ -53,6 +53,7 @@ for archive in sorted(SOURCE.glob("*/*.zip")):
         for entry in manifest["Materials"]:
             record = {k: entry[k] for k in ("Name", "DefaultSize", "NormalDepth", "RoughnessScale", "MirrorRepeat", "SampleRegion")}
             record["Key"] = "%s@%s/%s" % (manifest["Id"], manifest["Version"], entry["Id"])
+            record["DefaultHeight"] = entry.get("DefaultHeight", entry["DefaultSize"])
             record["Pack"] = manifest["Name"]
             for kind in ("Color", "Normal", "Roughness"):
                 name = entry[kind]

@@ -1,0 +1,19 @@
+{
+  "id": "calendar-april-2027",
+  "name": "黑底大字月曆 · 2027 年 4 月",
+  "file": "models/calendar-april-2027.glb",
+  "dimensions_m": [
+    1.22,
+    0.92,
+    0.008
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "default_elevation_m": 1.05
+  },
+  "reference": "User photo, static April 2027 wall calendar",
+  "accuracy": "Estimated paper and binding thickness",
+  "sha256": "2ac706f2279581ee72d764e454770acef3122ed00e69ce788e64d80207a57d28",
+  "pack_id": "homeform-art"
+}

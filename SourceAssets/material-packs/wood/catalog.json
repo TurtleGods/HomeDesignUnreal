@@ -1,0 +1,261 @@
+{
+  "Format": "homeform-material-pack-v1",
+  "Id": "homeform-wood",
+  "Version": "1.1.1",
+  "Name": "木作",
+  "Materials": [
+    {
+      "Id": "oak_wood_planks",
+      "Name": "木作 · 橡木板",
+      "DefaultSize": 1.2,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "oak_wood_planks_Color.jpg": "ec3d2deb1fe21150ede5f987b48c691b3c7dbffe4183850a9b8717e904917a46",
+        "oak_wood_planks_Normal.jpg": "340a51d81e5ec2ead28a1c864637375becb00a1e11861e47a72dde4c03950968",
+        "oak_wood_planks_Roughness.jpg": "18b2a97f44b18e1a794652dbb2ec4bbdfc35869e2f028e4bbb85441258da1018"
+      },
+      "Source": "https://polyhaven.com/a/oak_wood_planks",
+      "Color": "oak_wood_planks_Color.jpg",
+      "Normal": "oak_wood_planks_Normal.jpg",
+      "Roughness": "oak_wood_planks_Roughness.jpg"
+    },
+    {
+      "Id": "herringbone_parquet",
+      "Name": "木作 · 人字拼",
+      "DefaultSize": 3.4,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "herringbone_parquet_Color.jpg": "8305c12adf1da61f4d267611948bfdc9293c9b9915da64e41cc1ab68c0167ff1",
+        "herringbone_parquet_Normal.jpg": "8891325197ab8a77689506118fade7bc812944a03bcce47b802e4b8742e590cd",
+        "herringbone_parquet_Roughness.jpg": "9fd86e1c5bff348625bab72091d7ea2fa80d197f8e4a5452b378ce8ae0abd9e5"
+      },
+      "Source": "https://polyhaven.com/a/herringbone_parquet",
+      "Color": "herringbone_parquet_Color.jpg",
+      "Normal": "herringbone_parquet_Normal.jpg",
+      "Roughness": "herringbone_parquet_Roughness.jpg"
+    },
+    {
+      "Id": "diagonal_parquet",
+      "Name": "木作 · 斜拼木地板",
+      "DefaultSize": 2.36,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "diagonal_parquet_Color.jpg": "86b51dd6f1d4e51b065122666e9d03dfb40e3ada47f7f64db9209a45bfbefc2f",
+        "diagonal_parquet_Normal.jpg": "0dc93d291b4f24d05842b5b207dae52accc7426dcb27bda318cc22e741937504",
+        "diagonal_parquet_Roughness.jpg": "0ec27d8618e6c14e3439c9a68638766af9df369e04f8eb2486f0726d081aaf2f"
+      },
+      "Source": "https://polyhaven.com/a/diagonal_parquet",
+      "Color": "diagonal_parquet_Color.jpg",
+      "Normal": "diagonal_parquet_Normal.jpg",
+      "Roughness": "diagonal_parquet_Roughness.jpg"
+    },
+    {
+      "Id": "rectangular_parquet",
+      "Name": "木作 · 矩形拼花",
+      "DefaultSize": 2.25,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "rectangular_parquet_Color.jpg": "fdc14d07dc9af34715fbd314c4bf343861960b174a0a4768839fd7b589c67b05",
+        "rectangular_parquet_Normal.jpg": "89490c45ebce778281301f7081b1e59a7ef464ea489189831d23158052ce5bbb",
+        "rectangular_parquet_Roughness.jpg": "41c3e27ea9cda7e6c7e07c4299c3b9556cb2a44225637c81deb284d49e2ebd9c"
+      },
+      "Source": "https://polyhaven.com/a/rectangular_parquet",
+      "Color": "rectangular_parquet_Color.jpg",
+      "Normal": "rectangular_parquet_Normal.jpg",
+      "Roughness": "rectangular_parquet_Roughness.jpg"
+    },
+    {
+      "Id": "fine_grained_wood",
+      "Name": "木作 · 細紋木",
+      "DefaultSize": 0.6,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "fine_grained_wood_Color.jpg": "d97b1ab2c5206ac43bc0c42f21878da14f4d02497fd21396399406c03f3755a9",
+        "fine_grained_wood_Normal.jpg": "c76fcd29434978227db5a35b5b0238da1bee0fb5fa8cdfc6819a76c7ef723f3c",
+        "fine_grained_wood_Roughness.jpg": "7e8f5fc146ae7accd3b9deb2a173c1cf253707ccdee5070ce16cefd4ee68f1b7"
+      },
+      "Source": "https://polyhaven.com/a/fine_grained_wood",
+      "Color": "fine_grained_wood_Color.jpg",
+      "Normal": "fine_grained_wood_Normal.jpg",
+      "Roughness": "fine_grained_wood_Roughness.jpg"
+    },
+    {
+      "Id": "kitchen_wood",
+      "Name": "木作 · 廚房木板",
+      "DefaultSize": 0.6,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "kitchen_wood_Color.jpg": "da11d51f48e4a85959b6c45ac6a6f50e78bc0aac73f094ddbe1040d71633c4e6",
+        "kitchen_wood_Normal.jpg": "4b861a9f40d9f3570cdf023ea873c8da74d710982406884e6f718769f1fac5f6",
+        "kitchen_wood_Roughness.jpg": "1e50a610725aa193a9b2f25daf3892d13121b02d8f290085f9d613d3a8c4a86d"
+      },
+      "Source": "https://polyhaven.com/a/kitchen_wood",
+      "Color": "kitchen_wood_Color.jpg",
+      "Normal": "kitchen_wood_Normal.jpg",
+      "Roughness": "kitchen_wood_Roughness.jpg"
+    },
+    {
+      "Id": "lacquered_cherry_wood",
+      "Name": "木作 · 漆面櫻桃木",
+      "DefaultSize": 1,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "lacquered_cherry_wood_Color.jpg": "15728956eae2ae99a4d23e69f94f9690a063477e253c92d04c7109b7702332b8",
+        "lacquered_cherry_wood_Normal.jpg": "82464d2d317e36ef59c1d1007c5c104868b83a869318dc0a1f0f3d21f65332a5",
+        "lacquered_cherry_wood_Roughness.jpg": "e1d7ec1e5d030e764b8bcad07048a7e197fae4498e57c29facc83d726e44a290"
+      },
+      "Source": "https://polyhaven.com/a/lacquered_cherry_wood",
+      "Color": "lacquered_cherry_wood_Color.jpg",
+      "Normal": "lacquered_cherry_wood_Normal.jpg",
+      "Roughness": "lacquered_cherry_wood_Roughness.jpg"
+    },
+    {
+      "Id": "dark_wood",
+      "Name": "木作 · 深色木",
+      "DefaultSize": 2,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "dark_wood_Color.jpg": "ff811f97ab46f1148f2753451fd9d64abf0ab9101e85922ed9f45fc3595a3cf2",
+        "dark_wood_Normal.jpg": "624c7262c726cbc7da8ad02941dc6c95dec104fdc20e2804560ea112814b1d5d",
+        "dark_wood_Roughness.jpg": "09eb42a24aeadcd5dd04d19f89d8df4116fd9cdbd405d0dab17e263b54ece133"
+      },
+      "Source": "https://polyhaven.com/a/dark_wood",
+      "Color": "dark_wood_Color.jpg",
+      "Normal": "dark_wood_Normal.jpg",
+      "Roughness": "dark_wood_Roughness.jpg"
+    },
+    {
+      "Id": "rosewood_veneer_02",
+      "Name": "木作 · 玫瑰木皮",
+      "DefaultSize": 1,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "rosewood_veneer_02_Color.jpg": "00bd18964105266659e7f82d44b7645cfcc1c9e84b71e584ac9419491bf6b953",
+        "rosewood_veneer_02_Normal.jpg": "262d421e2487ea1913ccdea1451929c527626927d39eaf80f2de9d7b2107edc4",
+        "rosewood_veneer_02_Roughness.jpg": "ada3ca7e142fa57ef2fc65e531b333e5a38dcdd201fb88deb7808a230d2566c6"
+      },
+      "Source": "https://polyhaven.com/a/rosewood_veneer_02",
+      "Color": "rosewood_veneer_02_Color.jpg",
+      "Normal": "rosewood_veneer_02_Normal.jpg",
+      "Roughness": "rosewood_veneer_02_Roughness.jpg"
+    },
+    {
+      "Id": "plywood",
+      "Name": "木作 · 夾板",
+      "DefaultSize": 0.5,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "plywood_Color.jpg": "050a15a796413b91c9cd5ca026dd3c4df83746bb1103ae14ae91503577dead8c",
+        "plywood_Normal.jpg": "2391dbe49aaecd6584d12731d4470bf91ba33b5c7f05c78ec5900fcae28f0310",
+        "plywood_Roughness.jpg": "bfd6947bca45a306f8c29add227c5eb9c7903d0cf1e72ce114483eb75305aa74"
+      },
+      "Source": "https://polyhaven.com/a/plywood",
+      "Color": "plywood_Color.jpg",
+      "Normal": "plywood_Normal.jpg",
+      "Roughness": "plywood_Roughness.jpg"
+    },
+    {
+      "Id": "walnut-c0",
+      "Name": "木作 · 胡桃木 C-0",
+      "DefaultSize": 0.674074074074074,
+      "NormalDepth": 0,
+      "RoughnessScale": 1,
+      "MirrorRepeat": true,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "walnut-c0_Color.png": "1acd7c5a86bf67a4dbb1915b83099a38e4881664b1e66d25a54d362dda3097f6",
+        "walnut-c0_Normal.png": "b528931a799ed8310dd24bf4548b109311f375e9f08880b4be938e388ca9ba4d",
+        "walnut-c0_Roughness.png": "6ed52cc50c41e66cb99d30a28f4693af538dd408f0378126e4b0475b7ca839c9"
+      },
+      "Source": "Homeform user-supplied Walnut C-0 swatch",
+      "Color": "walnut-c0_Color.png",
+      "Normal": "walnut-c0_Normal.png",
+      "Roughness": "walnut-c0_Roughness.png"
+    }
+  ]
+}

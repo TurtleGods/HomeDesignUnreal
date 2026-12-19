@@ -1,0 +1,21 @@
+{
+  "id": "black-glass-fridge-913",
+  "name": "玻璃黑雙門對開冰箱 91.3 cm",
+  "file": "models/black-glass-fridge-913.glb",
+  "dimensions_m": [
+    0.913,
+    1.79,
+    0.735
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "Two product photos, unlit right glass.",
+  "construction": {
+    "static_doors": true,
+    "depth_includes_doors": true
+  },
+  "sha256": "8b101d076963bda0dd73c7a21251fd61afc86c3085ac4702c2d077431d9f47db"
+}
