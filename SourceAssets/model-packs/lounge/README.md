@@ -1,3 +1,7 @@
+# 居家家具套件 1.20.0
+
+櫃子新增白色單面玻璃櫃 35 cm、霧黑三面玻璃展示櫃 42 cm、霧黑雙門三層玻璃展示櫃 80 cm，共 68 項。三款均為固定式玻璃門。
+
 # 居家家具套件 1.19.0
 
 家電新增兩款靜態對開冰箱，共 65 項。玻璃黑款寬 91.3 × 深 73.5 × 高 179 cm，銀灰款寬 91.2 × 深 71.6 × 高 178 cm。
@@ -145,7 +149,7 @@ node tools/build_lounge_pack.mjs --check
 `source/` 包含四十六件家具的尺寸、材質與屬性設定；建模與封裝工具在專案 `tools/`。
 新增參考客廳物件可單獨執行 `node tools/build_reference_living.mjs`；尺寸與造型在該腳本調整。
 Git 追蹤來源、模型、catalog 與說明；產生的 ZIP／校驗碼不加入 Git。
-目前的 catalog 對應 1.19.0。新版本推送 `models-lounge-v<版本>` 標籤後，
+目前的 catalog 對應 1.20.0。新版本推送 `models-lounge-v<版本>` 標籤後，
 GitHub Actions 會從來源重建套件並上傳 Release。下載請使用 Release 附件。
 舊版下載與已安裝版本保留，不會被新版覆寫。
 本機預轉版含 GLB、目錄、說明及 Unreal 預轉資源。

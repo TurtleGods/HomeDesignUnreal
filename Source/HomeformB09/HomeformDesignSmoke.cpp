@@ -21,6 +21,7 @@
 #include "HAL/FileManager.h"
 #include "HomeDesignItem.h"
 #include "HomeformWorld.h"
+#include "HomeformPanel.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -42,6 +43,83 @@ float CaptureIn = 0;
 
 void AB09Walker::TickDesignSmoke(float DeltaSeconds)
 {
+    // Use a copy of the furnished B9 supplied with -HomeformProject.
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformCurtainSmoke")))
+    {
+        const FString ClothId = TEXT("C18C9DB5494CE773627834A99463AADD");
+        const FString LampId = TEXT("4C746FB34CCC9E95295E4A906C9EEECF");
+        const FString Dir = FPaths::ProjectSavedDir() / TEXT("Tests/CurtainGlow");
+        const FString Saved = Dir / TEXT("roundtrip.homeform.json");
+        const int32 Frame = DesignStep++;
+        const int32 Step = Frame / 70;
+        if (Frame == 0)
+        {
+            if (!World->FindActor(ClothId) || !World->FindActor(LampId))
+            {
+                Check(false, TEXT("B9 curtain and channel present"));
+                FPlatformMisc::RequestExitWithStatus(false, 1);
+                return;
+            }
+            IFileManager::Get().MakeDirectory(*Dir, true);
+            SetView(EHomeView::Walk);
+            bCove = false;
+            ApplyLighting();
+            auto* Cam = GetWorld()->SpawnActor<ACameraActor>(FVector(-65,291,152), FRotator(0,180,0));
+            Cam->GetCameraComponent()->FieldOfView = 84;
+            Cam->GetCameraComponent()->bConstrainAspectRatio = false;
+            Cam->GetCameraComponent()->PostProcessSettings.bOverride_AutoExposureBias = true;
+            Cam->GetCameraComponent()->PostProcessSettings.AutoExposureBias = -3;
+            CastChecked<APlayerController>(GetController())->SetViewTarget(Cam);
+            Select(ClothId);
+        }
+        if (Frame % 70 == 0)
+        {
+            switch (Step)
+            {
+            case 1: SetSelectedFlag(TEXT("CurtainGlow"), true); break;
+            case 2: SetSelectedValue(TEXT("CurtainLumens"), 150); break;
+            case 3: SetSelectedValue(TEXT("CurtainKelvin"), 6000); break;
+            case 4: SetSelectedValue(TEXT("CurtainWash"), 80); break;
+            case 5: SetSelectedValue(TEXT("CurtainTransmission"), 65); break;
+            case 6:
+                Check(World->Document.Save(Saved) && World->LoadProject(Saved), TEXT("Reload curtain settings"));
+                Select(ClothId);
+                Check(SelectedValue(TEXT("CurtainTransmission")) == 65, TEXT("Saved transmission"));
+                break;
+            case 7: SetSelectedFlag(TEXT("CurtainGlow"), false); break;
+            case 8:
+            {
+                SetSelectedValue(TEXT("X"), -200);
+                SetSelectedFlag(TEXT("CurtainGlow"), true);
+                TInlineComponentArray<URectLightComponent*> Standalone(World->FindActor(ClothId));
+                Check(Standalone.Num() == 2, TEXT("Standalone curtain supplies its own top wash"));
+                World->Document.SetRootBoolean(TEXT("RoomLightsEnabled"), false);
+                World->ApplyLights();
+                for (auto* Light : Standalone) Check(Light->Intensity == 0, TEXT("Curtain obeys master switch"));
+                UE_LOG(LogTemp, Display, TEXT("CURTAIN_COMPLETE failures=%d"), DesignFailures);
+                FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+                return;
+            }
+            }
+            auto* Cloth = World->FindActor(ClothId);
+            auto* Lamp = World->FindActor(LampId);
+            if (!Cloth || !Lamp) { FPlatformMisc::RequestExitWithStatus(false, 1); return; }
+            TInlineComponentArray<URectLightComponent*> Back(Cloth), Top(Lamp);
+            const bool bOn = Step > 0 && Step < 7;
+            Check(Back.Num() == (bOn ? 1 : 0), TEXT("Reuse existing top channel"));
+            if (bOn && Back.Num() == 1)
+            {
+                Check(FMath::IsNearlyEqual(Back[0]->Intensity, Step == 1 ? 400.f : 150.f), TEXT("Backlight lumens"));
+                Check(Back[0]->Temperature == (Step < 3 ? 3200.f : 6000.f), TEXT("Backlight temperature"));
+            }
+            float Total = 0;
+            for (auto* Rect : Top) Total += Rect->Intensity;
+            Check(FMath::IsNearlyEqual(Total, !bOn ? 50.f : Step < 4 ? 5.f : 40.f, .01f), TEXT("Wash dimming and restoration"));
+        }
+        if (Frame % 70 == 60)
+            FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("B9-%d.png"), Step), false, false);
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformFixtureSmoke")))
     {
         if (DesignStep++ != 0) return;
@@ -55,8 +133,15 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         auto CheckOutput = [this](float Expected)
         {
             auto* Actor = World->FindActor(SelectedId());
-            auto* Rect = Actor ? Actor->FindComponentByClass<URectLightComponent>() : nullptr;
-            Check(Rect && Rect->IntensityUnits == ELightUnits::Lumens && FMath::IsNearlyEqual(Rect->Intensity, Expected, .01f), TEXT("Rect light matches inspector"));
+            TArray<URectLightComponent*> Lights;
+            if (Actor) Actor->GetComponents(Lights);
+            float Total = 0;
+            for (auto* Rect : Lights)
+            {
+                Check(Rect->IntensityUnits == ELightUnits::Lumens, TEXT("Rect uses lumens"));
+                Total += Rect->Intensity;
+            }
+            Check(!Lights.IsEmpty() && FMath::IsNearlyEqual(Total, Expected, .01f), TEXT("Total light matches inspector"));
         };
         PlaceModel(TEXT("homeform-lounge/light-channel-down-corner-100"));
         Check(ConfirmPlacementAt(FVector::ZeroVector), TEXT("Place channel"));
@@ -65,7 +150,24 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         CheckOutput(5);
         SetSelectedValue(TEXT("Width"),200);
         CheckOutput(5);
+        auto* Channel = World->FindActor(SelectedId());
+        auto* Outlet = Channel ? Channel->FindComponentByClass<URectLightComponent>() : nullptr;
+        FVector Center;
+        Check(Outlet && Channel->LightPosition(Center)
+            && Channel->GetActorTransform().InverseTransformPosition(Center).Equals(FVector(0, -4.26, -.2), .01)
+            && Outlet->GetRelativeRotation().Vector().Equals(-FVector::UpVector, .001)
+            && FMath::Abs(Outlet->GetRelativeRotation().RotateVector(FVector::RightVector).X) > .999
+            && FMath::IsNearlyEqual(Outlet->SourceWidth, 200.f / 7.f, .01f)
+            && FMath::IsNearlyEqual(Outlet->SourceHeight, 1.8f, .01f)
+            && Outlet->CastShadows, TEXT("Downlight stays inside the channel outlet after resizing"));
         SetSelectedValue(TEXT("Brightness"),50);
+        CheckOutput(50);
+        Check(World->SetPhotoEmitters(true), TEXT("Enable individual LEDs"));
+        CheckOutput(50);
+        TArray<URectLightComponent*> LEDs;
+        if (Channel) Channel->GetComponents(LEDs);
+        Check(LEDs.Num() == 120, TEXT("Two metres use 120 LEDs"));
+        World->SetPhotoEmitters(false);
         CheckOutput(50);
         SetSelectedValue(TEXT("Brightness"),0);
         CheckOutput(0);
@@ -146,6 +248,40 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             || FParse::Param(FCommandLine::Get(), TEXT("HomeformSheerSmoke"));
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (PendingCapture + TEXT(".png")), !LightingTest, false);
         PendingCapture.Reset();
+    }
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformLibrarySmoke")))
+    {
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 1.6f) return;
+        DesignElapsed = 0;
+        if (DesignStep==0)
+        {
+            RunProject(TEXT("new:empty"));
+            ShowOrbit();
+            FString Zip, Error;
+            FHomeformPack Pack;
+            FParse::Value(FCommandLine::Get(), TEXT("HomeformPackZip="), Zip);
+            Check(World->Packs.Install(Zip,Pack,Error),TEXT("Install wood for library"));
+            World->RefreshPacks();
+            const auto* Walnut = World->FindSurface(TEXT("homeform-wood@1.1.1/walnut-c0"));
+            if (Walnut)
+            {
+                FHomeformSurface Earlier = *Walnut;
+                Earlier.Key = TEXT("homeform-wood@1.0.0/walnut-c0");
+                World->Surfaces.Add(Earlier);
+                ChooseSurface(TEXT("Room.WallSurface"),Earlier.Key);
+            }
+        }
+        if (DesignStep>5)
+        {
+            UE_LOG(LogTemp,Display,TEXT("HOMEFORM_LIBRARY_COMPLETE failures=%d"),DesignFailures);
+            FPlatformMisc::RequestExitWithStatus(false,DesignFailures?1:0);
+            return;
+        }
+        Check(Panel && StaticCastSharedPtr<SHomeformPanel>(Panel)->TestMaterialLibrary(DesignStep),TEXT("Material library results"));
+        PendingCapture=FString::Printf(TEXT("library-%d"),DesignStep++);
+        CaptureIn=.8f;
+        return;
     }
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformSheerSmoke")))
     {

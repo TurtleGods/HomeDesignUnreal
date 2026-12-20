@@ -1,7 +1,7 @@
 {
   "format": "homeform-model-pack-v1",
   "id": "homeform-lounge",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "name": "居家家具套件",
   "models": [
     {
@@ -1477,6 +1477,94 @@
         "height_includes_hinges": true
       },
       "sha256": "cd0a4ca38e8ad1c455e5d80ac1ccb31b46527bb8579b37ae9b45c4ed4962475c"
+    },
+    {
+      "id": "white-glass-cube-35",
+      "name": "白色單面玻璃櫃 35 cm",
+      "file": "models/white-glass-cube-35.glb",
+      "dimensions_m": [
+        0.35,
+        0.35,
+        0.35
+      ],
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photo and 35 cm cube dimensions. Hardware and panel thickness estimated.",
+      "construction": {
+        "front": "+Z",
+        "static_door": true,
+        "depth_includes_knob": true,
+        "panel_mm": 16,
+        "glass_mm": 4
+      },
+      "sha256": "9f578de6388f7cb93ff5a325d524b4bdabd7e12070a5d26291f5e7d8b0d79998"
+    },
+    {
+      "id": "black-three-sided-glass-42",
+      "name": "霧黑三面玻璃展示櫃 42 cm",
+      "file": "models/black-three-sided-glass-42.glb",
+      "dimensions_m": [
+        0.42,
+        1.55,
+        0.37
+      ],
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "User dimensions override drawing overhangs. Panel thicknesses estimated.",
+      "construction": {
+        "front": "+Z",
+        "static_door": true,
+        "depth_includes_handle": true,
+        "clear_heights_mm": [
+          315,
+          340,
+          330,
+          330
+        ],
+        "inside_width_mm": 385,
+        "inside_depth_mm": 330,
+        "foot_clearance_mm": 140,
+        "open_bottom": true
+      },
+      "sha256": "8bf0d83e96efc588a62ad37d0e01b5705b22f5f38315f3ac379eeeb89d70f8cd"
+    },
+    {
+      "id": "black-double-glass-80",
+      "name": "霧黑雙門三層玻璃展示櫃 80 cm",
+      "file": "models/black-double-glass-80.glb",
+      "dimensions_m": [
+        0.8,
+        1.2,
+        0.37
+      ],
+      "properties": {
+        "type": "storage",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "User dimensions override drawing overhangs. Panel thicknesses estimated.",
+      "construction": {
+        "front": "+Z",
+        "static_door": true,
+        "doors": 2,
+        "depth_includes_handle": true,
+        "clear_heights_mm": [
+          310,
+          330,
+          340
+        ],
+        "inside_width_mm": 760,
+        "inside_depth_mm": 330,
+        "foot_clearance_mm": 140,
+        "open_bottom": false
+      },
+      "sha256": "32ea42d737a94501d9a1f96189134e600c5903d204e352d25cb8e8eaa76b0061"
     }
   ]
 }

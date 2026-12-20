@@ -1,0 +1,24 @@
+{
+  "id": "white-glass-cube-35",
+  "name": "白色單面玻璃櫃 35 cm",
+  "file": "models/white-glass-cube-35.glb",
+  "dimensions_m": [
+    0.35,
+    0.35,
+    0.35
+  ],
+  "properties": {
+    "type": "storage",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photo and 35 cm cube dimensions. Hardware and panel thickness estimated.",
+  "construction": {
+    "front": "+Z",
+    "static_door": true,
+    "depth_includes_knob": true,
+    "panel_mm": 16,
+    "glass_mm": 4
+  },
+  "sha256": "9f578de6388f7cb93ff5a325d524b4bdabd7e12070a5d26291f5e7d8b0d79998"
+}

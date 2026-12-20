@@ -1,0 +1,32 @@
+{
+  "id": "black-three-sided-glass-42",
+  "name": "霧黑三面玻璃展示櫃 42 cm",
+  "file": "models/black-three-sided-glass-42.glb",
+  "dimensions_m": [
+    0.42,
+    1.55,
+    0.37
+  ],
+  "properties": {
+    "type": "storage",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User dimensions override drawing overhangs. Panel thicknesses estimated.",
+  "construction": {
+    "front": "+Z",
+    "static_door": true,
+    "depth_includes_handle": true,
+    "clear_heights_mm": [
+      315,
+      340,
+      330,
+      330
+    ],
+    "inside_width_mm": 385,
+    "inside_depth_mm": 330,
+    "foot_clearance_mm": 140,
+    "open_bottom": true
+  },
+  "sha256": "8bf0d83e96efc588a62ad37d0e01b5705b22f5f38315f3ac379eeeb89d70f8cd"
+}

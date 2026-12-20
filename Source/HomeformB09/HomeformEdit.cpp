@@ -27,6 +27,10 @@ double Factor(const FString& Leaf)
 }
 double DefaultOf(const FString& Leaf)
 {
+    if (Leaf == TEXT("CurtainLumens")) return 400;
+    if (Leaf == TEXT("CurtainKelvin")) return 3200;
+    if (Leaf == TEXT("CurtainWash")) return 10;
+    if (Leaf == TEXT("CurtainTransmission")) return 19;
     if (Leaf == TEXT("ColorTemperatureKelvin")) return 3000;
     if (Leaf == TEXT("StripLedsPerMeter")) return 60;
     if (Leaf == TEXT("StripLumensPerMeter")) return 800;
@@ -239,6 +243,9 @@ void AB09Walker::SetSelectedValue(const FString& Field, double Value)
         else if (Name == TEXT("Width") || Name == TEXT("Depth") || Name == TEXT("Height")) Stored = FMath::Clamp(Stored, .005, 100.0);
         else if (Name == TEXT("X") || Name == TEXT("Z")) Stored = FMath::Clamp(Stored, -100.0, 100.0);
         else if (Name == TEXT("Y")) Stored = FMath::Clamp(Stored, -5.0, 20.0);
+        else if (Name == TEXT("CurtainLumens")) Stored = FMath::Clamp(Stored, 0.0, 2000.0);
+        else if (Name == TEXT("CurtainKelvin")) Stored = FMath::Clamp(Stored, 2000.0, 6500.0);
+        else if (Name == TEXT("CurtainWash") || Name == TEXT("CurtainTransmission")) Stored = FMath::Clamp(Stored, 0.0, 100.0);
         else if (Name == TEXT("Brightness")) Stored = FMath::Clamp(Stored, 0.0, 10.0);
         else if (Name == TEXT("ColorTemperatureKelvin")) Stored = FMath::Clamp(Stored, 1800.0, 6500.0);
         else if (Name == TEXT("LightRange") || Name == TEXT("range_m")) Stored = FMath::Clamp(Stored, .5, 20.0);

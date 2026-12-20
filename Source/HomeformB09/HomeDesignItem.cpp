@@ -21,6 +21,8 @@ AHomeDesignItem::AHomeDesignItem()
     auto* Root = CreateDefaultSubobject<USceneComponent>(TEXT("DesignRoot"));
     Root->SetMobility(EComponentMobility::Movable);
     SetRootComponent(Root);
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Voile(TEXT("/Game/Homeform/Materials/M_CurtainVoile.M_CurtainVoile"));
+    CurtainMaterial = Voile.Object;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     FallbackMesh = Cube.Object;
 }
@@ -30,6 +32,8 @@ FVector AHomeDesignItem::PositionOf(const TSharedPtr<FJsonObject>& Item)
 { return FVector(Doc::Number(Item, TEXT("X")), Doc::Number(Item, TEXT("Z")), Doc::Number(Item, TEXT("Y"))) * 100; }
 void AHomeDesignItem::ClearGeometry()
 {
+    if (CurtainBack) { CurtainBack->DestroyComponent(); CurtainBack = nullptr; }
+    if (CurtainTop) { CurtainTop->DestroyComponent(); CurtainTop = nullptr; }
     for (UStaticMeshComponent* Component : Geometry) if (Component) Component->DestroyComponent();
     for (USceneComponent* Component : SwimRoots) if (Component) Component->DestroyComponent();
     for (ULightComponent* Component : Sources) if (Component) Component->DestroyComponent();
@@ -228,6 +232,8 @@ void AHomeDesignItem::BuildModel(const TSharedPtr<FJsonObject>& Item, const FHom
         Part.LocalTransform.SetLocation(FVector(0, 0, 50));
         AddPart(Part, SizeOf(Item) / 100);
     }
+    if (!bPreview && !bMissingModel && Model && Model->Id == TEXT("homeform-lounge/ivory-wave-curtain-275")
+        && Doc::Boolean(Data, TEXT("CurtainGlow"))) BuildCurtainLights();
     CreateFixture();
 }
 void AHomeDesignItem::BuildParts(const TSharedPtr<FJsonObject>& Item, const TArray<FHomeformPart>& Parts, const FVector& SourceSize)
@@ -310,7 +316,21 @@ void AHomeDesignItem::BuildAquarium(const FVector& Size)
         Tick(0);
     }
 }
-void AHomeDesignItem::CreateFixture()
+int32 AHomeDesignItem::PhotoEmitterCount() const
+{
+    if (Sources.IsEmpty() || !Doc::Boolean(Data, TEXT("LightEnabled"), true) || Doc::String(Data, TEXT("ModelId")) != TEXT("homeform-lounge/light-channel-down-corner-100")) return 0;
+    return FMath::Max(1, FMath::RoundToInt(SizeOf(Data).X * .6)); // 60 LEDs per metre
+}
+
+void AHomeDesignItem::SetPhotoEmitters(bool bEnabled)
+{
+    if (!PhotoEmitterCount()) return;
+    for (ULightComponent* Component : Sources) Component->DestroyComponent();
+    Sources.Reset();
+    CreateFixture(bEnabled);
+}
+
+void AHomeDesignItem::CreateFixture(bool bIndividual)
 {
     const TSharedPtr<FJsonObject>* Definition;
     const auto Light = Properties && Properties->TryGetObjectField(TEXT("light"), Definition) ? *Definition : nullptr;
@@ -320,10 +340,6 @@ void AHomeDesignItem::CreateFixture()
     if (Kind == TEXT("model") && !Doc::Boolean(Data, TEXT("EmitsLight"), true)) return;
     const bool bLine = Kind == TEXT("lightstrip") || Doc::Boolean(Light, TEXT("line"));
     const bool bOmni = Doc::String(Light, TEXT("kind")) == TEXT("omni") || Kind == TEXT("light");
-    auto* Source = bLine ? static_cast<ULightComponent*>(NewObject<URectLightComponent>(this))
-        : bOmni ? static_cast<ULightComponent*>(NewObject<UPointLightComponent>(this)) : static_cast<ULightComponent*>(NewObject<USpotLightComponent>(this));
-    Source->SetupAttachment(GetRootComponent());
-    Source->SetMobility(EComponentMobility::Movable);
     const FVector Size = SizeOf(Data);
     FVector Position(0, 0, Size.Z * .9);
     FVector Aim(0, 0, -1);
@@ -335,25 +351,110 @@ void AHomeDesignItem::CreateFixture()
     if (Light && Light->TryGetArrayField(TEXT("aim"), Values) && Values->Num() == 3)
         Aim = FVector((*Values)[0]->AsNumber(), (*Values)[2]->AsNumber(), (*Values)[1]->AsNumber()).GetSafeNormal();
     if (Kind == TEXT("lightstrip")) Aim = FVector(0, 0, Doc::Boolean(Data, TEXT("Uplight"), true) ? 1 : -1);
-    Source->SetRelativeLocation(Position);
-    Source->SetRelativeRotation(Aim.Rotation());
-    Source->SetCastShadows(Doc::Boolean(Data, TEXT("CastShadows"), true));
-    if (auto* Local = Cast<ULocalLightComponent>(Source))
-    {
-        Local->SetIntensityUnits(ELightUnits::Lumens);
-        Local->SetAttenuationRadius(Doc::Number(Light, TEXT("range_m"), Doc::Number(Data, TEXT("LightRange"), 5)) * 100);
-    }
-    if (auto* Spot = Cast<USpotLightComponent>(Source)) Spot->SetOuterConeAngle(Doc::Number(Light, TEXT("spot_angle_degrees"), 55));
-    if (auto* Rect = Cast<URectLightComponent>(Source)) { Rect->SetSourceWidth(Size.X); Rect->SetSourceHeight(FMath::Max(2.f, static_cast<float>(Size.Y))); }
+    // Older saves embed the LED position plus a 20 cm offset outside the housing.
+    // The downward outlet lies between the back plate and curved lip, at
+    // -52.1 .. -33.1 mm on the 110.201 mm deep profile. Scale with the mesh.
+    const bool bDownChannel = bLine && Doc::String(Data, TEXT("ModelId")) == TEXT("homeform-lounge/light-channel-down-corner-100");
     // The project stores brightness as energy; the original app shows it as 800 lm per unit.
     Lumens = Data->HasTypedField<EJson::Number>(TEXT("Brightness")) ? Doc::Number(Data, TEXT("Brightness")) * 800 : Doc::Number(Light, TEXT("lumens"), 1000);
     // Only built-in strips expose lm/m. A catalogue line fixture uses total lm.
     if (Kind == TEXT("lightstrip"))
         Lumens = Doc::Number(Data, TEXT("StripLumensPerMeter"), 800) * Size.X / 100 * Doc::Number(Data, TEXT("StripDimmer"), 1);
-    Source->RegisterComponent(); AddInstanceComponent(Source); Sources.Add(Source);
+    const double RangeCm = Doc::Number(Light, TEXT("range_m"), Doc::Number(Data, TEXT("LightRange"), 5)) * 100;
+    // Keep neighboring emitters overlapping at short throws and bound the cost of long runs.
+    const double Step = FMath::Clamp(RangeCm / 3., 10., 30.);
+    const int32 Count = !bDownChannel ? 1 : bIndividual ? FMath::Max(1, FMath::RoundToInt(Size.X * .6))
+        : FMath::Clamp(FMath::CeilToInt(Size.X / Step), 1, 24);
+    const double Pitch = Size.X / Count;
+    const double Aperture = bDownChannel ? Size.Y * (18.0 / 110.201) : FMath::Max(2., Size.Y);
+    for (int32 Index = 0; Index < Count; ++Index)
+    {
+        auto* Source = bLine ? static_cast<ULightComponent*>(NewObject<URectLightComponent>(this))
+            : bOmni ? static_cast<ULightComponent*>(NewObject<UPointLightComponent>(this)) : static_cast<ULightComponent*>(NewObject<USpotLightComponent>(this));
+        Source->SetupAttachment(GetRootComponent());
+        Source->SetMobility(EComponentMobility::Movable);
+        if (bDownChannel)
+        {
+            Position = FVector((Index + .5) * Pitch - Size.X * .5, -Size.Y * (42.6 / 110.201), -.2);
+            // Keep the rectangle's width along the channel even when pointing straight down.
+            Source->SetRelativeRotation(FRotationMatrix::MakeFromXY(-FVector::UpVector, FVector::ForwardVector).Rotator());
+        }
+        else Source->SetRelativeRotation(Aim.Rotation());
+        Source->SetRelativeLocation(Position);
+        Source->SetCastShadows(Doc::Boolean(Data, TEXT("CastShadows"), true));
+        if (auto* Local = Cast<ULocalLightComponent>(Source))
+        {
+            Local->SetIntensityUnits(ELightUnits::Lumens);
+            Local->SetAttenuationRadius(RangeCm);
+        }
+        if (auto* Spot = Cast<USpotLightComponent>(Source)) Spot->SetOuterConeAngle(Doc::Number(Light, TEXT("spot_angle_degrees"), 55));
+        if (auto* Rect = Cast<URectLightComponent>(Source))
+        {
+            Rect->SetSourceWidth(bIndividual ? FMath::Min(.5, Pitch) : Pitch);
+            Rect->SetSourceHeight(bIndividual ? FMath::Min(.5, Aperture) : Aperture);
+        }
+        Source->RegisterComponent(); AddInstanceComponent(Source); Sources.Add(Source);
+    }
     ApplyLightState(true);
 }
-void AHomeDesignItem::ApplyLightState(bool bMasterEnabled)
+void AHomeDesignItem::BuildCurtainLights()
+{
+    const FVector Size = SizeOf(Data);
+    auto MakeLight = [this](FVector Position, FRotator Rotation, float Width, float Height, float Range)
+    {
+        auto* Rect = NewObject<URectLightComponent>(this);
+        Rect->SetupAttachment(GetRootComponent());
+        Rect->SetMobility(EComponentMobility::Movable);
+        Rect->SetRelativeLocationAndRotation(Position, Rotation);
+        Rect->SetIntensityUnits(ELightUnits::Lumens);
+        Rect->SetIntensity(0);
+        Rect->SetUseTemperature(true);
+        Rect->SetTemperature(FMath::Clamp(Doc::Number(Data, TEXT("CurtainKelvin"), 3200), 2000., 6500.));
+        Rect->SetSourceWidth(Width);
+        Rect->SetSourceHeight(Height);
+        Rect->SetAttenuationRadius(Range);
+        Rect->SetCastShadows(true);
+        Rect->RegisterComponent();
+        AddInstanceComponent(Rect);
+        return Rect;
+    };
+    // Local +Y faces into the room. Keep the backlight just behind the deepest fold.
+    CurtainBack = MakeLight(FVector(0, -Size.Y * .5 - .3, Size.Z * .43), FRotator(0, 90, 0),
+        Size.X * .958, Size.Z * .815, FMath::Max(50., FMath::Max(Size.X, Size.Z) * .89));
+}
+
+float AHomeDesignItem::WashFraction() const
+{
+    return FMath::Clamp(Doc::Number(Data, TEXT("CurtainWash"), 10), 0., 100.) / 100.;
+}
+
+void AHomeDesignItem::ApplyCurtainLights(bool bEnabled, bool bHasChannel)
+{
+    if (!CurtainBack) return;
+    CurtainBack->SetIntensity(bEnabled ? FMath::Clamp(Doc::Number(Data, TEXT("CurtainLumens"), 400), 0., 2000.) : 0.);
+    const float Wash = bEnabled && !bHasChannel ? 50.f * WashFraction() : 0.f;
+    if (!CurtainTop && Wash > 0)
+    {
+        const FVector Size = SizeOf(Data);
+        CurtainTop = NewObject<URectLightComponent>(this);
+        CurtainTop->SetupAttachment(GetRootComponent());
+        CurtainTop->SetMobility(EComponentMobility::Movable);
+        CurtainTop->SetRelativeLocation(FVector(0, Size.Y * .5 + 4., Size.Z * .96));
+        CurtainTop->SetRelativeRotation(FRotationMatrix::MakeFromXY(-FVector::UpVector, FVector::ForwardVector).Rotator());
+        CurtainTop->SetIntensityUnits(ELightUnits::Lumens);
+        CurtainTop->SetSourceWidth(Size.X * .9);
+        CurtainTop->SetSourceHeight(1.8f);
+        CurtainTop->SetUseTemperature(true);
+        CurtainTop->SetTemperature(CurtainBack->Temperature);
+        CurtainTop->SetAttenuationRadius(FMath::Max(50., Size.X * .85));
+        CurtainTop->SetCastShadows(true);
+        CurtainTop->RegisterComponent();
+        AddInstanceComponent(CurtainTop);
+    }
+    if (CurtainTop) CurtainTop->SetIntensity(Wash);
+}
+
+void AHomeDesignItem::ApplyLightState(bool bMasterEnabled, float OutputScale)
 {
     const bool bEnabled = bMasterEnabled && Doc::Boolean(Data, TEXT("LightEnabled"), true);
     const TSharedPtr<FJsonObject>* Definition;
@@ -361,7 +462,7 @@ void AHomeDesignItem::ApplyLightState(bool bMasterEnabled)
     const float Temperature = Doc::Number(Data, TEXT("ColorTemperatureKelvin"), Doc::Number(Light, TEXT("color_temperature_kelvin"), 3000));
     for (ULightComponent* Source : Sources)
     {
-        Source->SetIntensity(bEnabled ? Lumens : 0);
+        Source->SetIntensity(bEnabled ? Lumens * OutputScale / Sources.Num() : 0);
         Source->SetUseTemperature(true); Source->SetTemperature(Temperature);
     }
     if (Sources.IsEmpty()) return;
@@ -372,13 +473,13 @@ void AHomeDesignItem::ApplyLightState(bool bMasterEnabled)
         {
             auto* Material = Cast<UMaterialInstanceDynamic>(Component->GetMaterial(Slot));
             if (!Material) Material = Component->CreateAndSetMaterialInstanceDynamic(Slot);
-            if (Material) Material->SetScalarParameterValue(TEXT("LightOn"), bEnabled ? Glow : 0);
+            if (Material) Material->SetScalarParameterValue(TEXT("LightOn"), bEnabled ? Glow * OutputScale : 0);
         }
 }
 bool AHomeDesignItem::LightPosition(FVector& Out) const
 {
     if (Sources.IsEmpty() || !Sources[0]) return false;
-    Out = Sources[0]->GetComponentLocation();
+    Out = (Sources[0]->GetComponentLocation() + Sources.Last()->GetComponentLocation()) * .5;
     return true;
 }
 void AHomeDesignItem::SetCeilingsVisible(bool bVisible)
@@ -470,6 +571,14 @@ void AHomeDesignItem::ApplyFurnitureFinishes(const AHomeformWorld& Scene)
         for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
         {
             const int32 Index = SourceMaterialIndex(Slots[Slot], Slot);
+            // Keep the imported fabric at its native transmission, including on first activation.
+            if (CurtainBack && CurtainMaterial && (Index == 0 || Index == 1) && Doc::Number(Data, TEXT("CurtainTransmission"), 19) != 19.)
+            {
+                auto* Fabric = Component->CreateDynamicMaterialInstance(Slot, CurtainMaterial);
+                const double Transmission = FMath::Clamp(Doc::Number(Data, TEXT("CurtainTransmission"), 19), 0., 100.) / 100.;
+                // The doubled hem transmits less than the main fabric (6% vs 19%).
+                if (Fabric) Fabric->SetScalarParameterValue(TEXT("Opacity"), 1. - Transmission * (Index == 1 ? 6. / 19. : 1.));
+            }
             Bind(Component, Slot, FString::Printf(TEXT("mat_%d"), Index), FurnitureLabel(Id, Index));
         }
         return;

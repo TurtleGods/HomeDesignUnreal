@@ -16,6 +16,7 @@ public:
     SLATE_BEGIN_ARGS(SHomeformPanel) {}
     SLATE_END_ARGS()
     void Construct(const FArguments& Arguments, AB09Walker* InOwner);
+    bool TestMaterialLibrary(int32 Step);
     virtual void Tick(const FGeometry& Geometry, const double Time, const float DeltaTime) override;
     virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Elements,
         int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override;
@@ -52,6 +53,12 @@ private:
     FString InspectorKey;
     static FString InspectorState(const AB09Walker& Walker);
     void RebuildInspector();
+    TSharedPtr<class SBox> MaterialHost;
+    FString MaterialTarget, MaterialSelection;
+    TWeakPtr<FJsonObject> MaterialProject;
+    int32 MaterialRevision = -1;
+    void OpenMaterials(const FString& Title, const FString& Path);
+    void CloseMaterials();
     TSharedRef<SWidget> TextRow(const FString& Label, const FString& Name, const FString& Hint = FString());
     TSharedRef<SWidget> FlagRow(const FString& Label, const FString& Name, bool bDefault = false);
     TSharedRef<SWidget> Button(const FString& Label, TFunction<void(AB09Walker&)> Action);

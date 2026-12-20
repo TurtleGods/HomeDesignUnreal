@@ -395,6 +395,9 @@ void SHomeformPanel::Tick(const FGeometry& Geometry, const double Time, const fl
         else if (HeldStep != 0 && Time >= HeldNext) StepHeld(.08);
     }
     PumpPreviews();
+    if (!MaterialTarget.IsEmpty() && (!Walker->bDesign || Walker->SelectedId() != MaterialSelection
+        || MaterialProject.Pin() != Walker->World->Document.Root || MaterialRevision != Walker->World->CatalogRevision))
+        CloseMaterials();
     const FString Key = InspectorState(*Walker) + TEXT("|") + FString::FromInt(Walker->World->CatalogRevision);
     if (Key != InspectorKey) { InspectorKey = Key; RebuildInspector(); }
     if (LeftTab != 0)
@@ -728,6 +731,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
     ];
     PhotoControls->AddSlot().AutoHeight().Padding(0, 2) [ Button([](AB09Walker& W) { return FString(W.bLevelPhoto ? TEXT("垂直校正 · 開") : TEXT("垂直校正 · 關")); }, [](AB09Walker& W) { W.ChangePhotoSetting(7, 1); }) ];
     PhotoControls->AddSlot().AutoHeight().Padding(0, 2) [ Button(TEXT("重設鏡頭與色調"), [](AB09Walker& W) { W.ChangePhotoSetting(8, 1); }) ];
+    PhotoControls->AddSlot().AutoHeight().Padding(0, 2) [ Button([](AB09Walker& W) { return FString(W.bPhotoLED ? TEXT("下照燈槽 · 逐顆 LED 60 顆/m") : TEXT("下照燈槽 · 分段照明")); }, [](AB09Walker& W) { W.TogglePhotoLED(); }) ];
     PhotoControls->AddSlot().AutoHeight().Padding(0, 10, 0, 2) [ Button(TEXT("輸出 PNG  ·  空白鍵"), [](AB09Walker& W) { W.ShootPhoto(); }) ];
     PhotoControls->AddSlot().AutoHeight().Padding(0, 2) [ Button(TEXT("開啟照片資料夾"), [](AB09Walker& W) { W.OpenPhotos(); }) ];
     // Every offered update gets a row; the list scrolls when it is long.
@@ -859,6 +863,14 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("回到房間 (Home)"), [](AB09Walker& Walker) { Walker.ResetRoomView(); }) ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("檢查更新"), [](AB09Walker& Walker) { Walker.OpenUpdates(); }) ]
                 ]
+            ]
+        ]
+        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Fill).Padding(8, 62, 322, 36)
+        [
+            SNew(SBox).WidthOverride(398).Visibility_Lambda([this](){ return MaterialTarget.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible; })
+            [
+                SNew(SHomeformPanelBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f,.035f,.045f,.99f)).Padding(12)
+                [ SAssignNew(MaterialHost,SBox) ]
             ]
         ]
         + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 12, 0, 0)

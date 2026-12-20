@@ -57,6 +57,7 @@ public:
     static const TCHAR* ShellId() { return TEXT("__room"); }
     void Sync();
     void SyncItem(const FString& Id);
+    bool SetPhotoEmitters(bool bEnabled);
     void ApplyLights();
     void SetCeilingsVisible(bool bVisible);
 

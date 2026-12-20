@@ -6,6 +6,7 @@
 
 class UStaticMeshComponent;
 class ULightComponent;
+class URectLightComponent;
 class UStaticMesh;
 class USceneComponent;
 
@@ -50,7 +51,12 @@ public:
     static FLinearColor ColorOf(const TSharedPtr<FJsonObject>& Item);
     void BuildParts(const TSharedPtr<FJsonObject>& Item, const TArray<FHomeformPart>& Parts, const FVector& SourceSize);
     void ApplyTransform();
-    void ApplyLightState(bool bMasterEnabled);
+    int32 PhotoEmitterCount() const;
+    void SetPhotoEmitters(bool bEnabled);
+    void ApplyLightState(bool bMasterEnabled, float OutputScale = 1.f);
+    bool HasCurtainGlow() const { return CurtainBack != nullptr; }
+    float WashFraction() const;
+    void ApplyCurtainLights(bool bEnabled, bool bHasChannel);
     void SetCeilingsVisible(bool bVisible);
     void SetSelected(bool bSelected);
     bool CanSit() const;
@@ -65,8 +71,12 @@ public:
     static FVector PositionOf(const TSharedPtr<FJsonObject>& Item);
 private:
     UPROPERTY() TObjectPtr<UStaticMesh> FallbackMesh;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> CurtainMaterial;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Geometry;
     UPROPERTY() TArray<TObjectPtr<ULightComponent>> Sources;
+    UPROPERTY() TObjectPtr<URectLightComponent> CurtainBack;
+    UPROPERTY() TObjectPtr<URectLightComponent> CurtainTop;
+    void BuildCurtainLights();
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> SwimRoots;
     TSharedPtr<FJsonObject> Properties;
     float SwimTime = 0;
@@ -75,6 +85,6 @@ private:
     double SourceHeight = 0;
     void ClearGeometry();
     void AddPart(const FHomeformPart& Part, const FVector& Scale);
-    void CreateFixture();
+    void CreateFixture(bool bIndividual = false);
     void BuildAquarium(const FVector& Size);
 };

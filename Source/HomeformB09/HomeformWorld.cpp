@@ -223,6 +223,14 @@ void AHomeformWorld::LoadSurfaces(const FString& Filename, const FString& PackKe
         if (!Entry) continue;
         FHomeformSurface Surface;
         Surface.Key = D::String(Entry, TEXT("Key")); Surface.Name = D::String(Entry, TEXT("Name"));
+        Surface.PackName = PackKey.IsEmpty() ? D::String(Entry,TEXT("Pack")) : D::String(Object,TEXT("Name"));
+        Surface.Category = D::String(Entry,TEXT("Category"));
+        Surface.Tone = D::String(Entry,TEXT("Tone"));
+        Surface.Keywords = D::String(Entry,TEXT("Keywords"));
+        const TArray<TSharedPtr<FJsonValue>>* SurfaceTags;
+        if (Entry->TryGetArrayField(TEXT("Tags"), SurfaceTags))
+            for (const auto& Tag : *SurfaceTags)
+                if (Tag && Tag->Type == EJson::String) Surface.Keywords += TEXT(" ") + Tag->AsString();
         Surface.Color = D::String(Entry, TEXT("Color")); Surface.Normal = D::String(Entry, TEXT("Normal")); Surface.Roughness = D::String(Entry, TEXT("Roughness"));
         if (!PackKey.IsEmpty())
         {
@@ -616,7 +624,11 @@ void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonO
 void AHomeformWorld::SyncItem(const FString& Id)
 {
     if (const auto Item = Document.Find(Id)) SyncObject(Item, true);
-    if (auto* Actor = FindActor(Id)) Actor->ApplyLightState(!bDrawing && MasterLights());
+    if (auto* Actor = FindActor(Id))
+    {
+        if (Actor->HasCurtainGlow() || Actor->HasLight()) ApplyLights();
+        else Actor->ApplyLightState(!bDrawing && MasterLights());
+    }
 }
 
 void AHomeformWorld::Sync()
@@ -640,10 +652,51 @@ void AHomeformWorld::Sync()
     ApplyLights();
 }
 
+bool AHomeformWorld::SetPhotoEmitters(bool bEnabled)
+{
+    int32 Remaining = 256;
+    if (bEnabled)
+        for (const auto& Pair : Actors)
+            if (Pair.Value && (Remaining -= Pair.Value->PhotoEmitterCount()) < 0) return false;
+    for (const auto& Pair : Actors)
+        if (Pair.Value) Pair.Value->SetPhotoEmitters(bEnabled);
+    ApplyLights();
+    return true;
+}
+
 void AHomeformWorld::ApplyLights()
 {
     const bool bMaster = !bDrawing && MasterLights();
-    for (const auto& Pair : Actors) if (Pair.Value) Pair.Value->ApplyLightState(bMaster);
+    // Match in curtain-local centimetres. Never edit the saved channel brightness.
+    TMap<AHomeDesignItem*, float> Wash;
+    for (const auto& Pair : Actors)
+    {
+        auto* Cloth = Pair.Value.Get();
+        if (!Cloth || !Cloth->HasCurtainGlow()) continue;
+        const FVector Size = AHomeDesignItem::SizeOf(Cloth->Data);
+        AHomeDesignItem* Nearest = nullptr;
+        double Best = TNumericLimits<double>::Max();
+        for (const auto& Candidate : Actors)
+        {
+            auto* Lamp = Candidate.Value.Get();
+            if (!Lamp || !Lamp->HasLight() || FHomeformDocument::String(Lamp->Data, TEXT("ModelId")) != TEXT("homeform-lounge/light-channel-down-corner-100")) continue;
+            if (FMath::Abs(Cloth->Facing().Dot(Lamp->Facing())) < .96) continue;
+            const FVector P = Cloth->GetActorTransform().InverseTransformPosition(Lamp->GetActorLocation());
+            if (FMath::Abs(P.X) > Size.X * .5 || P.Y < 0 || P.Y > Size.Y * .5 + 25.
+                || P.Z < Size.Z - FMath::Min(45., Size.Z * .25) || P.Z > Size.Z + 15.) continue;
+            const double Score = FVector::DistSquared(P, FVector(0, Size.Y * .5, Size.Z));
+            if (Score < Best) { Best = Score; Nearest = Lamp; }
+        }
+        Cloth->ApplyCurtainLights(bMaster, Nearest != nullptr);
+        if (Nearest)
+        {
+            float& Scale = Wash.FindOrAdd(Nearest, 1.f);
+            Scale = FMath::Min(Scale, Cloth->WashFraction());
+        }
+    }
+    for (const auto& Pair : Actors)
+        if (auto* Actor = Pair.Value.Get())
+            if (Actor->HasLight()) Actor->ApplyLightState(bMaster, Wash.FindRef(Actor, 1.f));
 }
 
 void AHomeformWorld::SetCeilingsVisible(bool bVisible)

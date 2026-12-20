@@ -7,26 +7,10 @@
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
-#include "Widgets/Input/SComboButton.h"
-#include "Widgets/Images/SImage.h"
-#include "Brushes/SlateDynamicImageBrush.h"
-#include "Misc/FileHelper.h"
-#include "Widgets/Layout/SScrollBox.h"
 
 namespace
 {
 using D = FHomeformDocument;
-TSharedPtr<FSlateDynamicImageBrush> Swatch(const FString& File)
-{
-    if (File.IsEmpty() || File.StartsWith(TEXT("/Game/"))) return nullptr;
-    static TMap<FString, TWeakPtr<FSlateDynamicImageBrush>> Brushes;
-    if (auto Existing = Brushes.FindRef(File).Pin()) return Existing;
-    TArray<uint8> Pixels;
-    if (!FFileHelper::LoadFileToArray(Pixels, *(File + TEXT(".thumb")), FILEREAD_Silent) || Pixels.Num() != 64 * 64 * 4) return nullptr;
-    auto Brush = FSlateDynamicImageBrush::CreateWithImageData(FName(*File), FVector2D(64, 64), Pixels);
-    Brushes.Add(File, Brush);
-    return Brush;
-}
 bool IsOpening(const FString& Kind) { return Kind == TEXT("doorway") || Kind == TEXT("windowwall") || Kind == TEXT("slidingdoor"); }
 }
 
@@ -94,27 +78,7 @@ void SHomeformPanel::RebuildInspector()
     // 材質: the finish, then how large one repeat is and which way it runs.
     auto Finish = [&](const FString& Title, const FString& Path)
     {
-        TSharedRef<SScrollBox> Choices = SNew(SScrollBox);
-        TSharedRef<SComboButton> Picker = SNew(SComboButton)
-            .ButtonContent()[ Caption(Title + TEXT("：") + Walker->SurfaceLabel(Path)) ]
-            .MenuContent()[ SNew(SBox).WidthOverride(270).MaxDesiredHeight(360)[ Choices ] ];
-        const TWeakPtr<SComboButton> WeakPicker = Picker;
-        auto Option = [&](const FString& Label, const FString& Key, const FString& File)
-        {
-            auto Line = SNew(SHorizontalBox);
-            if (auto Brush = Swatch(File))
-                Line->AddSlot().AutoWidth().Padding(0, 0, 6, 0)[ SNew(SBox).WidthOverride(42).HeightOverride(42)
-                    [ SNew(SImage).Image_Lambda([Brush]() -> const FSlateBrush* { return Brush.Get(); }) ] ];
-            Choices->AddSlot().Padding(1)[ Line ];
-            Line->AddSlot().FillWidth(1)[ Button(Label, [WeakPicker, Path, Key](AB09Walker& Target)
-            {
-                if (auto Menu = WeakPicker.Pin()) Menu->SetIsOpen(false);
-                Target.ChooseSurface(Path, Key);
-            }) ];
-        };
-        Option(Path.StartsWith(TEXT("PartFinishes.")) ? TEXT("還原原始材質") : TEXT("純色"), FString(), FString());
-        for (const auto& FinishItem : Walker->World->Surfaces) Option(FinishItem.Name, FinishItem.Key, FinishItem.Color);
-        Row(Picker);
+        Row(Button(Title + TEXT("：") + Walker->SurfaceLabel(Path), [this,Title,Path](AB09Walker&){ OpenMaterials(Title,Path); }));
         if (Walker->SelectedText(Path + TEXT(".Material")).IsEmpty()) return;
         Row(Field(TEXT("紋理寬"), Path + TEXT(".Width"), TEXT("cm")));
         Row(Field(TEXT("紋理長／高"), Path + TEXT(".Height"), TEXT("cm")));
@@ -241,6 +205,17 @@ void SHomeformPanel::RebuildInspector()
             Row(Field(TEXT("開啟程度"), TEXT("SlideAmount"), TEXT("%")));
             Row(Pair(Button(TEXT("關上"), [](AB09Walker& Target) { Target.SetSelectedValue(TEXT("SlideAmount"), 0); }), Button(TEXT("全開"), [](AB09Walker& Target) { Target.SetSelectedValue(TEXT("SlideAmount"), 100); })));
         }
+    }
+    if (D::String(Item, TEXT("ModelId")) == TEXT("homeform-lounge/ivory-wave-curtain-275"))
+    {
+        Head(TEXT("窗簾發亮"));
+        Row(FlagRow(TEXT("啟用窗簾發亮"), TEXT("CurtainGlow")));
+        Row(Field(TEXT("背光亮度"), TEXT("CurtainLumens"), TEXT("lm")));
+        Row(Field(TEXT("背光色溫"), TEXT("CurtainKelvin"), TEXT("K")));
+        Row(Field(TEXT("上緣洗光"), TEXT("CurtainWash"), TEXT("%")));
+        Row(Field(TEXT("紗布透光程度"), TEXT("CurtainTransmission"), TEXT("%")));
+        Row(Caption(TEXT("洗光依鄰近下照燈槽的亮度調整")));
+        Row(Caption(TEXT("無燈槽時，100% 為 50 lm")));
     }
     if (Walker->SelectedHasLight() || Kind == TEXT("light") || Kind == TEXT("lightstrip"))
     {

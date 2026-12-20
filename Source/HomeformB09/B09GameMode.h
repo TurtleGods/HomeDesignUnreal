@@ -131,6 +131,10 @@ public:
     void ResetFreeWalk();
     bool bPhoto = false, bHidePhotoUI = false, bLevelPhoto = false;
     int32 Lens = 0, Exposure = 0, WhiteK = 0, FocusCm = 0, PhotoSize = 0, PhotoSlot = 1;
+    bool bPhotoLED = false;
+    int32 PriorShadowProjection = 1;
+    void RestorePhotoEmitters();
+    void TogglePhotoLED();
     void TogglePhoto();
     void TogglePhotoUI();
     void ShootPhoto();

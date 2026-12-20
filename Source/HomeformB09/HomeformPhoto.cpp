@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "HighResScreenshot.h"
 #include "HomeformWorld.h"
 #include "UnrealClient.h"
@@ -17,9 +18,43 @@ FString PhotoDirectory() { return FHomeformUpdates::UserRoot() / TEXT("Photos");
 FString SlotKey(int32 Slot) { return FString::Printf(TEXT("PhotoView%d"), Slot); }
 }
 
+void AB09Walker::RestorePhotoEmitters()
+{
+    if (!bPhotoLED) return;
+    if (IsValid(World)) World->SetPhotoEmitters(false);
+    if (auto* Projection = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.OnePassProjection")))
+        Projection->Set(PriorShadowProjection, ECVF_SetByCode);
+    bPhotoLED = false;
+}
+
+void AB09Walker::TogglePhotoLED()
+{
+    if (!bPhoto || !World || Warmup || !PendingPhoto.IsEmpty()) return;
+    if (bPhotoLED)
+    {
+        RestorePhotoEmitters();
+        Notice.Reset();
+        return;
+    }
+    if (!World->SetPhotoEmitters(true))
+    {
+        Notice = TEXT("逐顆 LED 上限為 256 顆，保留分段照明。");
+        return;
+    }
+    // The one-pass shadow mask overflows when dozens of emitters overlap.
+    if (auto* Projection = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.OnePassProjection")))
+    {
+        PriorShadowProjection = Projection->GetInt();
+        Projection->Set(0, ECVF_SetByCode);
+    }
+    bPhotoLED = true;
+    Notice.Reset();
+}
+
 void AB09Walker::TogglePhoto()
 {
     if (!bFreeWalk && !bPhoto) return;
+    RestorePhotoEmitters();
     bPhoto = !bPhoto;
     bHidePhotoUI = false;
     Notice.Reset();

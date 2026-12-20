@@ -1,0 +1,32 @@
+{
+  "id": "black-double-glass-80",
+  "name": "霧黑雙門三層玻璃展示櫃 80 cm",
+  "file": "models/black-double-glass-80.glb",
+  "dimensions_m": [
+    0.8,
+    1.2,
+    0.37
+  ],
+  "properties": {
+    "type": "storage",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User dimensions override drawing overhangs. Panel thicknesses estimated.",
+  "construction": {
+    "front": "+Z",
+    "static_door": true,
+    "doors": 2,
+    "depth_includes_handle": true,
+    "clear_heights_mm": [
+      310,
+      330,
+      340
+    ],
+    "inside_width_mm": 760,
+    "inside_depth_mm": 330,
+    "foot_clearance_mm": 140,
+    "open_bottom": false
+  },
+  "sha256": "32ea42d737a94501d9a1f96189134e600c5903d204e352d25cb8e8eaa76b0061"
+}
