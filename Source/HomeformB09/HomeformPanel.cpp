@@ -417,8 +417,10 @@ void SHomeformPanel::Rebuild()
     if (!Catalog || !Walker || !Walker->World) return;
     AHomeformWorld& World = *Walker->World;
     Catalog->ClearChildren();
+    CatalogFilters->ClearChildren();
     PreviewQueue.Reset();
     Previews.Reset();
+    if (LeftTab == 4) { BuildPacks(World); return; }
     if (LeftTab == 1) { BuildObjects(*Walker); return; }
     if (LeftTab == 2) { BuildLights(*Walker); return; }
     if (LeftTab == 3)
@@ -517,13 +519,14 @@ void SHomeformPanel::Rebuild()
         const FString Kind = Piece.Kind, Name = Piece.Name;
         return Tile(Name, TEXT("加入") + Name, [Kind, Name](AB09Walker& Target) { Target.PlaceBuiltin(Kind, Name); });
     };
-    auto AddTiles = [this](const TArray<TSharedRef<SWidget>>& Tiles)
+    auto AddTiles = [](SVerticalBox& Parent, const TArray<TSharedRef<SWidget>>& Tiles)
     {
         const TSharedRef<SWrapBox> Wrap = SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(4, 4));
         for (const auto& Widget : Tiles) Wrap->AddSlot() [ Widget ];
-        Catalog->AddSlot().AutoHeight().Padding(0, 2, 0, 6) [ Wrap ];
+        Parent.AddSlot().AutoHeight().Padding(0, 2, 0, 6) [ Wrap ];
     };
     auto Heading = [this](const FString& Title) { Catalog->AddSlot().AutoHeight().Padding(0, 8, 0, 2) [ Caption(Title) ]; };
+    auto FilterHeading = [this](const FString& Title) { CatalogFilters->AddSlot().AutoHeight().Padding(0, 8, 0, 2) [ Caption(Title) ]; };
     auto Choices = [&](const TArray<FString>& Options, bool bRooms)
     {
         TArray<TSharedRef<SWidget>> Buttons;
@@ -542,9 +545,9 @@ void SHomeformPanel::Rebuild()
                 [ SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(Active ? PanelBack : PanelInk)
                     .Text(FText::FromString(Option.IsEmpty() ? TEXT("全部") : Option)) ]);
         }
-        AddTiles(Buttons);
+        AddTiles(*CatalogFilters, Buttons);
     };
-    Heading(TEXT("區域"));
+    FilterHeading(TEXT("區域"));
     Choices({TEXT(""),TEXT("客廳"),TEXT("餐廳"),TEXT("主臥室"),TEXT("書房"),TEXT("廚房"),TEXT("玄關"),TEXT("陽台")},true);
     TArray<FString> Kinds = {TEXT("")};
     TArray<const FHomeformCatalogEntry*> Results;
@@ -572,7 +575,7 @@ void SHomeformPanel::Rebuild()
     };
     for (const auto& Piece : Furniture) if (Accept(Piece.Name,Piece.Kind,Piece.Kind)) Basic.Add(PieceTile(Piece));
     if (!Kinds.Contains(KindFilter)) { KindFilter.Reset(); bStale=true; }
-    Heading(TEXT("家具別"));
+    FilterHeading(TEXT("家具別"));
     Choices(Kinds,false);
     constexpr int32 PageSize=8;
     const int32 Pages=FMath::Max(1,FMath::DivideAndRoundUp(Results.Num(),PageSize));
@@ -611,26 +614,31 @@ void SHomeformPanel::Rebuild()
                     + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Note(Size) ]
                 ] ]);
     }
-    if (!Cards.IsEmpty()) AddTiles(Cards);
+    if (!Cards.IsEmpty()) AddTiles(*Catalog, Cards);
     if (Pages>1) Pager();
 
-    if (!Basic.IsEmpty()) { Heading(TEXT("基本元件")); AddTiles(Basic); }
+    if (!Basic.IsEmpty()) { Heading(TEXT("基本元件")); AddTiles(*Catalog, Basic); }
     bool HasResults = !Cards.IsEmpty() || !Basic.IsEmpty();
     if (RoomFilter.IsEmpty() && KindFilter.IsEmpty())
     {
         TArray<TSharedRef<SWidget>> Tools;
         const FPiece Structure[] = {{TEXT("floorzone"),TEXT("地板區域")},{TEXT("ceilingpanel"),TEXT("天花板")},{TEXT("wall"),TEXT("牆")},{TEXT("column"),TEXT("柱子")},{TEXT("beam"),TEXT("橫樑")},{TEXT("doorway"),TEXT("門")},{TEXT("slidingdoor"),TEXT("拉門")},{TEXT("windowwall"),TEXT("窗")},{TEXT("person"),TEXT("人物 170 cm")}};
         for (const auto& Piece : Structure) if (Matches(Piece.Name)) Tools.Add(PieceTile(Piece));
-        if (!Tools.IsEmpty()) { HasResults=true; Heading(TEXT("結構與人物")); AddTiles(Tools); }
+        if (!Tools.IsEmpty()) { HasResults=true; Heading(TEXT("結構與人物")); AddTiles(*Catalog, Tools); }
     }
 
     if (!HasResults) Catalog->AddSlot().AutoHeight()[ Note(TEXT("沒有符合的家具，請更換篩選條件。")) ];
+}
+
+void SHomeformPanel::BuildPacks(AHomeformWorld& World)
+{
+    auto Heading = [this](const FString& Title) { Catalog->AddSlot().AutoHeight().Padding(0, 8, 0, 2) [ Caption(Title) ]; };
     Heading(TEXT("已安裝的物件套件"));
     const TArray<FHomeformPack> Installed = World.Packs.Latest();
     // The application ships with no furniture; this is where a new user finds it.
     if (Installed.IsEmpty())
     {
-        Catalog->AddSlot().AutoHeight().Padding(0, 2) [ Note(TEXT("還沒有安裝套件。家具套件需要另外下載，安裝後會出現在上面的分類中。")) ];
+        Catalog->AddSlot().AutoHeight().Padding(0, 2) [ Note(TEXT("還沒有安裝套件。家具套件需要另外下載，安裝後會出現在目錄的分類中。")) ];
         Catalog->AddSlot().AutoHeight().Padding(0, 2) [ Button(TEXT("下載家具套件…"), [](AB09Walker& Target) { Target.OpenUpdates(); }) ];
     }
     for (const FHomeformPack& Pack : Installed)
@@ -784,11 +792,17 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ Button([this](AB09Walker&) { return FString(LeftTab == 3 ? TEXT("● 環境") : TEXT("環境")); }, [this](AB09Walker&) { LeftTab = 3; bStale = true; }) ]
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 6)
-                    [ SNew(SEditableTextBox).Visibility_Lambda([this]{ return LeftTab == 3 ? EVisibility::Collapsed : EVisibility::Visible; }).Font(PanelFont()).HintText(FText::FromString(TEXT("搜尋名稱、區域或家具別，例如 客廳 桌子"))).OnTextChanged(this, &SHomeformPanel::Filter) ]
+                    [ SNew(SEditableTextBox).Visibility_Lambda([this]{ return LeftTab >= 3 ? EVisibility::Collapsed : EVisibility::Visible; }).Font(PanelFont()).HintText(FText::FromString(TEXT("搜尋名稱、區域或家具別，例如 客廳 桌子"))).OnTextChanged(this, &SHomeformPanel::Filter) ]
+                    + SVerticalBox::Slot().AutoHeight() [ SAssignNew(CatalogFilters, SVerticalBox) ]
                     + SVerticalBox::Slot().FillHeight(1)
                     [ SAssignNew(CatalogScroll,SScrollBox) + SScrollBox::Slot() [ SAssignNew(Catalog, SVerticalBox) ] ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)
-                    [ Note(TEXT("點選物件後移動滑鼠，左鍵放下，右鍵取消。")) ]
+                    [ SNew(SBox).Visibility_Lambda([this]{ return LeftTab == 4 ? EVisibility::Collapsed : EVisibility::Visible; })
+                        [ Note(TEXT("點選物件後移動滑鼠，左鍵放下，右鍵取消。")) ] ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    [ SNew(SBox).Visibility_Lambda([this]{ return LeftTab == 0 || LeftTab == 4 ? EVisibility::Visible : EVisibility::Collapsed; })
+                        [ Button([this](AB09Walker&){ return FString(LeftTab == 4 ? TEXT("返回目錄") : TEXT("安裝與管理套件")); },
+                            [this](AB09Walker&){ LeftTab = LeftTab == 4 ? 0 : 4; bStale = true; CatalogScroll->ScrollToStart(); }) ] ]
                 ]
             ]
         ]

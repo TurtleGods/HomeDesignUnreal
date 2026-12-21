@@ -5,6 +5,7 @@
 #include "HomeformDocument.h"
 
 class AB09Walker;
+class AHomeformWorld;
 class SVerticalBox;
 
 // The interface over the scene: view tabs, the catalogue by category and the
@@ -23,6 +24,8 @@ public:
 private:
     TWeakObjectPtr<AB09Walker> Owner;
     TSharedPtr<SVerticalBox> Catalog;
+    TSharedPtr<SVerticalBox> CatalogFilters;
+    void BuildPacks(AHomeformWorld& World);
     FString Query, RoomFilter, KindFilter;
     int32 CatalogPage = 0;
     TSharedPtr<class SScrollBox> CatalogScroll;
