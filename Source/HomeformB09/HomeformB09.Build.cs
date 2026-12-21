@@ -5,6 +5,8 @@ public class HomeformB09 : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "Json", "JsonUtilities", "Slate", "SlateCore", "MeshDescription", "StaticMeshDescription", "ImageWrapper", "HTTP", "EngineSettings" });
-        if (Target.Platform == UnrealTargetPlatform.Win64) PublicSystemLibraries.Add("comdlg32.lib");
+        PrivateDependencyModuleNames.Add("Sockets");
+        if (Target.Platform == UnrealTargetPlatform.Win64)
+            PublicSystemLibraries.AddRange(new[] { "comdlg32.lib", "bcrypt.lib", "advapi32.lib" });
     }
 }

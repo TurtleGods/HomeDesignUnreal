@@ -862,6 +862,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("回到房間 (Home)"), [](AB09Walker& Walker) { Walker.ResetRoomView(); }) ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("檢查更新"), [](AB09Walker& Walker) { Walker.OpenUpdates(); }) ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("登出並離開"), [](AB09Walker& Walker) { Walker.RequestProject(TEXT("logout")); }) ]
                 ]
             ]
         ]

@@ -245,6 +245,10 @@ private:
     UPROPERTY() TObjectPtr<ADirectionalLight> DesignFill;
     UPROPERTY() TObjectPtr<UPointLightComponent> WalkFill;
     TSharedPtr<SWidget> Panel;
+    TSharedPtr<class FHomeformAuth> Auth;
+    TSharedPtr<SWidget> LoginScreen;
+    void StartWorkspace();
+    void SetLoginVisible(bool bVisible);
     FString Notice;
     FVector Focus = FVector(-156, 300, 0);
     float OrbitYaw = -130, OrbitPitch = -33, OrbitDistance = 1400, PlanSize = 1300;

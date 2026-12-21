@@ -1,5 +1,6 @@
 // Projects on AB09Walker: new rooms, opening, saving under a chosen name, and the room's own measurements.
 #include "B09GameMode.h"
+#include "HomeformAuth.h"
 #include "Dom/JsonObject.h"
 #include "Misc/Guid.h"
 #include "Engine/Engine.h"
@@ -68,6 +69,12 @@ void AB09Walker::ConfirmProject(bool bSave)
 
 void AB09Walker::RunProject(const FString& Action)
 {
+    if (Action == TEXT("logout") && Auth)
+    {
+        bQuitConfirmed = true;
+        Auth->Logout();
+        return;
+    }
     if (Action == TEXT("quit"))
     {
         bQuitConfirmed = true;

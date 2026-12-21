@@ -1,4 +1,5 @@
 #include "B09GameMode.h"
+#include "HomeformAuth.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
@@ -58,6 +59,46 @@ AB09Walker::AB09Walker()
 void AB09Walker::BeginPlay()
 {
     Super::BeginPlay();
+    FHomeformUpdates::AcknowledgeStartup();
+    Auth = MakeShared<FHomeformAuth>();
+    LoginScreen = Auth->Screen();
+    SetLoginVisible(true);
+#if WITH_EDITOR
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformLoginSmoke")))
+    {
+        // Verify the locked screen without touching the operator's saved credential.
+        Auth->ShowPrompt();
+        return;
+    }
+#endif
+    Auth->Start();
+}
+
+void AB09Walker::SetLoginVisible(bool bVisible)
+{
+    if (GEngine && GEngine->GameViewport && LoginScreen)
+    {
+        if (bVisible) GEngine->GameViewport->AddViewportWidgetContent(LoginScreen.ToSharedRef(), 1000);
+        else GEngine->GameViewport->RemoveViewportWidgetContent(LoginScreen.ToSharedRef());
+    }
+    if (auto* PC = Cast<APlayerController>(Controller))
+    {
+        if (bVisible)
+        {
+            DisableInput(PC);
+            PC->SetInputMode(FInputModeUIOnly());
+            PC->bShowMouseCursor = true;
+        }
+        else
+        {
+            EnableInput(PC);
+            PC->SetInputMode(FInputModeGameAndUI());
+        }
+    }
+}
+
+void AB09Walker::StartWorkspace()
+{
     if (auto* PC = Cast<APlayerController>(GetController()))
     {
         PC->SetInputMode(FInputModeGameOnly());
@@ -94,9 +135,6 @@ void AB09Walker::BeginPlay()
     FString Error;
     // Automated runs always start from the shipped project, never from a user's save.
     const bool bWorldReady = World->Initialize(!bSmoke && !bModelSmoke && !bDesignSmoke && !bPackagedSmoke, Error);
-    // An updater that has just installed this version is waiting to hear that it starts. A project that will not
-    // open is reported on screen; it is no reason to throw the new version away.
-    FHomeformUpdates::AcknowledgeStartup();
     if (bWorldReady)
     {
         Notice = FHomeformUpdates::TakeLastResult();
@@ -126,6 +164,10 @@ void AB09Walker::BeginPlay()
 
 void AB09Walker::EndPlay(const EEndPlayReason::Type Reason)
 {
+    if (LoginScreen && GEngine && GEngine->GameViewport)
+        GEngine->GameViewport->RemoveViewportWidgetContent(LoginScreen.ToSharedRef());
+    LoginScreen.Reset();
+    Auth.Reset();
     if (bPhoto) TogglePhoto();
     if (Panel.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Panel.ToSharedRef());
     Panel.Reset();
@@ -135,7 +177,42 @@ void AB09Walker::EndPlay(const EEndPlayReason::Type Reason)
 void AB09Walker::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (!Auth) return;
+    Auth->Tick();
+#if WITH_EDITOR
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformLoginSmoke")))
+    {
+        SmokeElapsed += DeltaSeconds;
+        if (SmokeElapsed > 2 && !SmokeStep)
+        {
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/homeform-login.png"), true, false);
+            ++SmokeStep;
+        }
+        if (SmokeElapsed > 4) FPlatformMisc::RequestExitWithStatus(false, World || Auth->Ready ? 1 : 0);
+        return;
+    }
+#endif
+    if (!Auth->Ready)
+    {
+        if (Panel && Panel->GetVisibility() != EVisibility::Collapsed)
+        {
+            Panel->SetVisibility(EVisibility::Collapsed);
+            SetLoginVisible(true);
+        }
+        return;
+    }
+    if (!World || (Panel && Panel->GetVisibility() == EVisibility::Collapsed))
+    {
+        SetLoginVisible(false);
+        if (!World) StartWorkspace();
+        else Panel->SetVisibility(EVisibility::Visible);
+    }
     TickStart();
+    if (!Auth->Warning.IsEmpty())
+    {
+        Notice = Auth->Warning;
+        Auth->Warning.Reset();
+    }
     if (bDesign) TickDesign(DeltaSeconds); else TickWalk();
     if (bPhoto || !PendingPhoto.IsEmpty()) TickPhoto();
     if (bDesignSmoke) TickDesignSmoke(DeltaSeconds);
@@ -427,7 +504,7 @@ void AB09HUD::DrawHUD()
 {
     Super::DrawHUD();
     const auto* Pawn = Cast<AB09Walker>(GetOwningPawn());
-    if (!Pawn || !Canvas) return;
+    if (!Pawn || !Canvas || !Pawn->World) return;
     if (Pawn->bDesign)
     {
         TArray<FVector> Corners;
