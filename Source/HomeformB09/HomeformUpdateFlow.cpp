@@ -215,14 +215,9 @@ void AB09Walker::TickPackagedSmoke(float DeltaSeconds)
         Check(bOpen && World->BakedTotal() > 0 && World->BakedBound() == World->BakedTotal(), TEXT("the pre-built rooms are bound"));
         Check(bOpen && World->Surfaces.Num() >= 2, TEXT("bundled finishes are listed"));
         Check(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Homeform/People/Standing/SM_Suit170_Standing.SM_Suit170_Standing")) != nullptr, TEXT("the person figure is in the package"));
+        // Packs are downloaded, never shipped: the application must not grow with them.
         const TArray<FHomeformPack> Bundled = bOpen ? World->BundledPacks() : TArray<FHomeformPack>();
-        Check(Bundled.Num() > 0, TEXT("bundled packs are offered"));
-        if (Bundled.Num() > 0)
-        {
-            InspectPack(Bundled[0].Directory); InstallPendingPack();
-            const FHomeformCatalogEntry* First = World->Installed.IsEmpty() ? nullptr : &World->Installed[0];
-            Check(First && !First->MeshPath.IsEmpty() && LoadObject<UStaticMesh>(nullptr, *First->MeshPath), TEXT("a bundled pack installs with its prepared meshes"));
-        }
+        Check(Bundled.IsEmpty(), TEXT("no pack travels with the application"));
         FString Zip;
         if (bOpen && FParse::Value(FCommandLine::Get(), TEXT("HomeformPackZip="), Zip))
         {

@@ -19,17 +19,15 @@ if (!$EngineRoot) {
 $project = Join-Path $root 'HomeformB09.uproject'
 $archive = if ($ArchiveDirectory) { [IO.Path]::GetFullPath((Join-Path $root $ArchiveDirectory)) } else { Join-Path $root 'Saved\Packaged' }
 $bundled = Join-Path $root 'Content\Homeform\Packs'
-# The packs offered inside the application are staged from their published sources.
+# No pack travels with the application. Each one is a release of its own that
+# the user downloads from the update list when they want it, so the application
+# does not grow each time a pack does. A folder left by an older version of this
+# script would be staged, so it is cleared first.
 if (Test-Path -LiteralPath $bundled) { Remove-Item -LiteralPath $bundled -Recurse -Force }
-Copy-Item -LiteralPath (Join-Path $root 'SourceAssets\model-packs') -Destination $bundled -Recurse
-try {
-    if (Test-Path -LiteralPath (Join-Path $archive 'Windows')) { Remove-Item -LiteralPath (Join-Path $archive 'Windows') -Recurse -Force }
-    & (Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat') BuildCookRun "-project=$project" -noP4 -platform=Win64 "-clientconfig=$Configuration" `
-        -build -cook -stage -pak -archive "-archivedirectory=$archive" -utf8output -unattended -ubtargs=-NoHotReloadFromIDE
-    if ($LASTEXITCODE -ne 0) { throw 'Packaging failed. See the UAT log above.' }
-} finally {
-    Remove-Item -LiteralPath $bundled -Recurse -Force -ErrorAction SilentlyContinue
-}
+if (Test-Path -LiteralPath (Join-Path $archive 'Windows')) { Remove-Item -LiteralPath (Join-Path $archive 'Windows') -Recurse -Force }
+& (Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat') BuildCookRun "-project=$project" -noP4 -platform=Win64 "-clientconfig=$Configuration" `
+    -build -cook -stage -pak -archive "-archivedirectory=$archive" -utf8output -unattended -ubtargs=-NoHotReloadFromIDE
+if ($LASTEXITCODE -ne 0) { throw 'Packaging failed. See the UAT log above.' }
 $windows = Join-Path $archive 'Windows'
 if (!(Test-Path -LiteralPath (Join-Path $windows 'HomeformB09.exe'))) { throw "Packaged application not found in $windows." }
 if ($SkipZip) { Write-Output "Packaged: $windows"; return }

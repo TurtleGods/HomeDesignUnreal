@@ -627,7 +627,12 @@ void SHomeformPanel::Rebuild()
     if (!HasResults) Catalog->AddSlot().AutoHeight()[ Note(TEXT("沒有符合的家具，請更換篩選條件。")) ];
     Heading(TEXT("已安裝的物件套件"));
     const TArray<FHomeformPack> Installed = World.Packs.Latest();
-    if (Installed.IsEmpty()) Catalog->AddSlot().AutoHeight().Padding(0, 2) [ Note(TEXT("還沒有安裝套件。安裝後，套件裡的家具會出現在上面的分類中。")) ];
+    // The application ships with no furniture; this is where a new user finds it.
+    if (Installed.IsEmpty())
+    {
+        Catalog->AddSlot().AutoHeight().Padding(0, 2) [ Note(TEXT("還沒有安裝套件。家具套件需要另外下載，安裝後會出現在上面的分類中。")) ];
+        Catalog->AddSlot().AutoHeight().Padding(0, 2) [ Button(TEXT("下載家具套件…"), [](AB09Walker& Target) { Target.OpenUpdates(); }) ];
+    }
     for (const FHomeformPack& Pack : Installed)
     {
         const FString Id = Pack.Id;
