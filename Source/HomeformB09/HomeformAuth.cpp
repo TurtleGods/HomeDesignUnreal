@@ -1,5 +1,8 @@
 #include "HomeformAuth.h"
 #include "HttpModule.h"
+#include "Brushes/SlateImageBrush.h"
+#include "Misc/Paths.h"
+#include "Widgets/Images/SImage.h"
 #include "GenericPlatform/GenericPlatformHttp.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Serialization/JsonSerializer.h"
@@ -351,6 +354,8 @@ void FHomeformAuth::Logout()
 TSharedRef<SWidget> FHomeformAuth::Screen()
 {
     const auto Self = AsShared();
+    static const FSlateVectorImageBrush Logo(
+        FPaths::ProjectContentDir() / TEXT("Homeform/UI/PigeonWhite.svg"), FVector2D(84, 70));
     return SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
         .BorderBackgroundColor(FLinearColor(.016f,.026f,.041f,1))
         .HAlign(HAlign_Center).VAlign(VAlign_Center)
@@ -359,9 +364,12 @@ TSharedRef<SWidget> FHomeformAuth::Screen()
             [
                 SNew(SVerticalBox)
                 + SVerticalBox::Slot().AutoHeight()
+                    .HAlign(HAlign_Center).Padding(0,0,0,20)
+                [ SNew(SImage).Image(&Logo) ]
+                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
                 [ SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold",28)).Text(FText::FromString(TEXT("Homeform Studio"))) ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,16,0,24)
-                [ SNew(STextBlock).AutoWrapText(true).Text_Lambda([Self]{return FText::FromString(Self->Message);}) ]
+                [ SNew(STextBlock).AutoWrapText(true).Justification(ETextJustify::Center).Text_Lambda([Self]{return FText::FromString(Self->Message);}) ]
                 + SVerticalBox::Slot().AutoHeight()
                 [
                     SNew(SButton).HAlign(HAlign_Center).ContentPadding(14)
