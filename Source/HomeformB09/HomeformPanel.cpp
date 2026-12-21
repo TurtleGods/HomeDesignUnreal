@@ -762,7 +762,6 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button(TEXT("開啟"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("open")); }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button(TEXT("儲存"), [](AB09Walker& Walker) { Walker.SaveProject(); }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button(TEXT("另存"), [](AB09Walker& Walker) { Walker.SaveProjectAs(); }) ]
-                        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0) [ Button(TEXT("離開"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("quit")); }) ]
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
                     [
@@ -862,7 +861,9 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("回到房間 (Home)"), [](AB09Walker& Walker) { Walker.ResetRoomView(); }) ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("檢查更新"), [](AB09Walker& Walker) { Walker.OpenUpdates(); }) ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("登出並離開"), [](AB09Walker& Walker) { Walker.RequestProject(TEXT("logout")); }) ]
+                    // Closing keeps the sign-in: the next launch goes straight in. Signing out is the deliberate one.
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("關閉程式"), [](AB09Walker& Walker) { Walker.RequestProject(TEXT("quit")); }) ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("登出並離開"),[](AB09Walker& Walker) { Walker.RequestProject(TEXT("logout")); }) ]
                 ]
             ]
         ]

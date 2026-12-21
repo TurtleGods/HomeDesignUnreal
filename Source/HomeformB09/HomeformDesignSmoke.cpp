@@ -626,6 +626,9 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
     auto& Document = World->Document;
     const int32 Total = World->BakedTotal();
     const TCHAR* SofaModel = TEXT("homeform-lounge/soft-sofa-charcoal-230");
+    // However many models the lounge pack lists today. Read from the pack when it is
+    // inspected, so the pack can grow without this test being told.
+    static int32 LoungeModels = 0;
     switch (DesignStep++)
     {
     case 0:
@@ -651,11 +654,12 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         }
         const FString Lounge = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("SourceAssets/model-packs/lounge"));
         InspectPack(Lounge);
-        Check(bPendingPack && PendingPack.Id == TEXT("homeform-lounge") && PendingPack.Models.Num() == 38
+        LoungeModels = bPendingPack ? PendingPack.Models.Num() : 0;
+        Check(bPendingPack && PendingPack.Id == TEXT("homeform-lounge") && LoungeModels > 0
             && !IFileManager::Get().DirectoryExists(*(World->Packs.Root / TEXT("homeform-lounge"))), TEXT("a pack is checked and shown before anything is written"));
         InstallPendingPack();
         const auto* Sofa = World->FindModel(SofaModel);
-        Check(World->Installed.Num() == 38 && Sofa && !Sofa->MeshPath.IsEmpty(), TEXT("installing the pack offers its 38 models with their prepared meshes"));
+        Check(World->Installed.Num() == LoungeModels && Sofa && !Sofa->MeshPath.IsEmpty(), TEXT("installing the pack offers its models with their prepared meshes"));
         InspectPack(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Config")));
         Check(!bPendingPack, TEXT("a folder without a pack manifest is refused"));
         FString Zip;
@@ -947,7 +951,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         Check(World->Installed.Num() == Offered && RemovalCandidate == TEXT("homeform-lounge"), TEXT("removing a pack asks first"));
         RemovePack(TEXT("homeform-lounge"));
         const auto* Sofa = World->FindActor(SmokeSofa);
-        Check(!World->FindModel(SofaModel) && World->Installed.Num() == Offered - 38, TEXT("a removed pack leaves the catalogue"));
+        Check(!World->FindModel(SofaModel) && World->Installed.Num() == Offered - LoungeModels, TEXT("a removed pack leaves the catalogue"));
         Check(Sofa && !Sofa->bMissingModel, TEXT("furniture already placed keeps its prepared model"));
         break;
     }
