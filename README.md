@@ -216,10 +216,10 @@ $editor = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor
 
 這些是功能與畫面檢查，不是照度校正或效能基準。滑鼠拖曳、檔案對話框等真人操作沒有自動檢查。
 
-### 暖居材質與白狗木框畫
+### 白狗木框畫
 
-在「檢查更新」中分別安裝[暖居材質包](https://github.com/TurtleGods/HomeDesignUnreal/releases/tag/materials-warm-living-v1.0.0)與[白狗木框畫](https://github.com/TurtleGods/HomeDesignUnreal/releases/tag/models-art-v1.0.0)，或從目錄選「安裝物件或材質包…」直接開啟下載的 ZIP。
+在「檢查更新」中安裝[白狗木框畫](https://github.com/TurtleGods/HomeDesignUnreal/releases/tag/models-art-v1.1.0)，或從目錄選「安裝物件或材質包…」直接開啟下載的 ZIP。
 
-- 暖居提供深灰編織布、焦糖橘絨布、天然橡木和暖米色礦物塗料，各含 512 × 512 色彩、法線與粗糙度貼圖。製作方式見 [Warm Living](SourceAssets/warm-living/README.md)。
+- 原本的暖居材質包已拆到種類套件：深灰編織布與焦糖橘絨布在「布料」，天然橡木在「木作」1.2.0，暖米色礦物塗料在「牆面」1.1.0。
 - 白狗掛畫的畫芯為 34.5 × 43.49 cm，連框為 37.5 × 46.49 cm，厚 2.2 cm。框和畫芯可分別換材質。放置時預設底部離地 135 cm，請將背面對齊牆面。模型包含畫芯原圖與木紋，可獨立安裝。
-- 重建掛畫時，先在 Windows 執行 `./Scripts/build_warm_living.ps1` 產生木紋，再執行 `node Scripts/build_poster.cjs SourceAssets/wall-art/white-dog.png`。將 `Saved/Posters/white-dog` 內的 catalog.json 與 models 資料夾一起壓成 ZIP。
+- 重建掛畫時執行 `node Scripts/build_poster.cjs SourceAssets/wall-art/white-dog.png`，木紋取自 `SourceAssets/material-packs/wood/natural-oak`。將 `Saved/Posters/white-dog` 內的 catalog.json 與 models 資料夾一起壓成 ZIP。

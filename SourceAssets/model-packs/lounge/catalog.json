@@ -1,28 +1,9 @@
 {
   "format": "homeform-model-pack-v1",
   "id": "homeform-lounge",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "name": "居家家具套件",
   "models": [
-    {
-      "id": "soft-sofa-charcoal-230",
-      "name": "深灰布面雙人沙發 230 cm",
-      "file": "models/soft-sofa-charcoal-230.glb",
-      "dimensions_m": [
-        2.3,
-        0.77,
-        0.99
-      ],
-      "sha256": "1928591c85aab4092c6f65a368b33cefa475bed40f338a4f30dc3dec0711fe65",
-      "properties": {
-        "type": "sofa",
-        "can_sit": true,
-        "seat_height_ratio": 0.564935064935065,
-        "seat_back_ratio": -0.22222222222222224,
-        "seat_width_ratio": 0.7652173913043478
-      },
-      "accuracy": "visual approximation"
-    },
     {
       "id": "corduroy-swivel-chair-orange-63",
       "name": "橘色絨布後傾休閒椅 63 cm",
@@ -1628,122 +1609,6 @@
         "front_bend_radius_mm": 28
       },
       "sha256": "84978b91694cee1b378e2711c546058064e18d273c80c8903226514b3462b916"
-    },
-    {
-      "id": "oak-hanger-42",
-      "name": "淺橡木空衣架 42 cm",
-      "file": "models/oak-hanger-42.glb",
-      "dimensions_m": [
-        0.42,
-        0.173203,
-        0.047993
-      ],
-      "properties": {
-        "type": "object",
-        "can_sit": false,
-        "can_be_hung": true,
-        "hook_x_ratio": 0,
-        "hook_y_ratio": 0.9769076196697632,
-        "hook_z_ratio": 0
-      },
-      "accuracy": "visual approximation",
-      "construction": {
-        "hanger_width_mm": 420,
-        "style": "empty",
-        "hook_contact_m": [
-          0,
-          0.169203,
-          -0.000002
-        ]
-      },
-      "sha256": "f813b5c8daba9e8a3898b12f06ec8eebc99a9b5bd47854cdf30ee63396d0d97f"
-    },
-    {
-      "id": "oak-hanger-white-tee",
-      "name": "木衣架・白色短袖 T 恤",
-      "file": "models/oak-hanger-white-tee.glb",
-      "dimensions_m": [
-        0.676,
-        0.755975,
-        0.112921
-      ],
-      "properties": {
-        "type": "object",
-        "can_sit": false,
-        "can_be_hung": true,
-        "hook_x_ratio": 0,
-        "hook_y_ratio": 0.9947092706794609,
-        "hook_z_ratio": 0
-      },
-      "accuracy": "visual approximation",
-      "construction": {
-        "hanger_width_mm": 420,
-        "style": "tee",
-        "hook_contact_m": [
-          0,
-          0.751975,
-          0
-        ]
-      },
-      "sha256": "f075d188924cb53176dbba4652d18e25f328f73bf56d08d7600dd2670a03311f"
-    },
-    {
-      "id": "oak-hanger-blue-shirt",
-      "name": "木衣架・淺藍長袖襯衫",
-      "file": "models/oak-hanger-blue-shirt.glb",
-      "dimensions_m": [
-        0.658324,
-        0.805,
-        0.114846
-      ],
-      "properties": {
-        "type": "object",
-        "can_sit": false,
-        "can_be_hung": true,
-        "hook_x_ratio": 0,
-        "hook_y_ratio": 0.9950314768731673,
-        "hook_z_ratio": 0
-      },
-      "accuracy": "visual approximation",
-      "construction": {
-        "hanger_width_mm": 420,
-        "style": "shirt",
-        "hook_contact_m": [
-          0,
-          0.801,
-          -0.000962
-        ]
-      },
-      "sha256": "abc5523bb7c7b0f0b72a7b036a3d764566d8fa81a84183b816311ba7ea0c6d3d"
-    },
-    {
-      "id": "oak-hanger-ivory-knit",
-      "name": "木衣架・米白針織毛衣",
-      "file": "models/oak-hanger-ivory-knit.glb",
-      "dimensions_m": [
-        0.671941,
-        0.728,
-        0.14253
-      ],
-      "properties": {
-        "type": "object",
-        "can_sit": false,
-        "can_be_hung": true,
-        "hook_x_ratio": 0,
-        "hook_y_ratio": 0.994505959758134,
-        "hook_z_ratio": 0
-      },
-      "accuracy": "visual approximation",
-      "construction": {
-        "hanger_width_mm": 420,
-        "style": "knit",
-        "hook_contact_m": [
-          0,
-          0.724,
-          0
-        ]
-      },
-      "sha256": "4649975f796bd73234485f7bc09b907816bcbf3070eba67f4b6c7f2f4ac8962e"
     }
   ]
 }

@@ -1,0 +1,262 @@
+{
+  "Format": "homeform-material-pack-v1",
+  "Id": "homeform-walls",
+  "Version": "1.1.0",
+  "Name": "牆面",
+  "Materials": [
+    {
+      "Id": "clay_plaster",
+      "Name": "牆面 · 黏土灰泥",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "clay_plaster_Color.jpg": "e7ed1892b319d8a1ddb8b95242cc8b9d627bd2a558ec107da174a463f3dbc561",
+        "clay_plaster_Normal.jpg": "126f8d299022ed26fa70e0fa213d2b34db58e1f9aced1ee571902b575dced754",
+        "clay_plaster_Roughness.jpg": "56bb3e5a38f5d58227d53bde1b7423a72169511d491f2c057b5d6be153bef51a"
+      },
+      "Source": "https://polyhaven.com/a/clay_plaster",
+      "Color": "clay_plaster_Color.jpg",
+      "Normal": "clay_plaster_Normal.jpg",
+      "Roughness": "clay_plaster_Roughness.jpg"
+    },
+    {
+      "Id": "grey_plaster",
+      "Name": "牆面 · 灰泥",
+      "DefaultSize": 1.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "grey_plaster_Color.jpg": "2cd3a4fb2723d93da0eccf9b23aced757acabc35f94b0a97fc8986fe7e4242b5",
+        "grey_plaster_Normal.jpg": "8edc6d8b8258f85ed741551f30bfee9807f3fcbfe14678f5c283435c66590e2f",
+        "grey_plaster_Roughness.jpg": "5b67dd0ab5d0236e073c9f138f3f822f1cf2ae51a1046da0637a657aca69511e"
+      },
+      "Source": "https://polyhaven.com/a/grey_plaster",
+      "Color": "grey_plaster_Color.jpg",
+      "Normal": "grey_plaster_Normal.jpg",
+      "Roughness": "grey_plaster_Roughness.jpg"
+    },
+    {
+      "Id": "grey_plaster_02",
+      "Name": "牆面 · 灰泥二號",
+      "DefaultSize": 1.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "grey_plaster_02_Color.jpg": "2094a17962b352299d8e6b01848acf2496deed0c283f96fdb373128334356d8e",
+        "grey_plaster_02_Normal.jpg": "cab8e86d685fd306868b838700ffb02e876ca8d322e6dd7deb5a93e3cdad366c",
+        "grey_plaster_02_Roughness.jpg": "44692abcfa4cb15d18322dc3369751afc733fa8a056200acb7d6b57f0b97cc3b"
+      },
+      "Source": "https://polyhaven.com/a/grey_plaster_02",
+      "Color": "grey_plaster_02_Color.jpg",
+      "Normal": "grey_plaster_02_Normal.jpg",
+      "Roughness": "grey_plaster_02_Roughness.jpg"
+    },
+    {
+      "Id": "grey_plaster_03",
+      "Name": "牆面 · 灰泥三號",
+      "DefaultSize": 1.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "grey_plaster_03_Color.jpg": "5d0fa0b107b1fe6513701d3e2606cce25da4f0f1c4290dc063cd2c8f88196039",
+        "grey_plaster_03_Normal.jpg": "c02be4797ae113e83899981986eefc0b4e6baa64b41a723bd26e639547603ba7",
+        "grey_plaster_03_Roughness.jpg": "03283a3f9f4ae9de7b4040265648126a7562b52e73bc2ed712f965192afd095c"
+      },
+      "Source": "https://polyhaven.com/a/grey_plaster_03",
+      "Color": "grey_plaster_03_Color.jpg",
+      "Normal": "grey_plaster_03_Normal.jpg",
+      "Roughness": "grey_plaster_03_Roughness.jpg"
+    },
+    {
+      "Id": "painted_plaster_wall",
+      "Name": "牆面 · 塗漆牆",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "painted_plaster_wall_Color.jpg": "6fd812ed8dd5be1873c29aeef38ce9bf1fb30a22c6d4b3a12db725e98c26a1be",
+        "painted_plaster_wall_Normal.jpg": "2d601a46ed5ce2af866741c53cafa3cba472620c272e633b6484d4de16a80eb1",
+        "painted_plaster_wall_Roughness.jpg": "35aad595469533cc3b7cc209cc6c7e065d660211f02c867f4492d3b371b1fee1"
+      },
+      "Source": "https://polyhaven.com/a/painted_plaster_wall",
+      "Color": "painted_plaster_wall_Color.jpg",
+      "Normal": "painted_plaster_wall_Normal.jpg",
+      "Roughness": "painted_plaster_wall_Roughness.jpg"
+    },
+    {
+      "Id": "plastered_wall",
+      "Name": "牆面 · 粉刷牆",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "plastered_wall_Color.jpg": "c9f3235d6b28b249dd3c7e6346483f1f6ae11e62b4a81d0397936ff756dfcb1f",
+        "plastered_wall_Normal.jpg": "de20f536b1ec428c6de32267b317bbf538ecfa5c42398743f1b702a0f8434071",
+        "plastered_wall_Roughness.jpg": "be5c23b7d473bf1dea6d3a39b3e0537d5cf9eb990b4148566d20a35dc0902e54"
+      },
+      "Source": "https://polyhaven.com/a/plastered_wall",
+      "Color": "plastered_wall_Color.jpg",
+      "Normal": "plastered_wall_Normal.jpg",
+      "Roughness": "plastered_wall_Roughness.jpg"
+    },
+    {
+      "Id": "blue_plaster_wall",
+      "Name": "牆面 · 藍灰泥",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "blue_plaster_wall_Color.jpg": "2e98d7707ab334d8fdb91f39d4cd90763c15df792ff941eb9d48d8e337eb83da",
+        "blue_plaster_wall_Normal.jpg": "0386c5c09ba2efdbc7d3e6ebe3252199ce083d880631bdd8b47c84f793fd870a",
+        "blue_plaster_wall_Roughness.jpg": "9a6a24ba802b7bff182d534ad77bd64dacca752d7dd7f0df75f53d809255a94d"
+      },
+      "Source": "https://polyhaven.com/a/blue_plaster_wall",
+      "Color": "blue_plaster_wall_Color.jpg",
+      "Normal": "blue_plaster_wall_Normal.jpg",
+      "Roughness": "blue_plaster_wall_Roughness.jpg"
+    },
+    {
+      "Id": "concrete_wall_004",
+      "Name": "牆面 · 混凝土牆",
+      "DefaultSize": 2.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "concrete_wall_004_Color.jpg": "f0d2060e3ef503a6458ed94c92d059d794be38b56b3a3965e113922a5947ee39",
+        "concrete_wall_004_Normal.jpg": "c8df927b4923dabd7ea243f0bd497713ceefd43b8820ee0c2da05b8951e4ca80",
+        "concrete_wall_004_Roughness.jpg": "491ee32fb2a941f627dfd9dc3c5f46da2c3b941a3ba1ac698aa2ea0b0bdec3b6"
+      },
+      "Source": "https://polyhaven.com/a/concrete_wall_004",
+      "Color": "concrete_wall_004_Color.jpg",
+      "Normal": "concrete_wall_004_Normal.jpg",
+      "Roughness": "concrete_wall_004_Roughness.jpg"
+    },
+    {
+      "Id": "concrete_wall_007",
+      "Name": "牆面 · 清水混凝土",
+      "DefaultSize": 2.16,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "concrete_wall_007_Color.jpg": "6399f39d4937d07b41a10f592eef5b4c955810545b889c0ba808fae77e394de4",
+        "concrete_wall_007_Normal.jpg": "5ac45b016bcb9bac58c82b5c81bd4b2d49e14cb704795e6cc6b0e82a2db42969",
+        "concrete_wall_007_Roughness.jpg": "be1f42159a6ee3bb061404580b568cf3ae1fb336ec045529eb181e14ae406379"
+      },
+      "Source": "https://polyhaven.com/a/concrete_wall_007",
+      "Color": "concrete_wall_007_Color.jpg",
+      "Normal": "concrete_wall_007_Normal.jpg",
+      "Roughness": "concrete_wall_007_Roughness.jpg"
+    },
+    {
+      "Id": "concrete_panels",
+      "Name": "牆面 · 水泥板",
+      "DefaultSize": 8.0,
+      "NormalDepth": 0.65,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "concrete_panels_Color.jpg": "ea71c22070e72e36c4ac46ce327abd8c8f43ca45d72a29eca0dfe999cbf26943",
+        "concrete_panels_Normal.jpg": "de0375d34766c5018606697d2dee5a0418815c594f899e36b7d5d6fa3124d3ed",
+        "concrete_panels_Roughness.jpg": "c33141454cbdbedc22b128a8385a76bdb2d03351edb86e0ec140a92b78e53f86"
+      },
+      "Source": "https://polyhaven.com/a/concrete_panels",
+      "Color": "concrete_panels_Color.jpg",
+      "Normal": "concrete_panels_Normal.jpg",
+      "Roughness": "concrete_panels_Roughness.jpg"
+    },
+    {
+      "Id": "cream-plaster",
+      "Name": "牆面 · 暖米色礦物塗料",
+      "DefaultSize": 1.1,
+      "DefaultHeight": 1.1,
+      "NormalDepth": 1,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "cream-plaster_Color.png": "e27f4036fe2875a3863ad11e949afa176c13cf49f17d5cff67dcebbf569e4f89",
+        "cream-plaster_NormalGL.png": "78888c4b2963135af81a9ca16ba0a27e67d2fcf23c8d27361915780bc62ef15c",
+        "cream-plaster_Roughness.png": "0c449f1f01faaa48196713e7eec0124ea750aa587e176a1cf9054b99c0bbbb64"
+      },
+      "Source": "Procedural mineral plaster in the colours of the retired Warm Living pack.",
+      "Color": "cream-plaster_Color.png",
+      "Normal": "cream-plaster_NormalGL.png",
+      "Roughness": "cream-plaster_Roughness.png"
+    }
+  ]
+}

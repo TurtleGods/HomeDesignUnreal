@@ -1,0 +1,29 @@
+{
+  "id": "oak-hanger-white-tee",
+  "name": "木衣架・白色短袖 T 恤",
+  "file": "models/oak-hanger-white-tee.glb",
+  "dimensions_m": [
+    0.676,
+    0.755954,
+    0.112908
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "can_be_hung": true,
+    "hook_x_ratio": 0,
+    "hook_y_ratio": 0.9947091246621871,
+    "hook_z_ratio": 0
+  },
+  "accuracy": "visual approximation",
+  "construction": {
+    "hanger_width_mm": 420,
+    "style": "tee",
+    "hook_contact_m": [
+      0,
+      0.751955,
+      0
+    ]
+  },
+  "sha256": "49a5f7b19142301aeb2da844b62d61493c4b30a896547464a56aae80cb191e7d"
+}

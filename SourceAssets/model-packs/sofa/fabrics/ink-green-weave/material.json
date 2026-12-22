@@ -1,0 +1,24 @@
+{
+  "Id": "ink-green-weave",
+  "Name": "墨綠粗織布",
+  "DefaultSize": 0.24,
+  "DefaultHeight": 0.24,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "ink-green-weave_Color.png": "34c68fa0dda6b4c842b53667c3a156d897b49e9677e472cffc0d670af8944d74",
+    "ink-green-weave_NormalGL.png": "39fec02d993c08e735a8fd4b927dc9524beb5537725bc7ee6ed0006a4524c580",
+    "ink-green-weave_Roughness.png": "31c0068a2cfda4a6b9756e5382712d45c401a1a27fa5f9c8141253a10b23d329"
+  },
+  "Source": "Procedural woven upholstery based on user photograph.",
+  "Color": "ink-green-weave_Color.png",
+  "Normal": "ink-green-weave_NormalGL.png",
+  "Roughness": "ink-green-weave_Roughness.png"
+}

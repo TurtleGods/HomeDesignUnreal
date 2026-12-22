@@ -4,14 +4,16 @@ import {createHash} from 'node:crypto';
 import {encodeGlb,png} from './furniture_assets.mjs';
 import {turn} from './pendant_lathe.mjs';
 
-const root=new URL('../../SourceAssets/model-packs/lounge/',import.meta.url);
-const read=file=>fs.readFileSync(new URL(file,root));
+// The hangers and garments are a pack of their own; the oak texture is borrowed from a lounge chair.
+const root=new URL('../../SourceAssets/model-packs/clothes/',import.meta.url);
+const lounge=new URL('../../SourceAssets/model-packs/lounge/',import.meta.url);
+const read=(file,from=root)=>fs.readFileSync(new URL(file,from));
 const json=b=>JSON.parse(b.subarray(20,20+b.readUInt32LE(12)));
 function save(file,data){
   if(process.argv.includes('--check'))assert(read(file).equals(Buffer.from(data)),file);
   else fs.writeFileSync(new URL(file,root),data);
 }
-const chair=read('models/oak-tube-chair-525.glb'), doc=json(chair);
+const chair=read('models/oak-tube-chair-525.glb',lounge), doc=json(chair);
 const view=doc.bufferViews[doc.images[0].bufferView];
 const offset=28+chair.readUInt32LE(12)+view.byteOffset;
 const oak=chair.subarray(offset,offset+view.byteLength);
@@ -106,6 +108,8 @@ for(const [style,id,name] of [
     const neck=shirt?68:knit?83:92;
     const arm=.30;
     // Front and back panels share shoulder, sleeve and side seams.
+    // About 20,000 triangles of cloth per garment. A sleeve has the body's rows
+    // above the armhole (rows x arm), so the two meet vertex for vertex.
     for(const side of [1,-1]){
       function body(u,v){
         const a=abs(u),x=u*(216+10*sin(PI*v)+(knit?14*sin(PI*v)-17*v**9:shirt?-11*sin(PI*v):6*v));
@@ -126,9 +130,9 @@ for(const [style,id,name] of [
         if(v<arm)p[2]+=side*abs(u)**6*32*sin(PI*v/arm);
         return p;
       }
-      grid('Body '+side,2,144,80,(s,v)=>panel(s*2-1,v),side>0);
+      grid('Body '+side,2,70,50,(s,v)=>panel(s*2-1,v),side>0);
       function trim(name,lo,hi,amount){
-        grid(name,2,144,8,(s,t)=>{
+        grid(name,2,70,4,(s,t)=>{
           const u=2*s-1,p=panel(u,mix(lo,hi,t));
           p[2]+=side*(1.5+amount*sin(PI*t))*sqrt(1-u*u);
           return p;
@@ -146,15 +150,15 @@ for(const [style,id,name] of [
           const z=side*sin(PI*v)*(32+(knit?14:5)*sin(PI*t)+5*sin(17*t+5*v)*sin(PI*t)-10*t**6);
           return [x,y,z];
         }
-        grid('Sleeve '+sign+' '+side,2,tee?28:64,24,sleeve,sign===side);
-        grid('Cuff '+sign+' '+side,2,8,24,(s,v)=>{
+        grid('Sleeve '+sign+' '+side,2,tee?16:28,15,sleeve,sign===side);
+        grid('Cuff '+sign+' '+side,2,6,15,(s,v)=>{
           const p=sleeve(mix(tee?.925:.89,1,s),v);
           p[2]+=side*sin(PI*v)*(2+1.2*sin(PI*s));
           return p;
         },sign===side);
       }
       if(!shirt){
-        grid('Crew neck',2,64,8,(s,t)=>{
+        grid('Crew neck',2,32,4,(s,t)=>{
           const u=(2*s-1)*neck/216;
           const p=panel(u,.024*t);
           p[2]+=side*(2+2*sin(PI*t))*sin(PI*s);
@@ -162,7 +166,7 @@ for(const [style,id,name] of [
         },side>0);
       }
       if(shirt&&side===1){
-        grid('Button placket',2,8,80,(s,v)=>{
+        grid('Button placket',2,4,50,(s,v)=>{
           const p=panel((s-.5)*.114,v);
           p[2]+=2+sin(PI*s);
           return p;
@@ -178,8 +182,8 @@ for(const [style,id,name] of [
             const y=mix(-144+63*s,-203+88*s,t);
             return [x,y,40+12*t+6*sin(PI*s)-39*s**4*(1-t)];
           }
-          grid('Folded collar '+sign,2,24,16,collar,sign>0);
-          grid('Collar stand '+sign,2,24,6,(s,t)=>{
+          grid('Folded collar '+sign,2,16,10,collar,sign>0);
+          grid('Collar stand '+sign,2,16,4,(s,t)=>{
             const p=panel(sign*s*neck/216,0),q=collar(s,0);
             return p.map((c,i)=>mix(c,q[i],t));
           },sign>0);

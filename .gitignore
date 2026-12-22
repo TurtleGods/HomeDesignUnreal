@@ -14,3 +14,6 @@ __pycache__/
 Build/*/FileOpenOrder/
 # Copied from SourceAssets/model-packs while packaging.
 Content/Homeform/Packs/
+# Material pack ZIPs are release attachments, built into Saved/Release.
+SourceAssets/material-packs/**/*.zip
+SourceAssets/material-packs/**/*.zip.sha256

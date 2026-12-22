@@ -1,0 +1,24 @@
+{
+  "Id": "teddy-olive",
+  "Name": "灰橄欖綠泰迪圈絨",
+  "DefaultSize": 0.3,
+  "DefaultHeight": 0.3,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "TeddyOlive_Color.png": "77312829b3541a04174d1fef746c1d91f6a0bd1bbd63ad764001fdd9b78e771d",
+    "TeddyOlive_NormalGL.png": "1fe76619714aa58d5ad914f2bcb36eaf400066a86d044b3112d491d8c5a79f02",
+    "TeddyOlive_Roughness.png": "49ed88e40c86ae8c9b0892a456625838793fa82466217f9d8a49da174293e89f"
+  },
+  "Source": "Procedural loop pile upholstery based on user reference photographs.",
+  "Color": "TeddyOlive_Color.png",
+  "Normal": "TeddyOlive_NormalGL.png",
+  "Roughness": "TeddyOlive_Roughness.png"
+}

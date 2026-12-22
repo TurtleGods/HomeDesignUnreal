@@ -1,0 +1,31 @@
+{
+  "id": "teddy-sofa-olive-219",
+  "name": "灰橄欖綠泰迪雙人沙發 219 cm",
+  "file": "models/teddy-sofa-olive-219.glb",
+  "dimensions_m": [
+    2.19,
+    0.76,
+    1.08
+  ],
+  "properties": {
+    "type": "sofa",
+    "can_sit": true,
+    "seat_height_ratio": 0.5526315789473685,
+    "seat_width_ratio": 0.7625570776255708,
+    "seat_depth_ratio": 0.6018518518518519,
+    "seat_back_ratio": -0.10185185185185185
+  },
+  "accuracy": "visual approximation",
+  "reference": "Five user photographs. Arm height, curvature and plinth estimated.",
+  "construction": {
+    "arm_width_mm": 260,
+    "seat_height_mm": 420,
+    "seat_depth_mm": 650,
+    "clear_width_mm": 1670,
+    "fabric": "teddy-olive",
+    "repeat_mm": 300,
+    "front": "+Z",
+    "seats": 2
+  },
+  "sha256": "2e42ba003b962d360903995263befd655bb95b9575de9a2b761e64d1c3cb254b"
+}

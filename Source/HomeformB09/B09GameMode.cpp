@@ -261,7 +261,7 @@ void AB09Walker::StartModelSmoke()
         UE_LOG(LogTemp, Error, TEXT("HOMEFORM_MODEL_SMOKE_FAILED: %s"), *Error);
         FPlatformMisc::RequestExitWithStatus(false, 1); return;
     }
-    const TCHAR* Keys[] = { TEXT("homeform-lounge/soft-sofa-charcoal-230"), TEXT("homeform-lounge/corduroy-swivel-chair-orange-63"),
+    const TCHAR* Keys[] = { TEXT("homeform-sofa/soft-sofa-charcoal-230"), TEXT("homeform-lounge/corduroy-swivel-chair-orange-63"),
                             TEXT("homeform-lounge/round-table-oak-black-105"), TEXT("homeform-lounge/floor-lamp-blue-182") };
     const FVector Locations[] = { FVector(-160, 210, 0), FVector(-310, 330, 0), FVector(-160, 330, 0), FVector(-310, 210, 0) };
     for (int32 Index = 0; Index < 4; ++Index)

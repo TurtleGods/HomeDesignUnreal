@@ -1,0 +1,24 @@
+{
+  "Id": "orange-corduroy",
+  "Name": "橘色燈芯絨",
+  "DefaultSize": 0.24,
+  "DefaultHeight": 0.24,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "orange-corduroy_Color.png": "7a295dcfb9b0369f8942e5ce7e766be95cc0106a2557b61979c9dacdca0cae5d",
+    "orange-corduroy_NormalGL.png": "03ece8a57887af4b81ad6e8b60c397a4c1e2816424a2b5660e6962bab9c25c1c",
+    "orange-corduroy_Roughness.png": "b2185945bdbc6f5a9a5c857d8a9d19254203beff152b714f487747510759295d"
+  },
+  "Source": "Procedural wide-wale corduroy based on user reference photographs.",
+  "Color": "orange-corduroy_Color.png",
+  "Normal": "orange-corduroy_NormalGL.png",
+  "Roughness": "orange-corduroy_Roughness.png"
+}

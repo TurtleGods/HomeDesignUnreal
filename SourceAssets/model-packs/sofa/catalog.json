@@ -1,0 +1,120 @@
+{
+  "format": "homeform-model-pack-v1",
+  "id": "homeform-sofa",
+  "version": "1.0.0",
+  "name": "沙發套件",
+  "models": [
+    {
+      "id": "soft-sofa-charcoal-230",
+      "name": "深灰布面雙人沙發 230 cm",
+      "file": "models/soft-sofa-charcoal-230.glb",
+      "dimensions_m": [
+        2.3,
+        0.77,
+        0.99
+      ],
+      "sha256": "1928591c85aab4092c6f65a368b33cefa475bed40f338a4f30dc3dec0711fe65",
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_height_ratio": 0.564935064935065,
+        "seat_back_ratio": -0.22222222222222224,
+        "seat_width_ratio": 0.7652173913043478
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "teddy-sofa-olive-219",
+      "name": "灰橄欖綠泰迪雙人沙發 219 cm",
+      "file": "models/teddy-sofa-olive-219.glb",
+      "dimensions_m": [
+        2.19,
+        0.76,
+        1.08
+      ],
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_height_ratio": 0.5526315789473685,
+        "seat_width_ratio": 0.7625570776255708,
+        "seat_depth_ratio": 0.6018518518518519,
+        "seat_back_ratio": -0.10185185185185185
+      },
+      "accuracy": "visual approximation",
+      "reference": "Five user photographs. Arm height, curvature and plinth estimated.",
+      "construction": {
+        "arm_width_mm": 260,
+        "seat_height_mm": 420,
+        "seat_depth_mm": 650,
+        "clear_width_mm": 1670,
+        "fabric": "teddy-olive",
+        "repeat_mm": 300,
+        "front": "+Z",
+        "seats": 2
+      },
+      "sha256": "2e42ba003b962d360903995263befd655bb95b9575de9a2b761e64d1c3cb254b"
+    },
+    {
+      "id": "piped-sofa-230",
+      "name": "三人座沙發 230 cm · 深藍細織布",
+      "file": "models/piped-sofa-230.glb",
+      "dimensions_m": [
+        2.3,
+        0.77,
+        0.99
+      ],
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_count": 3,
+        "seat_height_ratio": 0.5454545454545454,
+        "seat_depth_ratio": 0.6666666666666666,
+        "seat_width_ratio": 0.7565217391304347,
+        "seat_back_ratio": -0.16666666666666666
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photographs. Estimated seat height and width.",
+      "construction": {
+        "seats": 3,
+        "seat_modules": 2,
+        "seat_depth_mm": 660,
+        "seat_height_mm": 420,
+        "front": "+Z",
+        "fabric": "navy-fine-weave",
+        "repeat_mm": 240
+      },
+      "sha256": "c6c697be5ed742c096dd387496b36f30ecaa938aa450415238c807bad17a02ae"
+    },
+    {
+      "id": "piped-sofa-230-ink-green-weave",
+      "name": "三人座沙發 230 cm · 墨綠粗織布",
+      "file": "models/piped-sofa-230-ink-green-weave.glb",
+      "dimensions_m": [
+        2.3,
+        0.77,
+        0.99
+      ],
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_count": 3,
+        "seat_height_ratio": 0.5454545454545454,
+        "seat_depth_ratio": 0.6666666666666666,
+        "seat_width_ratio": 0.7565217391304347,
+        "seat_back_ratio": -0.16666666666666666
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photographs. Estimated seat height and width.",
+      "construction": {
+        "seats": 3,
+        "seat_modules": 2,
+        "seat_depth_mm": 660,
+        "seat_height_mm": 420,
+        "front": "+Z",
+        "fabric": "ink-green-weave",
+        "repeat_mm": 240
+      },
+      "sha256": "405067995a3cfd4fe1ceed162931efb5dbace669b9ab9e2011f106a467f5d9ea"
+    }
+  ]
+}

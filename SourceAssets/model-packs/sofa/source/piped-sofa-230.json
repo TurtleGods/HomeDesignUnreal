@@ -1,0 +1,31 @@
+{
+  "id": "piped-sofa-230",
+  "name": "三人座沙發 230 cm · 深藍細織布",
+  "file": "models/piped-sofa-230.glb",
+  "dimensions_m": [
+    2.3,
+    0.77,
+    0.99
+  ],
+  "properties": {
+    "type": "sofa",
+    "can_sit": true,
+    "seat_count": 3,
+    "seat_height_ratio": 0.5454545454545454,
+    "seat_depth_ratio": 0.6666666666666666,
+    "seat_width_ratio": 0.7565217391304347,
+    "seat_back_ratio": -0.16666666666666666
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photographs. Estimated seat height and width.",
+  "construction": {
+    "seats": 3,
+    "seat_modules": 2,
+    "seat_depth_mm": 660,
+    "seat_height_mm": 420,
+    "front": "+Z",
+    "fabric": "navy-fine-weave",
+    "repeat_mm": 240
+  },
+  "sha256": "c6c697be5ed742c096dd387496b36f30ecaa938aa450415238c807bad17a02ae"
+}

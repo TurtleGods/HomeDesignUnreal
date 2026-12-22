@@ -1,7 +1,7 @@
 {
   "Format": "homeform-material-pack-v1",
   "Id": "homeform-wood",
-  "Version": "1.1.1",
+  "Version": "1.2.0",
   "Name": "木作",
   "Materials": [
     {
@@ -256,6 +256,30 @@
       "Color": "walnut-c0_Color.png",
       "Normal": "walnut-c0_Normal.png",
       "Roughness": "walnut-c0_Roughness.png"
+    },
+    {
+      "Id": "natural-oak",
+      "Name": "木作 · 天然橡木",
+      "DefaultSize": 0.65,
+      "DefaultHeight": 0.65,
+      "NormalDepth": 1,
+      "RoughnessScale": 1,
+      "MirrorRepeat": false,
+      "SampleRegion": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "Sha256": {
+        "natural-oak_Color.png": "08672e47d25e089d8ea09b401c65239512bd9b24586c7cc7e28210c7f6a3cb5c",
+        "natural-oak_NormalGL.png": "4b89dab0763b92aea1a8ab7015d8954f26f2d2b3d1ba1c648affe447b2c14b43",
+        "natural-oak_Roughness.png": "ee170fa2fb913c14c47f6368664d13211d8050901dfd7cf5d6ac53fb77f9c777"
+      },
+      "Source": "Procedural straight-grained oak in the colours of the retired Warm Living pack.",
+      "Color": "natural-oak_Color.png",
+      "Normal": "natural-oak_NormalGL.png",
+      "Roughness": "natural-oak_Roughness.png"
     }
   ]
 }

@@ -1,0 +1,24 @@
+{
+  "Id": "charcoal-melange-weave",
+  "Name": "深灰編織布",
+  "DefaultSize": 0.24,
+  "DefaultHeight": 0.24,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "charcoal-melange-weave_Color.png": "563680f349b05acb3bec3d4d71a9bcc04de93534b3bb0c027157b57991132d4f",
+    "charcoal-melange-weave_NormalGL.png": "37376886541330859bc3e8add73e86522eb2eeaa3e81f169899ffa75627dc3f7",
+    "charcoal-melange-weave_Roughness.png": "d40e61b4ccff2b628e940d72eea4daa786a4ae32ac15c6e35efa7b4b1f39a961"
+  },
+  "Source": "Procedural melange plain weave based on user reference photographs.",
+  "Color": "charcoal-melange-weave_Color.png",
+  "Normal": "charcoal-melange-weave_NormalGL.png",
+  "Roughness": "charcoal-melange-weave_Roughness.png"
+}

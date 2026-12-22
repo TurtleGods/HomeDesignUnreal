@@ -1,0 +1,24 @@
+{
+  "Id": "cream-plaster",
+  "Name": "牆面 · 暖米色礦物塗料",
+  "DefaultSize": 1.1,
+  "DefaultHeight": 1.1,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "cream-plaster_Color.png": "e27f4036fe2875a3863ad11e949afa176c13cf49f17d5cff67dcebbf569e4f89",
+    "cream-plaster_NormalGL.png": "78888c4b2963135af81a9ca16ba0a27e67d2fcf23c8d27361915780bc62ef15c",
+    "cream-plaster_Roughness.png": "0c449f1f01faaa48196713e7eec0124ea750aa587e176a1cf9054b99c0bbbb64"
+  },
+  "Source": "Procedural mineral plaster in the colours of the retired Warm Living pack.",
+  "Color": "cream-plaster_Color.png",
+  "Normal": "cream-plaster_NormalGL.png",
+  "Roughness": "cream-plaster_Roughness.png"
+}

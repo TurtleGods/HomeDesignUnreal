@@ -1,0 +1,29 @@
+{
+  "id": "oak-hanger-blue-shirt",
+  "name": "木衣架・淺藍長袖襯衫",
+  "file": "models/oak-hanger-blue-shirt.glb",
+  "dimensions_m": [
+    0.658317,
+    0.805,
+    0.11484
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "can_be_hung": true,
+    "hook_x_ratio": 0,
+    "hook_y_ratio": 0.9950314768731673,
+    "hook_z_ratio": 0
+  },
+  "accuracy": "visual approximation",
+  "construction": {
+    "hanger_width_mm": 420,
+    "style": "shirt",
+    "hook_contact_m": [
+      0,
+      0.801,
+      -0.000966
+    ]
+  },
+  "sha256": "61d8908a7c522b9acec54a1cb5516c4403199d30c081a24fbfb33e78b01d7138"
+}

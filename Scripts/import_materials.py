@@ -1,14 +1,14 @@
 """Imports the basic finishes that travel with the application as Unreal textures.
 
-The ZIP in SourceAssets/material-packs/starter (format homeform-material-pack-v1) is
-checked against its SHA-256 list, its maps are imported to /Game/Homeform/Surfaces,
+The pack in SourceAssets/material-packs/starter (catalog.json in the format
+homeform-material-pack-v1, with its maps beside it) is checked against its SHA-256
+list, its maps are imported to /Game/Homeform/Surfaces,
 and Content/Homeform/Data/materials.json records where each one went.
 Run with SceneBuilder.uproject; do not add -nullrhi.
 """
 import hashlib
 import json
 import tempfile
-import zipfile
 from pathlib import Path
 import unreal as u
 
@@ -47,10 +47,10 @@ def bring_in(file, folder, kind):
 materials = []
 # Only the two basic finishes travel with the application. Every other material
 # pack is a download of its own, so it is not imported here.
-for archive in sorted((SOURCE / "starter").glob("*.zip")):
-    with tempfile.TemporaryDirectory() as scratch, zipfile.ZipFile(archive) as pack:
-        manifest = json.loads(pack.read("catalog.json").decode("utf-8-sig"))
-        assert manifest["Format"] == "homeform-material-pack-v1", archive
+for pack in [SOURCE / "starter"]:
+    with tempfile.TemporaryDirectory() as scratch:
+        manifest = json.loads((pack / "catalog.json").read_text(encoding="utf-8-sig"))
+        assert manifest["Format"] == "homeform-material-pack-v1", pack
         folder = "/Game/Homeform/Surfaces/%s_%s" % (manifest["Id"].replace("-", "_"), manifest["Version"].replace(".", "_"))
         for entry in manifest["Materials"]:
             record = {k: entry[k] for k in ("Name", "DefaultSize", "NormalDepth", "RoughnessScale", "MirrorRepeat", "SampleRegion")}
@@ -59,7 +59,7 @@ for archive in sorted((SOURCE / "starter").glob("*.zip")):
             record["Pack"] = manifest["Name"]
             for kind in ("Color", "Normal", "Roughness"):
                 name = entry[kind]
-                data = pack.read(name)
+                data = (pack / name).read_bytes()
                 assert hashlib.sha256(data).hexdigest() == entry["Sha256"][name], name
                 file = Path(scratch) / name
                 file.write_bytes(data)

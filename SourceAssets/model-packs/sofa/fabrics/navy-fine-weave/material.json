@@ -1,0 +1,24 @@
+{
+  "Id": "navy-fine-weave",
+  "Name": "深藍細織布",
+  "DefaultSize": 0.24,
+  "DefaultHeight": 0.24,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "navy-fine-weave_Color.png": "83212bc13a14aa8c8fcfed3f54aed1c40d387da98dcf689e48289b0b9d66674f",
+    "navy-fine-weave_NormalGL.png": "4c94cd55f3bd4244bf9c47d22e6d5e1d4e93ff7c87902ab4d5a0f4ed0e829237",
+    "navy-fine-weave_Roughness.png": "4dbc491e42ab4bf2619ebf9723b46eccd91cfc140d34b1e13e0e99b4b1642c57"
+  },
+  "Source": "Procedural woven upholstery based on user photograph.",
+  "Color": "navy-fine-weave_Color.png",
+  "Normal": "navy-fine-weave_NormalGL.png",
+  "Roughness": "navy-fine-weave_Roughness.png"
+}

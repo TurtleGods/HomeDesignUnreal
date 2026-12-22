@@ -31,7 +31,7 @@ export function zip(entries) {
   return Buffer.concat([...local,cd,end]);
 }
 
-export function encodeGlb(def,meshes,materials,textureBytes) {
+export function encodeGlb(def,meshes,materials,textureBytes,imageNames=[]) {
 const gltf={asset:{version:'2.0',generator:'Homeform furniture assets'},scene:0,scenes:[{nodes:[0]}],nodes:[{name:def.name,children:[]}],meshes:[],materials,textures:textureBytes.map((_,source)=>({source,sampler:0})),samplers:textureBytes.length?[{magFilter:9729,minFilter:9987,wrapS:10497,wrapT:10497}]:[],images:[],buffers:[],bufferViews:[],accessors:[],extras:{dimensions_m:def.dimensions_m,origin:'floor center',front:'+Z',accuracy:def.accuracy,homeform_properties:def.properties,reference:def.reference,construction:def.construction}};
 const chunks=[];let length=0;
 function view(bytes,target) {
@@ -51,7 +51,7 @@ for(const m of meshes) {
   const mesh=gltf.meshes.length;gltf.meshes.push({name:m.name,primitives:[primitive]});
   gltf.nodes[0].children.push(gltf.nodes.length);gltf.nodes.push({name:m.name,mesh});
 }
-for(const [i,bytes] of textureBytes.entries())gltf.images.push({name:i?'Fabric micro normal':'Fabric woven charcoal',bufferView:view(bytes),mimeType:'image/png'});
+for(const [i,bytes] of textureBytes.entries())gltf.images.push({name:imageNames[i]??(i?'Fabric micro normal':'Fabric woven charcoal'),bufferView:view(bytes),mimeType:'image/png'});
 gltf.buffers=[{byteLength:length}];
 let json=Buffer.from(JSON.stringify(gltf));json=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);
 let bin=Buffer.concat(chunks);bin=Buffer.concat([bin,Buffer.alloc((4-bin.length%4)%4)]);

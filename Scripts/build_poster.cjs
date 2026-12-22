@@ -3,7 +3,7 @@ const fs = require('node:fs'), path = require('node:path'), crypto = require('no
 const art = fs.readFileSync(process.argv[2]);
 if (art.toString('ascii',1,4)!=='PNG') throw Error('Expected PNG artwork');
 const root=path.join(__dirname,'../Saved'), dir=path.join(root,'Posters/white-dog');
-const wood=fs.readFileSync(path.join(root,'Materials/warm-living/natural_oak_Color.png'));
+const wood=fs.readFileSync(path.join(__dirname,'../SourceAssets/wall-art/frame-oak.png'));
 fs.mkdirSync(path.join(dir,'models'),{recursive:true});
 const g={asset:{version:'2.0',generator:'Homeform'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],
  meshes:[{primitives:[]}],accessors:[],bufferViews:[],buffers:[],materials:[],textures:[],images:[]};

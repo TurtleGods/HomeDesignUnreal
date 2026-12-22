@@ -465,14 +465,8 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
                 InspectPack(MaterialFolder / TEXT("Homeform-wood-1.0.0.zip"));
                 InstallPendingPack();
             }
-            FString WarmPack;
-            const bool bWarm = FParse::Value(FCommandLine::Get(), TEXT("HomeformWarmLiving="), WarmPack);
-            if (bWarm)
-            {
-                InspectPack(WarmPack);
-                Check(bPendingPack && PendingPack.MaterialCount == 4, TEXT("Warm Living ZIP contains four validated materials"));
-                InstallPendingPack();
-            }
+            InspectPack(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("SourceAssets/model-packs/sofa")));
+            InstallPendingPack();
             InspectPack(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("SourceAssets/model-packs/lounge")));
             InstallPendingPack();
             World->RefreshPacks();
@@ -480,27 +474,17 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             ChooseSurface(TEXT("Room.FloorSurface"), TEXT("homeform-wood@1.0.0/oak_wood_planks"));
             CycleSurface(TEXT("Room.WallSurface"));
             AddRoomOpening(TEXT("Left"), true);
-            auto Finish = [&](const TCHAR* Id, const TCHAR* Holder = TEXT("PartFinishes.mat_0.Surface"))
-            {
-                if (!bWarm) return;
-                const FString Key = FString(TEXT("homeform-warm-living@1.0.0/")) + Id;
-                ChooseSurface(Holder, Key);
-                Check(World->FindSurface(Key) && SelectedText(FString(Holder) + TEXT(".Material")) == Key, Id);
-            };
-            Finish(TEXT("cream_plaster"), TEXT("Room.WallSurface"));
             auto Place = [&](const TCHAR* Name, double X, double Y)
             {
                 PlaceModel(FString(TEXT("homeform-lounge/")) + Name);
                 Check(ConfirmPlacementAt(FVector(X, Y, 0)), Name);
             };
-            Place(TEXT("soft-sofa-charcoal-230"), 0, -170);
-            Finish(TEXT("charcoal_weave"));
+            PlaceModel(TEXT("homeform-sofa/soft-sofa-charcoal-230"));
+            Check(ConfirmPlacementAt(FVector(0, -170, 0)), TEXT("standalone sofa"));
             Place(TEXT("reference-coffee-table-oak-110"), 0, -48);
-            Finish(TEXT("natural_oak"));
             Place(TEXT("floor-lamp-blue-182"), 145, -170);
             Place(TEXT("reference-indoor-tree-150"), -170, -168);
             Place(TEXT("corduroy-swivel-chair-orange-63"), -142, -38);
-            Finish(TEXT("caramel_velvet"));
             RotateSelected(105);
             FString Poster;
             if (FParse::Value(FCommandLine::Get(), TEXT("HomeformPoster="), Poster))
@@ -539,10 +523,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             Check(Reload.LoadJson(FHomeformDocument::ToString(World->Document.Root)) && Reload.Root->HasTypedField<EJson::Object>(TEXT("PhotoView1")), TEXT("project round trip keeps camera bookmark"));
             AdjustFreeHeight(-30);
             Controller->SetControlRotation(FRotator(-12, -110, 0));
-            if (bWarm) PhotoBookmark(true);
-            if (bWarm)
-                Check(World->SaveAs(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (Poster.IsEmpty() ? TEXT("Tests/WarmLiving.homeform.json") : TEXT("Tests/WarmLiving-Art.homeform.json")))), TEXT("save warm living example"));
-            PendingCapture = !Poster.IsEmpty() ? TEXT("poster-controls") : bWarm ? TEXT("warm-living-controls") : TEXT("photo-controls");
+            PendingCapture = !Poster.IsEmpty() ? TEXT("poster-controls") : TEXT("photo-controls");
             CaptureIn = 1.f;
             break;
         }
@@ -625,7 +606,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
     }
     auto& Document = World->Document;
     const int32 Total = World->BakedTotal();
-    const TCHAR* SofaModel = TEXT("homeform-lounge/soft-sofa-charcoal-230");
+    const TCHAR* SofaModel = TEXT("homeform-sofa/soft-sofa-charcoal-230");
     // However many models the lounge pack lists today. Read from the pack when it is
     // inspected, so the pack can grow without this test being told.
     static int32 LoungeModels = 0;
@@ -658,8 +639,12 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         Check(bPendingPack && PendingPack.Id == TEXT("homeform-lounge") && LoungeModels > 0
             && !IFileManager::Get().DirectoryExists(*(World->Packs.Root / TEXT("homeform-lounge"))), TEXT("a pack is checked and shown before anything is written"));
         InstallPendingPack();
+        Check(World->Installed.Num() == LoungeModels && !World->FindModel(SofaModel), TEXT("lounge no longer includes sofas"));
+        InspectPack(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("SourceAssets/model-packs/sofa")));
+        const int32 SofaModels = bPendingPack ? PendingPack.Models.Num() : 0;
+        InstallPendingPack();
         const auto* Sofa = World->FindModel(SofaModel);
-        Check(World->Installed.Num() == LoungeModels && Sofa && !Sofa->MeshPath.IsEmpty(), TEXT("installing the pack offers its models with their prepared meshes"));
+        Check(World->Installed.Num() == LoungeModels + SofaModels && Sofa && !Sofa->MeshPath.IsEmpty(), TEXT("installing the pack offers its models with their prepared meshes"));
         InspectPack(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Config")));
         Check(!bPendingPack, TEXT("a folder without a pack manifest is refused"));
         FString Zip;
@@ -951,7 +936,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         Check(World->Installed.Num() == Offered && RemovalCandidate == TEXT("homeform-lounge"), TEXT("removing a pack asks first"));
         RemovePack(TEXT("homeform-lounge"));
         const auto* Sofa = World->FindActor(SmokeSofa);
-        Check(!World->FindModel(SofaModel) && World->Installed.Num() == Offered - LoungeModels, TEXT("a removed pack leaves the catalogue"));
+        Check(World->FindModel(SofaModel) && World->Installed.Num() == Offered - LoungeModels, TEXT("removing lounge keeps the standalone sofa"));
         Check(Sofa && !Sofa->bMissingModel, TEXT("furniture already placed keeps its prepared model"));
         break;
     }
