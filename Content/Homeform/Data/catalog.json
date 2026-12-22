@@ -1673,21 +1673,6 @@
       "pack": "homeform-art",
       "version": "1.1.0",
       "sha1": "282c29a10efbb27e4fc016e6c05ab7052df43a67"
-    },
-    {
-      "id": "homeform-starter/micke-white-80354276-approx",
-      "name": "MICKE-style white desk 105 × 50 cm (approximate)",
-      "dimensions_m": [
-        1.05,
-        0.75,
-        0.5
-      ],
-      "properties": {},
-      "mesh": "/Game/Homeform/Models/homeform_starter_micke_white_80354276_approx/SM_micke_white_80354276_approx.SM_micke_white_80354276_approx",
-      "source": "models/micke-white-80354276-approx.glb",
-      "pack": "homeform-starter",
-      "version": "1.0.0",
-      "sha1": "b2f1b5095a3bda3621bab32f427b458838d293d0"
     }
   ]
 }
