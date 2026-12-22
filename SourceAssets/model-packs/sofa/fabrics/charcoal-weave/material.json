@@ -1,0 +1,24 @@
+{
+  "Id": "charcoal-weave",
+  "Name": "炭灰織布",
+  "DefaultSize": 0.24,
+  "DefaultHeight": 0.24,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "charcoal-weave_Color.png": "e37acafefd4ff0b287825aaa9a7c4a59ba1cbec11000905d6e1cb5315a81cfce",
+    "charcoal-weave_NormalGL.png": "4c94cd55f3bd4244bf9c47d22e6d5e1d4e93ff7c87902ab4d5a0f4ed0e829237",
+    "charcoal-weave_Roughness.png": "4dbc491e42ab4bf2619ebf9723b46eccd91cfc140d34b1e13e0e99b4b1642c57"
+  },
+  "Source": "Procedural woven upholstery based on user photograph.",
+  "Color": "charcoal-weave_Color.png",
+  "Normal": "charcoal-weave_NormalGL.png",
+  "Roughness": "charcoal-weave_Roughness.png"
+}

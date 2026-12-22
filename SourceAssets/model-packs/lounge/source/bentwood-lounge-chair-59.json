@@ -1,0 +1,29 @@
+{
+  "id": "bentwood-lounge-chair-59",
+  "name": "淺橡木曲木休閒椅 59 cm",
+  "file": "models/bentwood-lounge-chair-59.glb",
+  "dimensions_m": [
+    0.59,
+    0.74,
+    0.57
+  ],
+  "properties": {
+    "type": "chair",
+    "can_sit": true,
+    "seat_count": 1,
+    "seat_height_ratio": 0.5135135135135135,
+    "seat_back_ratio": -0.30701754385964913,
+    "seat_width_ratio": 1,
+    "seat_depth_ratio": 0.8070175438596491
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photos and dimensions. Estimated veneer, shell thickness and bend profiles.",
+  "construction": {
+    "seat_width_mm": 590,
+    "seat_depth_mm": 460,
+    "seat_height_mm": 380,
+    "shell_thickness_mm": 10,
+    "armrests": false
+  },
+  "sha256": "af8908b65661a7fc8171857a85e4deaee831770902991321c33468895da0c262"
+}

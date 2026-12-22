@@ -1,0 +1,25 @@
+{
+  "id": "floating-oak-tv-console-220",
+  "name": "淺木紋懸浮電視櫃 220 cm",
+  "file": "models/floating-oak-tv-console-220.glb",
+  "dimensions_m": [
+    2.2,
+    0.28,
+    0.42
+  ],
+  "properties": {
+    "type": "cabinet",
+    "can_sit": false,
+    "default_elevation_m": 0.15,
+    "support_surface_height_m": 0.28
+  },
+  "accuracy": "visual approximation",
+  "reference": "User measurements and photos. Estimated groove depth, divider positions and finish.",
+  "construction": {
+    "bays": 4,
+    "static_fronts": true,
+    "recess_height_mm": 36,
+    "front_mm": 20
+  },
+  "sha256": "8d18d96c7c90f9331bd8f4a10d4c32a88f5f633a12589dcec2ff70ef0c832d28"
+}

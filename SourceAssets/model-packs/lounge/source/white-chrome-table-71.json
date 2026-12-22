@@ -1,0 +1,32 @@
+{
+  "id": "white-chrome-table-71",
+  "name": "白色雙層鍍鉻茶几 71 cm",
+  "file": "models/white-chrome-table-71.glb",
+  "dimensions_m": [
+    0.71,
+    0.47,
+    0.5
+  ],
+  "properties": {
+    "type": "table",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photo and overall dimensions. Panel sizes, shelf height and tubing estimated.",
+  "construction": {
+    "top_mm": [
+      610,
+      500,
+      19
+    ],
+    "shelf_mm": [
+      694,
+      452,
+      18
+    ],
+    "shelf_surface_mm": 155,
+    "tube_diameter_mm": 24,
+    "bend_radius_mm": 54
+  },
+  "sha256": "2d1a3f7b24ccabbf4c2873fd98ba25f84b1d2401340a7840df351098ed2ca77b"
+}

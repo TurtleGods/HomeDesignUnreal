@@ -1,7 +1,7 @@
 {
   "format": "homeform-model-pack-v1",
   "id": "homeform-lounge",
-  "version": "1.22.0",
+  "version": "1.24.0",
   "name": "居家家具套件",
   "models": [
     {
@@ -1609,6 +1609,144 @@
         "front_bend_radius_mm": 28
       },
       "sha256": "84978b91694cee1b378e2711c546058064e18d273c80c8903226514b3462b916"
+    },
+    {
+      "id": "white-chrome-table-71",
+      "name": "白色雙層鍍鉻茶几 71 cm",
+      "file": "models/white-chrome-table-71.glb",
+      "dimensions_m": [
+        0.71,
+        0.47,
+        0.5
+      ],
+      "properties": {
+        "type": "table",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photo and overall dimensions. Panel sizes, shelf height and tubing estimated.",
+      "construction": {
+        "top_mm": [
+          610,
+          500,
+          19
+        ],
+        "shelf_mm": [
+          694,
+          452,
+          18
+        ],
+        "shelf_surface_mm": 155,
+        "tube_diameter_mm": 24,
+        "bend_radius_mm": 54
+      },
+      "sha256": "2d1a3f7b24ccabbf4c2873fd98ba25f84b1d2401340a7840df351098ed2ca77b"
+    },
+    {
+      "id": "bentwood-lounge-chair-59",
+      "name": "淺橡木曲木休閒椅 59 cm",
+      "file": "models/bentwood-lounge-chair-59.glb",
+      "dimensions_m": [
+        0.59,
+        0.74,
+        0.57
+      ],
+      "properties": {
+        "type": "chair",
+        "can_sit": true,
+        "seat_count": 1,
+        "seat_height_ratio": 0.5135135135135135,
+        "seat_back_ratio": -0.30701754385964913,
+        "seat_width_ratio": 1,
+        "seat_depth_ratio": 0.8070175438596491
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photos and dimensions. Estimated veneer, shell thickness and bend profiles.",
+      "construction": {
+        "seat_width_mm": 590,
+        "seat_depth_mm": 460,
+        "seat_height_mm": 380,
+        "shell_thickness_mm": 10,
+        "armrests": false
+      },
+      "sha256": "af8908b65661a7fc8171857a85e4deaee831770902991321c33468895da0c262"
+    },
+    {
+      "id": "wood-glass-tv-console-280",
+      "name": "木紋黑玻璃電視櫃 280 cm",
+      "file": "models/wood-glass-tv-console-280.glb",
+      "dimensions_m": [
+        2.8,
+        0.45,
+        0.398
+      ],
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false,
+        "support_surface_height_m": 0.45
+      },
+      "accuracy": "visual approximation",
+      "reference": "User drawing and photographs. Estimated panel spacing, finishes and recessed lighting.",
+      "construction": {
+        "bays": 4,
+        "top_mm": 12,
+        "plinth_mm": 52,
+        "front_grooves": 2,
+        "static_fronts": true
+      },
+      "sha256": "a7f00ce97ef454a1cd0c97fc82ef4aeed60a02b4e5369fdb15d1ad6369403679"
+    },
+    {
+      "id": "floating-oak-tv-console-220",
+      "name": "淺木紋懸浮電視櫃 220 cm",
+      "file": "models/floating-oak-tv-console-220.glb",
+      "dimensions_m": [
+        2.2,
+        0.28,
+        0.42
+      ],
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false,
+        "default_elevation_m": 0.15,
+        "support_surface_height_m": 0.28
+      },
+      "accuracy": "visual approximation",
+      "reference": "User measurements and photos. Estimated groove depth, divider positions and finish.",
+      "construction": {
+        "bays": 4,
+        "static_fronts": true,
+        "recess_height_mm": 36,
+        "front_mm": 20
+      },
+      "sha256": "8d18d96c7c90f9331bd8f4a10d4c32a88f5f633a12589dcec2ff70ef0c832d28"
+    },
+    {
+      "id": "warm-wood-tv-console-280",
+      "name": "暖木色落地電視櫃 280 cm",
+      "file": "models/warm-wood-tv-console-280.glb",
+      "dimensions_m": [
+        2.8,
+        0.45,
+        0.4
+      ],
+      "properties": {
+        "type": "cabinet",
+        "can_sit": false,
+        "default_elevation_m": 0,
+        "support_surface_height_m": 0.45
+      },
+      "accuracy": "visual approximation",
+      "reference": "User measurements and photos. Estimated groove depth, divider positions and finish.",
+      "construction": {
+        "bays": 4,
+        "static_fronts": true,
+        "plinth_mm": 60,
+        "top_panels": 2,
+        "recess_height_mm": 64,
+        "front_mm": 20
+      },
+      "sha256": "cfd6d2d4dcdb23f6ac2eea2cc06d631b02b3bd9162214ab95c167edd6aed3f20"
     }
   ]
 }

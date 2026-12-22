@@ -1,0 +1,27 @@
+{
+  "id": "warm-wood-tv-console-280",
+  "name": "暖木色落地電視櫃 280 cm",
+  "file": "models/warm-wood-tv-console-280.glb",
+  "dimensions_m": [
+    2.8,
+    0.45,
+    0.4
+  ],
+  "properties": {
+    "type": "cabinet",
+    "can_sit": false,
+    "default_elevation_m": 0,
+    "support_surface_height_m": 0.45
+  },
+  "accuracy": "visual approximation",
+  "reference": "User measurements and photos. Estimated groove depth, divider positions and finish.",
+  "construction": {
+    "bays": 4,
+    "static_fronts": true,
+    "plinth_mm": 60,
+    "top_panels": 2,
+    "recess_height_mm": 64,
+    "front_mm": 20
+  },
+  "sha256": "cfd6d2d4dcdb23f6ac2eea2cc06d631b02b3bd9162214ab95c167edd6aed3f20"
+}

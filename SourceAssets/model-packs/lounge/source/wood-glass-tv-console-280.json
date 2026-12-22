@@ -1,0 +1,25 @@
+{
+  "id": "wood-glass-tv-console-280",
+  "name": "木紋黑玻璃電視櫃 280 cm",
+  "file": "models/wood-glass-tv-console-280.glb",
+  "dimensions_m": [
+    2.8,
+    0.45,
+    0.398
+  ],
+  "properties": {
+    "type": "cabinet",
+    "can_sit": false,
+    "support_surface_height_m": 0.45
+  },
+  "accuracy": "visual approximation",
+  "reference": "User drawing and photographs. Estimated panel spacing, finishes and recessed lighting.",
+  "construction": {
+    "bays": 4,
+    "top_mm": 12,
+    "plinth_mm": 52,
+    "front_grooves": 2,
+    "static_fronts": true
+  },
+  "sha256": "a7f00ce97ef454a1cd0c97fc82ef4aeed60a02b4e5369fdb15d1ad6369403679"
+}
