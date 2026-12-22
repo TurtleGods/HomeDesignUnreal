@@ -1,3 +1,9 @@
+// Builds the wood material pack: the ten Poly Haven finishes of wood 1.0.0, the
+// Walnut C-0 veneer and the generated natural oak (build_warm_surfaces.mjs).
+// Needs wood 1.0.0 installed (Saved/model-packs/.materials/homeform-wood@1.0.0).
+// Writes the ZIP and its .sha256 to Saved/Release; material ZIPs are release
+// attachments and are not kept in the repository.
+//   node Scripts/AssetBuilders/build_wood_pack.mjs
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -30,17 +36,28 @@ for(const [kind,data] of Object.entries({Color:veneer,Normal:png(4,4,Buffer.allo
  m.Sha256[name]=hash(data);
 }
 pack.Materials.push(m);
-pack.Version='1.1.1';
+// Materials added since: one folder each, holding material.json and its maps.
+const added=[];
+for(const id of ['natural-oak']){
+ const dir=new URL('SourceAssets/material-packs/wood/'+id+'/',root);
+ const entry=JSON.parse(fs.readFileSync(new URL('material.json',dir)));
+ for(const [name,digest] of Object.entries(entry.Sha256)){
+  const data=fs.readFileSync(new URL(name,dir));
+  assert.equal(hash(data),digest);
+  files.set(name,data);
+ }
+ pack.Materials.push(entry);
+ added.push(entry.Name);
+}
+pack.Version='1.2.0';
 pack.Name='木作';
 const catalog=Buffer.from(JSON.stringify(pack,null,2)+'\n');
 files.set('catalog.json',catalog);
-files.set('LICENSE.txt',Buffer.concat([Buffer.from('Walnut C-0 is a user-provided sample, excluded from the CC0 notice below.\nOriginal ten materials:\n'),read('LICENSE.txt')]));
+files.set('LICENSE.txt',Buffer.concat([Buffer.from('Added in 1.2.0, not covered by the notice below: '+added.join(', ')+'.\n'),Buffer.from('Walnut C-0 is a user-provided sample, excluded from the CC0 notice below.\nOriginal ten materials:\n'),read('LICENSE.txt')]));
 const archive=zip([...files]),name='Homeform-wood-'+pack.Version+'.zip';
-for(const folder of ['SourceAssets/material-packs/wood/','Saved/Release/']){
- const out=new URL(folder,root);
- fs.mkdirSync(out,{recursive:true});
- if(folder.startsWith('SourceAssets'))fs.writeFileSync(new URL('catalog.json',out),catalog);
- fs.writeFileSync(new URL(name,out),archive);
- fs.writeFileSync(new URL(name+'.sha256',out),hash(archive)+'  '+name+'\n');
-}
+fs.writeFileSync(new URL('SourceAssets/material-packs/wood/catalog.json',root),catalog);
+const out=new URL('Saved/Release/',root);
+fs.mkdirSync(out,{recursive:true});
+fs.writeFileSync(new URL(name,out),archive);
+fs.writeFileSync(new URL(name+'.sha256',out),hash(archive)+'  '+name+'\n');
 console.log(name,archive.length,pack.Materials.length);
