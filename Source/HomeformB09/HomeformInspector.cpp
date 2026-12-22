@@ -55,7 +55,8 @@ FString SHomeformPanel::InspectorState(const AB09Walker& Walker)
     Walker.Clearances(Gaps);
     int32 Sides = 0;
     for (const auto& Gap : Gaps) Sides |= 1 << Gap.Side;
-    FString Parts;
+    FString Parts = FString::Printf(TEXT("|%d|%d|%d|%s|"), Walker.SelectionIds().Num(),
+        D::Boolean(Properties,TEXT("can_hang_clothes")), D::Boolean(Properties,TEXT("can_be_hung")), *D::String(Item,TEXT("HangParent")));
     if (const auto* Actor = Walker.World->FindActor(Walker.SelectedId()))
         for (const auto& Group : Actor->FinishLabels)
             Parts += TEXT("|") + Group.Key + TEXT("=") + Walker.SelectedText(TEXT("PartFinishes.") + Group.Key + TEXT(".Surface.Material"));
@@ -121,13 +122,15 @@ void SHomeformPanel::RebuildInspector()
                     if (D::Boolean(Opening, TEXT("IsWindow"))) Row(Field(TEXT("窗台高"), Path + TEXT(".SillHeight"), TEXT("cm")));
                 }
         }
-        Row(Note(TEXT("點選場景中的物件，就能在這裡編輯它。")), 8);
+        Row(Note(TEXT("點選物件可編輯，Shift＋左鍵可多選後一起拖曳。")), 8);
         return;
     }
 
     const FString Kind = D::String(Item, TEXT("Kind"));
     const auto Properties = Walker->SelectedProperties();
     const bool bHanging = D::Child(Properties, TEXT("hanging")).IsValid();
+    const int32 Count = Walker->SelectionIds().Num();
+    if (Count > 1) Row(Note(FString::Printf(TEXT("已選 %d 件。移動、旋轉、複製、刪除套用整組。材質與其他屬性只改主選物件。"), Count)));
     Row(Caption(TEXT("選取的物件")), 0);
     Row(TextRow(TEXT("名稱"), TEXT("Name")));
     if (bHanging)
@@ -155,13 +158,13 @@ void SHomeformPanel::RebuildInspector()
             Row(Field(TEXT("離地"), TEXT("Y"), TEXT("cm")));
         }
     }
-    Row(Field(TEXT("旋轉"), TEXT("Rotation"), TEXT("°")));
+    Row(Field(Count > 1 ? TEXT("整組旋轉") : TEXT("旋轉"), TEXT("Rotation"), TEXT("°")));
     Row(Field(TEXT("位置 X"), TEXT("X"), TEXT("cm")));
     Row(Field(TEXT("位置 Z"), TEXT("Z"), TEXT("cm")));
     Row(Pair(Button(TEXT("↺ 15° (Q)"), [](AB09Walker& Target) { Target.RotateSelected(-15); }), Button(TEXT("↻ 15° (E)"), [](AB09Walker& Target) { Target.RotateSelected(15); })), 6);
     Row(SNew(SHorizontalBox)
-        + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 2, 0) [ Button(TEXT("複製"), [](AB09Walker& Target) { Target.DuplicateSelected(); }) ]
-        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button(TEXT("刪除"), [](AB09Walker& Target) { Target.DeleteSelected(); }) ]
+        + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 2, 0) [ Button(Count > 1 ? TEXT("整組複製") : TEXT("複製"), [](AB09Walker& Target) { Target.DuplicateSelected(); }) ]
+        + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 2, 0) [ Button(Count > 1 ? TEXT("整組刪除") : TEXT("刪除"), [](AB09Walker& Target) { Target.DeleteSelected(); }) ]
         + SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0)
         [ Button([](AB09Walker& Target) { return D::Boolean(Target.SelectedItem(), TEXT("Locked")) ? FString(TEXT("解鎖")) : FString(TEXT("鎖定")); }, [](AB09Walker& Target) { Target.ToggleItemLock(); }) ]);
 
@@ -256,6 +259,26 @@ void SHomeformPanel::RebuildInspector()
         }
         if (D::Child(Properties, TEXT("light"))) Row(FlagRow(TEXT("作為燈具發光"), TEXT("EmitsLight"), true));
         Row(FlagRow(TEXT("可放在桌面／檯面上"), TEXT("Properties.rests_on_surfaces")));
+        Row(FlagRow(TEXT("可掛衣服"), TEXT("Properties.can_hang_clothes")));
+        if (D::Boolean(Properties,TEXT("can_hang_clothes")))
+        {
+            Row(Field(TEXT("可掛長度"), TEXT("Properties.rail_length_ratio"), TEXT("cm")));
+            Row(Field(TEXT("桿頂距底部"), TEXT("Properties.rail_height_ratio"), TEXT("cm")));
+            Row(Field(TEXT("桿心距背面"), TEXT("Properties.rail_depth_ratio"), TEXT("cm")));
+            Row(Field(TEXT("預設掛角"), TEXT("Properties.rail_angle_degrees"), TEXT("°")));
+        }
+        Row(FlagRow(TEXT("可被懸掛"), TEXT("Properties.can_be_hung")));
+        if (D::Boolean(Properties,TEXT("can_be_hung")))
+        {
+            Row(Field(TEXT("掛鉤 X"), TEXT("Properties.hook_x_ratio"), TEXT("cm")));
+            Row(Field(TEXT("掛鉤高度"), TEXT("Properties.hook_y_ratio"), TEXT("cm")));
+            Row(Field(TEXT("掛鉤 Z"), TEXT("Properties.hook_z_ratio"), TEXT("cm")));
+            if (Item->HasField(TEXT("HangParent")))
+            {
+                Row(Note(TEXT("已掛載。拖離衣桿或直接修改位置可解除掛載。")));
+                Row(Button(TEXT("解除掛載"), [](AB09Walker& Target){ Target.UnhangSelected(); }));
+            }
+        }
     }
     TArray<FHomeClearance> Gaps;
     Walker->Clearances(Gaps);

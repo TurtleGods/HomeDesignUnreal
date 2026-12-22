@@ -11,6 +11,13 @@ public:
     TSharedPtr<FJsonObject> Root;
     FString Status;
     FString SelectedId;
+    TArray<FString> ExtraSelection; // transient, never serialized
+    void RefreshHanging();
+    bool HasHangers(const FString& RailId, bool bLockedOnly = false) const;
+    bool RotateGroup(const TArray<FString>& Ids, double Radians);
+    bool DuplicateGroup(const TArray<FString>& Ids);
+    bool RemoveGroup(const TArray<FString>& Ids, bool bRemoveChildren);
+    bool HasUnselectedHangers(const TArray<FString>& Ids) const;
     bool Load(const FString& Filename);
     bool LoadJson(const FString& Json);
     bool Save(const FString& Filename);
@@ -65,6 +72,7 @@ private:
     FString SavedState;
     bool Validate(const TSharedPtr<FJsonObject>& Object);
     bool Restore(const FString& Json);
+    bool CollectEditable(const TArray<FString>& Ids, TArray<TSharedPtr<FJsonObject>>& Out);
     bool Editable(const FString& Id, TSharedPtr<FJsonObject>& Out);
 };
 

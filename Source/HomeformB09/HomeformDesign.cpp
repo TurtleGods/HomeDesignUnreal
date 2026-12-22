@@ -14,6 +14,8 @@
 #include "GenericPlatform/GenericWindow.h"
 #include "HomeDesignItem.h"
 #include "HomeformWorld.h"
+#include "HomeformHanging.h"
+#include "Misc/MessageDialog.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Widgets/SWindow.h"
 #if PLATFORM_WINDOWS
@@ -42,6 +44,10 @@ bool AB09Walker::SelectedHasLight() const
 FString AB09Walker::StatusText() const
 {
     if (!World || !World->Document.Root) return Notice;
+    if (IsPlacing() && Pending->HasField(TEXT("HangParent")))
+        return TEXT("已對準掛衣桿，左右移動定位，左鍵掛上，右鍵取消。");
+    if (IsPlacing() && HomeHanging::CanHang(Pending))
+        return TEXT("移到掛衣桿附近可吸附，左鍵放置，右鍵取消。");
     if (IsPlacing())
         return FString::Printf(TEXT("正在放置「%s」：移動滑鼠預覽，左鍵放下，右鍵／Esc 取消。%s"), *FHomeformDocument::String(Pending, TEXT("Name")),
             bPlacementValid ? TEXT("") : TEXT("（這裡放不下）"));
@@ -60,6 +66,7 @@ void AB09Walker::Select(const FString& Id)
 {
     if (!World) return;
     World->Document.SelectedId = Id;
+    World->Document.ExtraSelection.Reset();
     const auto Item = SelectedItem();
     if (!Item) { World->Document.SelectedId.Reset(); Notice.Reset(); return; }
     Notice = FHomeformDocument::String(Item, TEXT("Name")) + (World->Document.IsLocked(Item) ? TEXT("（已凍結，無法移動）") : TEXT(""));
@@ -252,20 +259,14 @@ void AB09Walker::TickDesign(float DeltaSeconds)
         {
             Point += DragOffset;
             Point = FVector(FMath::RoundToDouble(Point.X), FMath::RoundToDouble(Point.Y), DragPlaneZ);
-            const FString Id = SelectedId();
             const auto Moving = SelectedItem();
-            if (RestsOnFurniture(Moving))
+            if (DragStarts.Num()==1 && !HomeHanging::CanHang(Moving) && RestsOnFurniture(Moving))
             {
                 if (!CursorOnPlane(0, Point)) return;
                 if (!FurniturePoint(Moving, Point, true))
                     Point = FVector(FMath::RoundToDouble(Point.X), FMath::RoundToDouble(Point.Y), 0);
             }
-            if (World->Document.SetPosition(Id, Point))
-            {
-                // Pre-built structure has no movable actor until its first edit.
-                auto* Actor = World->FindActor(Id);
-                if (Actor && !World->UsesBaked(Id)) Actor->ApplyTransform(); else World->SyncItem(Id);
-            }
+            MoveSelection(Point, Mouse);
         }
     }
 }
@@ -291,12 +292,39 @@ void AB09Walker::PrimaryPressed()
         if (CursorOnPlane(0, Point)) ConfirmPlacementAt(Point, true);
         return;
     }
-    if (BeginResize(FVector2D(X, Y))) return;
+    const bool bExtend = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+    auto& Doc = World->Document;
+    if (!bExtend && Doc.ExtraSelection.IsEmpty() && BeginResize(FVector2D(X, Y))) return;
     if (!CursorRay(Origin, Direction)) return;
-    Select(PickAt(Origin, Direction));
+    const FString HitId = PickAt(Origin, Direction);
+    if (bExtend) { ToggleSelection(HitId); return; }
+    if (Doc.ExtraSelection.Remove(HitId))
+    {
+        Doc.ExtraSelection.Add(Doc.SelectedId);
+        Doc.SelectedId = HitId;
+    }
+    else if (HitId != SelectedId() || Doc.ExtraSelection.IsEmpty()) Select(HitId);
     const auto Item = SelectedItem();
     FVector Point;
     if (!Item || World->Document.IsLocked(Item)) return;
+    DragStarts.Reset();
+    for (const FString& Id : SelectionIds())
+    {
+        const auto Member = Doc.Find(Id);
+        if (!Member || Doc.IsLocked(Member) || (HomeHanging::IsRail(Member) && Doc.HasHangers(Id,true)))
+        {
+            Notice = TEXT("選取項目或掛載衣物已鎖定，請先解鎖。");
+            return;
+        }
+        DragStarts.Add(Id,AHomeDesignItem::PositionOf(Member));
+    }
+    HookDragOffset = FVector2D::ZeroVector;
+    if (const auto Rail = Doc.Find(FHomeformDocument::String(Item,TEXT("HangParent"))))
+    {
+        FVector2D Hook;
+        if (PC->ProjectWorldLocationToScreen(HomeHanging::Contact(Rail,FHomeformDocument::Number(Item,TEXT("HangOffset"))),Hook))
+            HookDragOffset = Hook-FVector2D(X,Y);
+    }
     DragPlaneZ = AHomeDesignItem::PositionOf(Item).Z;
     if (!CursorOnPlane(DragPlaneZ, Point)) return;
     DragOffset = AHomeDesignItem::PositionOf(Item) - Point;
@@ -309,6 +337,7 @@ void AB09Walker::PrimaryReleased()
     if (bResizing) { EndResize(); return; }
     if (!bDragging || !World) return;
     bDragging = false;
+    DragStarts.Reset();
     if (World->Document.CommitChange()) { Changed(); Notice = TEXT("已移動。Ctrl+Z 可復原。"); }
 }
 void AB09Walker::OrbitPressed()
@@ -336,6 +365,7 @@ void AB09Walker::RotateRight() { RotateSelected(15); }
 void AB09Walker::Cancel()
 {
     if (bPhoto) { TogglePhoto(); return; }
+    if (bDragging) PrimaryReleased();
     if (IsPlacing()) CancelPlacement();
     else if (bPendingPack) CancelPendingPack();
     else if (View == EHomeView::Walk && (bFreeWalk || !WalkPersonId.IsEmpty())) SetView(LastDesignView);
@@ -347,24 +377,54 @@ void AB09Walker::RotateSelected(float Degrees)
     if (IsPlacing())
     {
         Pending->SetNumberField(TEXT("Rotation"), FMath::UnwindRadians(FHomeformDocument::Number(Pending, TEXT("Rotation")) + FMath::DegreesToRadians(Degrees)));
+        if (Pending->HasField(TEXT("HangParent")))
+        {
+            Pending->SetNumberField(TEXT("HangRotation"), FHomeformDocument::Number(Pending,TEXT("HangRotation")) + FMath::DegreesToRadians(Degrees));
+            HomeHanging::Apply(Pending,World->Document.Find(FHomeformDocument::String(Pending,TEXT("HangParent"))));
+        }
         if (Preview) Preview->ApplyTransform();
         return;
     }
     const auto Item = SelectedItem();
     if (!bDesign || !Item) return;
     const double Rotation = FMath::UnwindRadians(FHomeformDocument::Number(Item, TEXT("Rotation")) + FMath::DegreesToRadians(Degrees));
-    if (World->Document.SetNumber(SelectedId(), TEXT("Rotation"), Rotation)) Changed(); else Notice = World->Document.Status;
+    if (bDragging) PrimaryReleased();
+    auto& Doc = World->Document;
+    if (!Doc.ExtraSelection.IsEmpty())
+    {
+        const double Delta = FMath::UnwindRadians(FMath::DegreesToRadians(double(Degrees)));
+        if (FMath::IsNearlyZero(Delta)) return;
+        if (Doc.RotateGroup(SelectionIds(), Delta)) { Changed(); Notice = TEXT("已整組旋轉。"); }
+        else Notice = Doc.Status;
+        return;
+    }
+    if (Doc.SetNumber(SelectedId(), TEXT("Rotation"), Rotation)) Changed(); else Notice = Doc.Status;
 }
 void AB09Walker::DeleteSelected()
 {
     if (IsPlacing()) { CancelPlacement(); return; }
     if (!bDesign || !SelectedItem()) return;
-    if (World->Document.Remove(SelectedId())) { Changed(); Notice = TEXT("已刪除。Ctrl+Z 可復原。"); } else Notice = World->Document.Status;
+    if (bDragging) PrimaryReleased();
+    auto& Doc = World->Document;
+    const auto Ids = SelectionIds();
+    bool bRemoveChildren = false;
+    if (Doc.HasUnselectedHangers(Ids))
+    {
+        const auto Choice = FMessageDialog::Open(EAppMsgType::YesNoCancel,
+            FText::FromString(TEXT("是否一併刪除衣桿上未選取的衣物？選「否」只刪除已選物件，其他衣物留在原位。")));
+        if (Choice != EAppReturnType::Yes && Choice != EAppReturnType::No) return;
+        bRemoveChildren = Choice == EAppReturnType::Yes;
+    }
+    if (Doc.RemoveGroup(Ids,bRemoveChildren)) { Changed(); Notice = TEXT("已刪除，Ctrl+Z 可復原。"); }
+    else Notice = Doc.Status;
 }
 void AB09Walker::DuplicateSelected()
 {
     if (!bDesign || !SelectedItem()) return;
-    if (World->Document.Duplicate(SelectedId()).IsEmpty()) Notice = World->Document.Status; else { Changed(); Notice = TEXT("已複製。"); }
+    if (bDragging) PrimaryReleased();
+    if (!World->Document.DuplicateGroup(SelectionIds())) { Notice = World->Document.Status; return; }
+    Changed();
+    Notice = TEXT("已複製，拖曳可移動副本。");
 }
 void AB09Walker::UndoEdit()
 {
@@ -551,6 +611,17 @@ bool AB09Walker::UpdatePlacement(const FVector& Location, bool bFromCursor)
             }
         }
         Pending->SetNumberField(TEXT("Y"), Y);
+        if (HomeHanging::CanHang(Pending))
+        {
+            const bool bWasHung = Pending->HasField(TEXT("HangParent"));
+            const auto* PC = Cast<APlayerController>(GetController());
+            float X=0, Z=0;
+            if (!bFromCursor || !PC || !PC->GetMousePosition(X,Z) || !SnapHanger(Pending,FVector2D(X,Z)))
+            {
+                HomeHanging::Detach(Pending);
+                if (bWasHung) Pending->SetNumberField(TEXT("Rotation"),0);
+            }
+        }
     }
     else if (Kind == TEXT("person"))
     {

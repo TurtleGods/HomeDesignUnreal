@@ -1,0 +1,32 @@
+{
+  "id": "white-wall-clothes-rail-120",
+  "name": "白色壁掛衣桿 120 cm",
+  "file": "models/white-wall-clothes-rail-120.glb",
+  "dimensions_m": [
+    1.2,
+    0.05,
+    0.09
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "default_elevation_m": 1.65,
+    "can_hang_clothes": true,
+    "rail_length_ratio": 0.925,
+    "rail_height_ratio": 1,
+    "rail_depth_ratio": 0.9444444444444444,
+    "rail_angle_degrees": 0
+  },
+  "accuracy": "visual approximation",
+  "reference": "User photographs. Width includes both plates. Projection measured to outer face.",
+  "construction": {
+    "rod_diameter_mm": 10,
+    "plate_diameter_mm": 50,
+    "mount_spacing_mm": 1150,
+    "plate_thickness_mm": 3,
+    "bend_radius_mm": 20,
+    "holes_per_plate": 3,
+    "hole_diameter_mm": 5
+  },
+  "sha256": "85e3f0acd096f649c80a0de9bae8d06f2ec91c95e992228df5ebcc40d353d63d"
+}

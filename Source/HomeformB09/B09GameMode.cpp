@@ -508,8 +508,9 @@ void AB09HUD::DrawHUD()
     if (Pawn->bDesign)
     {
         TArray<FVector> Corners;
-        if (Pawn->World && Pawn->World->Corners(Pawn->SelectedId(), Corners))
+        for (const FString& Id : Pawn->SelectionIds())
         {
+            if (!Pawn->World->Corners(Id, Corners)) continue;
             const int32 Edges[12][2] = { {0,1},{1,2},{2,3},{3,0},{4,5},{5,6},{6,7},{7,4},{0,4},{1,5},{2,6},{3,7} };
             for (const auto& Edge : Edges)
             {

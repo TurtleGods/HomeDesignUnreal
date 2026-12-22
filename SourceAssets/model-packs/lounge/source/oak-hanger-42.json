@@ -1,0 +1,29 @@
+{
+  "id": "oak-hanger-42",
+  "name": "淺橡木空衣架 42 cm",
+  "file": "models/oak-hanger-42.glb",
+  "dimensions_m": [
+    0.42,
+    0.173203,
+    0.047993
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "can_be_hung": true,
+    "hook_x_ratio": 0,
+    "hook_y_ratio": 0.9769076196697632,
+    "hook_z_ratio": 0
+  },
+  "accuracy": "visual approximation",
+  "construction": {
+    "hanger_width_mm": 420,
+    "style": "empty",
+    "hook_contact_m": [
+      0,
+      0.169203,
+      -0.000002
+    ]
+  },
+  "sha256": "f813b5c8daba9e8a3898b12f06ec8eebc99a9b5bd47854cdf30ee63396d0d97f"
+}

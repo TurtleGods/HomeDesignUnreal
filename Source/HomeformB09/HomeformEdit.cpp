@@ -5,6 +5,7 @@
 #include "Dom/JsonObject.h"
 #include "HomeDesignItem.h"
 #include "HomeformWorld.h"
+#include "HomeformHanging.h"
 
 namespace
 {
@@ -186,12 +187,20 @@ double AB09Walker::SelectedValue(const FString& Field) const
     }
     FString Leaf;
     const auto Holder = FieldOwner(Field, Leaf);
+    const double Size = HomeHanging::Dimension(Item,Leaf);
+    if (Size > 0) return D::Number(Holder,Leaf) * Size * 100;
     return Holder ? D::Number(Holder, Leaf, DefaultOf(Leaf)) * Factor(Leaf) : 0;
 }
 
 void AB09Walker::SetSelectedValue(const FString& Field, double Value)
 {
     if (!World || !FMath::IsFinite(Value)) return;
+    if (Field == TEXT("Rotation") && !World->Document.ExtraSelection.IsEmpty())
+    {
+        // The numeric field displays the primary angle. Apply its delta, not its absolute value.
+        RotateSelected(static_cast<float>(FMath::Fmod(Value - SelectedValue(Field),360.0)));
+        return;
+    }
     if (Field == TEXT("Room.Height")) { SetRoomValue(TEXT("Height"), Value); return; }
     const auto Item = SelectedItem();
     if (Item && (Field == TEXT("Cord") || Field == TEXT("ShadeDiameter") || Field == TEXT("Mount")))
@@ -236,7 +245,14 @@ void AB09Walker::SetSelectedValue(const FString& Field, double Value)
     EditField(Field, [&](FJsonObject& Holder, const FString& Name)
     {
         double Stored = Value / Factor(Name);
-        if (Name == TEXT("Rotation")) Stored = FMath::UnwindRadians(Stored);
+        const double Size = HomeHanging::Dimension(Item,Name);
+        if (Size > 0)
+        {
+            const bool bCentered = Name == TEXT("hook_x_ratio") || Name == TEXT("hook_z_ratio");
+            Stored = FMath::Clamp(Value / (Size*100), bCentered ? -.5 : 0., bCentered ? .5 : 1.);
+        }
+        else if (Name == TEXT("rail_angle_degrees")) Stored = FMath::UnwindDegrees(Value);
+        else if (Name == TEXT("Rotation")) Stored = FMath::UnwindRadians(Stored);
         else if (bSurface && (Name == TEXT("Width") || Name == TEXT("Height"))) Stored = FMath::Clamp(Stored, .05, 20.0);
         else if (Field.Contains(TEXT("Openings."))) Stored = Name == TEXT("Center") ? FMath::Clamp(Stored, -20.0, 20.0) : FMath::Clamp(Stored, Name == TEXT("SillHeight") ? .1 : .3, 8.0);
         else if (bRoom && (Name == TEXT("Width") || Name == TEXT("Depth"))) Stored = FMath::Clamp(Stored, 1.0, 40.0);
@@ -299,6 +315,18 @@ void AB09Walker::SetSelectedFlag(const FString& Field, bool bValue)
     EditField(Field, [&](FJsonObject& Holder, const FString& Name)
     {
         Holder.SetBoolField(Name, bValue);
+        if (bValue && Name == TEXT("can_hang_clothes"))
+        {
+            Holder.SetBoolField(TEXT("can_be_hung"),false);
+            if (!Holder.HasField(TEXT("rail_length_ratio"))) Holder.SetNumberField(TEXT("rail_length_ratio"),1);
+            if (!Holder.HasField(TEXT("rail_height_ratio"))) Holder.SetNumberField(TEXT("rail_height_ratio"),1);
+            if (!Holder.HasField(TEXT("rail_depth_ratio"))) Holder.SetNumberField(TEXT("rail_depth_ratio"),.5);
+        }
+        if (bValue && Name == TEXT("can_be_hung"))
+        {
+            Holder.SetBoolField(TEXT("can_hang_clothes"),false);
+            if (!Holder.HasField(TEXT("hook_y_ratio"))) Holder.SetNumberField(TEXT("hook_y_ratio"),1);
+        }
         // A rug is walked over, never sat on.
         if (Name == TEXT("can_sit") && bValue && Holder.GetStringField(TEXT("type")) == TEXT("rug")) Holder.SetBoolField(Name, false);
     });

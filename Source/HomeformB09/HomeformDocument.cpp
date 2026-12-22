@@ -1,4 +1,5 @@
 #include "HomeformDocument.h"
+#include "HomeformHanging.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -102,6 +103,8 @@ bool FHomeformDocument::LoadJson(const FString& Json)
     for (const auto& Value : Items()) AnchorBeam(Value->AsObject());
     if (!Root->HasField(TEXT("StructuresLocked"))) Root->SetBoolField(TEXT("StructuresLocked"), true);
     UndoStates.Reset(); RedoStates.Reset(); PendingChange.Reset(); SelectedId.Reset();
+    ExtraSelection.Reset();
+    RefreshHanging();
     SavedState = Serialize(); Status = TEXT("已載入專案。");
     return true;
 }
@@ -134,6 +137,7 @@ void FHomeformDocument::BeginChange() { if (PendingChange.IsEmpty()) PendingChan
 bool FHomeformDocument::CommitChange()
 {
     if (PendingChange.IsEmpty()) return false;
+    RefreshHanging();
     const FString Now = Serialize();
     // While held, the state from before the hold stays pending; report only whether this edit moved anything.
     if (bHeld) { const bool bMoved = Now != HeldState; HeldState = Now; return bMoved; }
@@ -164,6 +168,7 @@ bool FHomeformDocument::Editable(const FString& Id, TSharedPtr<FJsonObject>& Out
 {
     Out = Find(Id);
     if (!Out) { Status = TEXT("請先選取物件。"); return false; }
+    if (HomeHanging::IsRail(Out) && HasHangers(Id,true)) { Status = TEXT("請先解除掛載衣物的鎖定。"); return false; }
     if (IsLocked(Out)) { Status = TEXT("此物件已凍結，請先解除鎖定。"); return false; }
     return true;
 }
@@ -173,7 +178,7 @@ bool FHomeformDocument::SetNumber(const FString& Id, const FString& Field, doubl
     if (!FMath::IsFinite(Value) || FMath::Abs(Value) > 10000 || !Editable(Id, Item)) return false;
     if ((Field == TEXT("Width") || Field == TEXT("Depth") || Field == TEXT("Height")) && (Value < .005 || Value > 100))
     { Status = TEXT("尺寸必須介於 0.005 與 100 公尺。"); return false; }
-    BeginChange(); Item->SetNumberField(Field, Value); AnchorBeam(Item); return CommitChange();
+    return Edit(Id, [&](const TSharedPtr<FJsonObject>& Target){ Target->SetNumberField(Field, Value); });
 }
 bool FHomeformDocument::SetString(const FString& Id, const FString& Field, const FString& Value)
 {
@@ -196,7 +201,17 @@ bool FHomeformDocument::Edit(const FString& Id, TFunctionRef<void(const TSharedP
 {
     TSharedPtr<FJsonObject> Target = Root;
     if (!Root || (!Id.IsEmpty() && !Editable(Id, Target))) return false;
+    const bool bAttached = Target->HasField(TEXT("HangParent"));
+    const double Before = Number(Target, TEXT("Rotation"));
+    const FVector OldLocation(Number(Target,TEXT("X")), Number(Target,TEXT("Z")), Number(Target,TEXT("Y")));
     BeginChange(); Change(Target);
+    if (bAttached && Target->HasField(TEXT("HangParent")))
+    {
+        if (OldLocation != FVector(Number(Target,TEXT("X")), Number(Target,TEXT("Z")), Number(Target,TEXT("Y"))))
+            HomeHanging::Detach(Target);
+        else if (Number(Target,TEXT("Rotation")) != Before)
+            Target->SetNumberField(TEXT("HangRotation"), FMath::UnwindRadians(Number(Target,TEXT("HangRotation")) + Number(Target,TEXT("Rotation")) - Before));
+    }
     if (!Id.IsEmpty()) AnchorBeam(Target);
     return CommitChange();
 }
@@ -277,28 +292,116 @@ FString FHomeformDocument::Add(const TSharedPtr<FJsonObject>& Source)
     Item->SetStringField(TEXT("Id"), Id);
     BeginChange();
     auto Values = Items(); Values.Add(MakeShared<FJsonValueObject>(Item)); Root->SetArrayField(TEXT("Items"), Values);
-    CommitChange(); SelectedId = Id; return Id;
+    CommitChange(); ExtraSelection.Reset(); SelectedId = Id; return Id;
 }
 bool FHomeformDocument::Remove(const FString& Id)
 {
-    TSharedPtr<FJsonObject> Item; if (!Editable(Id, Item)) return false;
-    BeginChange(); auto Values = Items();
-    Values.RemoveAll([&Id](const auto& Value) { return String(Value->AsObject(), TEXT("Id")) == Id; });
-    Root->SetArrayField(TEXT("Items"), Values); if (SelectedId == Id) SelectedId.Reset(); return CommitChange();
+    return RemoveGroup({Id}, false);
 }
 FString FHomeformDocument::Duplicate(const FString& Id)
 {
-    TSharedPtr<FJsonObject> Item; if (!Editable(Id, Item)) return TEXT("");
-    auto Copy = Clone(Item);
-    Copy->SetNumberField(TEXT("X"), Number(Copy, TEXT("X")) + .25);
-    Copy->SetNumberField(TEXT("Z"), Number(Copy, TEXT("Z")) + .25);
-    Copy->SetStringField(TEXT("Name"), String(Copy, TEXT("Name")) + TEXT(" 副本"));
-    return Add(Copy);
+    return DuplicateGroup({Id}) ? SelectedId : FString();
+}
+
+// Validate the whole selection before starting a single undo transaction.
+bool FHomeformDocument::CollectEditable(const TArray<FString>& Ids, TArray<TSharedPtr<FJsonObject>>& Out)
+{
+    TSet<FString> Seen;
+    for (const FString& Id : Ids)
+    {
+        if (Seen.Contains(Id)) continue;
+        TSharedPtr<FJsonObject> Item;
+        if (!Editable(Id,Item)) return false;
+        Seen.Add(Id);
+        Out.Add(Item);
+    }
+    return !Out.IsEmpty();
+}
+
+bool FHomeformDocument::RotateGroup(const TArray<FString>& Ids, double Radians)
+{
+    TArray<TSharedPtr<FJsonObject>> Members;
+    if (!FMath::IsFinite(Radians) || !CollectEditable(Ids,Members)) return false;
+    FVector Pivot = FVector::ZeroVector;
+    TArray<FVector> Positions;
+    for (const auto& Item : Members)
+    {
+        const FVector P(Number(Item,TEXT("X")),Number(Item,TEXT("Z")),0);
+        Positions.Add(P);
+        Pivot += P;
+    }
+    Pivot /= Members.Num();
+    for (auto& P : Positions)
+    {
+        P = Pivot + (P-Pivot).RotateAngleAxisRad(-Radians,FVector::UpVector);
+        if (P.ContainsNaN() || P.GetAbsMax()>10000) { Status = TEXT("旋轉後的位置超出範圍。"); return false; }
+    }
+    BeginChange();
+    for (int32 Index=0; Index<Members.Num(); ++Index)
+    {
+        const auto& Item = Members[Index];
+        // Selected rails drive their children once at commit.
+        if (Ids.Contains(String(Item,TEXT("HangParent")))) continue;
+        if (Item->HasField(TEXT("HangParent"))) HomeHanging::Detach(Item);
+        Item->SetNumberField(TEXT("X"),Positions[Index].X);
+        Item->SetNumberField(TEXT("Z"),Positions[Index].Y);
+        Item->SetNumberField(TEXT("Rotation"),FMath::UnwindRadians(Number(Item,TEXT("Rotation"))+Radians));
+    }
+    return CommitChange();
+}
+
+bool FHomeformDocument::DuplicateGroup(const TArray<FString>& Ids)
+{
+    TArray<TSharedPtr<FJsonObject>> Members;
+    if (!CollectEditable(Ids,Members)) return false;
+    if (Items().Num()+Members.Num()>10000) { Status = TEXT("複製後將超過物件數量上限。"); return false; }
+    TMap<FString,FString> NewIds;
+    TArray<FString> Copies;
+    for (const auto& Item : Members)
+    {
+        const FString Id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+        NewIds.Add(String(Item,TEXT("Id")),Id);
+        Copies.Add(Id);
+    }
+    auto Values = Items();
+    for (const auto& Item : Members)
+    {
+        const auto Copy = Clone(Item);
+        if (!Copy) { Status = TEXT("無法複製選取物件。"); return false; }
+        Copy->SetStringField(TEXT("Id"),NewIds.FindChecked(String(Item,TEXT("Id"))));
+        Copy->SetStringField(TEXT("Name"),String(Item,TEXT("Name")) + TEXT(" 副本"));
+        const FString Parent = String(Item,TEXT("HangParent"));
+        if (const auto* NewParent = NewIds.Find(Parent))
+            Copy->SetStringField(TEXT("HangParent"),*NewParent);
+        else if (!Parent.IsEmpty() && Members.Num()==1)
+        {
+            const double Offset = Number(Item,TEXT("HangOffset"));
+            Copy->SetNumberField(TEXT("HangOffset"),Offset + (Offset > .38 ? -.1 : .1));
+        }
+        else
+        {
+            if (!Parent.IsEmpty()) HomeHanging::Detach(Copy);
+            for (const TCHAR* Axis : {TEXT("X"),TEXT("Z")})
+            {
+                const double Position = Number(Item,Axis)+.25;
+                if (Position>10000) { Status = TEXT("副本位置超出範圍。"); return false; }
+                Copy->SetNumberField(Axis,Position);
+            }
+        }
+        AnchorBeam(Copy);
+        Values.Add(MakeShared<FJsonValueObject>(Copy));
+    }
+    BeginChange();
+    Root->SetArrayField(TEXT("Items"),Values);
+    SelectedId = Copies[0];
+    Copies.RemoveAt(0);
+    ExtraSelection = MoveTemp(Copies);
+    return CommitChange();
 }
 bool FHomeformDocument::Restore(const FString& Json)
 {
     auto Parsed = ReadObject(Json); if (!Validate(Parsed)) return false;
-    Root = Parsed; PendingChange.Reset(); if (!Find(SelectedId)) SelectedId.Reset(); return true;
+    Root = Parsed; PendingChange.Reset(); ExtraSelection.Reset(); RefreshHanging(); if (!Find(SelectedId)) SelectedId.Reset(); return true;
 }
 bool FHomeformDocument::Undo()
 {

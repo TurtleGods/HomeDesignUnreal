@@ -292,7 +292,7 @@ FString SHomeformPanel::ListState(const AB09Walker& Walker) const
 {
     if (LeftTab == 3) return TEXT("env:") + FHomeformDocument::String(Walker.World->Document.Root, TEXT("Panorama"))
         + (Walker.LightsOnly() ? TEXT(":only") : TEXT(":normal"));
-    FString State = FString::FromInt(LeftTab) + Walker.SelectedId();
+    FString State = FString::FromInt(LeftTab) + FString::Join(Walker.SelectionIds(),TEXT("|"));
     for (const auto& Value : Walker.World->Document.Items())
     {
         const auto Item = Value->AsObject();
@@ -329,16 +329,20 @@ void SHomeformPanel::BuildObjects(AB09Walker& Walker)
         for (const auto& Item : Shown)
         {
             const FString Id = FHomeformDocument::String(Item, TEXT("Id"));
-            const FString Label = FString(Id == Selected ? TEXT("● ") : TEXT("")) + FHomeformDocument::String(Item, TEXT("Name"), TEXT("未命名")) + (Walker.World->Document.IsLocked(Item) ? TEXT("（凍結）") : TEXT(""));
+            const FString Label = FString(Id == Selected ? TEXT("● ") : Walker.World->Document.ExtraSelection.Contains(Id) ? TEXT("○ ") : TEXT("")) + FHomeformDocument::String(Item, TEXT("Name"), TEXT("未命名")) + (Walker.World->Document.IsLocked(Item) ? TEXT("（凍結）") : TEXT(""));
             Catalog->AddSlot().AutoHeight().Padding(10, 1, 0, 1)
             [
                 SNew(SButton).IsFocusable(false).HAlign(HAlign_Left)
-                .OnClicked_Lambda([this, Id]() { if (auto* Target = Owner.Get()) Target->SelectAndFocus(Id); return FReply::Handled(); })
+                .OnClicked_Lambda([this, Id]() { if (auto* Target = Owner.Get())
+                {
+                    if (FSlateApplication::Get().GetModifierKeys().IsShiftDown()) Target->ToggleSelection(Id);
+                    else Target->SelectAndFocus(Id);
+                } return FReply::Handled(); })
                 [ SNew(STextBlock).Font(PanelFont(10)).Text(FText::FromString(Label)) ]
             ];
         }
     }
-    Catalog->AddSlot().AutoHeight().Padding(0, 8, 0, 8) [ Note(TEXT("物件依所在的地板區域分組。點名稱即可選取，並把畫面移到該物件。")) ];
+    Catalog->AddSlot().AutoHeight().Padding(0, 8, 0, 8) [ Note(TEXT("點名稱定位物件，Shift＋點選可加入或移出多選，再到場景拖曳一起移動。")) ];
 }
 
 // One switch per lamp, with the master switch and the walk lighting mode above them.

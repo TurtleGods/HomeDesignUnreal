@@ -1,0 +1,29 @@
+{
+  "id": "oak-hanger-ivory-knit",
+  "name": "木衣架・米白針織毛衣",
+  "file": "models/oak-hanger-ivory-knit.glb",
+  "dimensions_m": [
+    0.671941,
+    0.728,
+    0.14253
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "can_be_hung": true,
+    "hook_x_ratio": 0,
+    "hook_y_ratio": 0.994505959758134,
+    "hook_z_ratio": 0
+  },
+  "accuracy": "visual approximation",
+  "construction": {
+    "hanger_width_mm": 420,
+    "style": "knit",
+    "hook_contact_m": [
+      0,
+      0.724,
+      0
+    ]
+  },
+  "sha256": "4649975f796bd73234485f7bc09b907816bcbf3070eba67f4b6c7f2f4ac8962e"
+}

@@ -69,6 +69,9 @@ public:
     bool bDesign = false, bSeated = false;
     TWeakObjectPtr<AHomeDesignItem> SitTarget;
     FString SelectedId() const;
+    TArray<FString> SelectionIds() const;
+    void ToggleSelection(const FString& Id);
+    void UnhangSelected();
     TSharedPtr<FJsonObject> SelectedItem() const;
     FString StatusText() const;
     bool SelectedHasLight() const;
@@ -311,6 +314,10 @@ private:
     void TickWalk();
     bool CursorOnPlane(double Z, FVector& Out) const;
     void PrimaryPressed();
+    TMap<FString, FVector> DragStarts;
+    FVector2D HookDragOffset = FVector2D::ZeroVector;
+    bool SnapHanger(const TSharedPtr<FJsonObject>& Item, const FVector2D& Screen);
+    void MoveSelection(const FVector& Point, const FVector2D& Mouse);
     void PrimaryReleased();
     void OrbitPressed();
     void OrbitReleased();
