@@ -184,7 +184,11 @@ void AHomeformWorld::LoadBaked(const FString& Filename)
 bool AHomeformWorld::Initialize(bool bPreferUserSave, FString& Error)
 {
     const FString DataDirectory = FPaths::ProjectContentDir() / TEXT("Homeform/Data");
+#if WITH_EDITOR
+    // The editor has every pack's converted models in Content. The packaged application has none of them:
+    // each installed pack brings its own in prepared.pak, and lists them in prepared.json.
     if (!Catalog.Load(DataDirectory / TEXT("catalog.json"), Error)) return false;
+#endif
     LoadBaked(DataDirectory / TEXT("architecture.json"));
     // Installed packs live with the user's data. -HomeformPackRoot= points automated runs at a scratch folder.
     FString PackRoot = PackRootOverride;

@@ -1,6 +1,6 @@
-"""Imports the bundled material packs as Unreal textures.
+"""Imports the basic finishes that travel with the application as Unreal textures.
 
-Each ZIP under SourceAssets/material-packs (format homeform-material-pack-v1) is
+The ZIP in SourceAssets/material-packs/starter (format homeform-material-pack-v1) is
 checked against its SHA-256 list, its maps are imported to /Game/Homeform/Surfaces,
 and Content/Homeform/Data/materials.json records where each one went.
 Run with SceneBuilder.uproject; do not add -nullrhi.
@@ -45,7 +45,9 @@ def bring_in(file, folder, kind):
 
 
 materials = []
-for archive in sorted(SOURCE.glob("*/*.zip")):
+# Only the two basic finishes travel with the application. Every other material
+# pack is a download of its own, so it is not imported here.
+for archive in sorted((SOURCE / "starter").glob("*.zip")):
     with tempfile.TemporaryDirectory() as scratch, zipfile.ZipFile(archive) as pack:
         manifest = json.loads(pack.read("catalog.json").decode("utf-8-sig"))
         assert manifest["Format"] == "homeform-material-pack-v1", archive
