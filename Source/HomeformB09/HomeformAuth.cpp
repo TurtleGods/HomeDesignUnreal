@@ -44,12 +44,13 @@ const wchar_t* CredentialName()
 }
 #endif
 
-FString ReadCredential()
+FString ReadCredential(FString* Account = nullptr)
 {
 #if PLATFORM_WINDOWS
     PCREDENTIALW Record = nullptr;
     if (CredReadW(CredentialName(), CRED_TYPE_GENERIC, 0, &Record))
     {
+        if (Account) *Account = Record->UserName;
         FString Value(Record->CredentialBlobSize / sizeof(TCHAR), reinterpret_cast<TCHAR*>(Record->CredentialBlob));
         CredFree(Record);
         return Value;
@@ -58,7 +59,7 @@ FString ReadCredential()
     return {};
 }
 
-bool SaveCredential(const FString& Value)
+bool SaveCredential(const FString& Value, const FString& Account = {})
 {
 #if PLATFORM_WINDOWS
     if (Value.IsEmpty()) return CredDeleteW(CredentialName(), CRED_TYPE_GENERIC, 0) || ::GetLastError() == ERROR_NOT_FOUND;
@@ -67,6 +68,7 @@ bool SaveCredential(const FString& Value)
     Record.TargetName = const_cast<wchar_t*>(CredentialName());
     Record.CredentialBlob = reinterpret_cast<LPBYTE>(const_cast<TCHAR*>(*Value));
     Record.CredentialBlobSize = Value.Len() * sizeof(TCHAR);
+    Record.UserName = const_cast<wchar_t*>(*Account);
     Record.Persist = CRED_PERSIST_LOCAL_MACHINE;
     return CredWriteW(&Record, 0) != 0;
 #else
@@ -138,7 +140,7 @@ bool IsHomeform(const FString& Value)
 
 // Only inspect tokens from the direct HTTPS session response. The server
 // authorizes access. Keep an open document bound to the original account.
-bool SessionOwner(const FString& Token, FString& Owner)
+bool SessionOwner(const FString& Token, FString& Owner, double* Expiry = nullptr)
 {
     TArray<FString> Parts;
     Token.ParseIntoArray(Parts, TEXT("."), false);
@@ -148,6 +150,7 @@ bool SessionOwner(const FString& Token, FString& Owner)
         && FBase64::Decode(Parts[1], Payload, EBase64Mode::UrlSafe)
         && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Payload), Claims) && Claims
         && Claims->TryGetStringField(TEXT("app"), App) && App == TEXT("homeform")
+        && (!Expiry || Claims->TryGetNumberField(TEXT("exp"), *Expiry))
         && Claims->TryGetStringField(TEXT("sub"), Owner) && !Owner.IsEmpty();
 }
 }
@@ -171,6 +174,9 @@ void FHomeformAuth::CloseListener()
 void FHomeformAuth::Fail(FString Text)
 {
     Ready = false;
+    Access.Reset();
+    LockUntil = 0;
+    if (WaitingForAccess) { auto Done = MoveTemp(WaitingForAccess); Done({}); }
     Message = MoveTemp(Text);
     CloseListener();
 }
@@ -181,9 +187,28 @@ void FHomeformAuth::Start()
     if (IsHomeform(Refresh))
     {
         Message = TEXT("正在確認登入狀態…");
-        Request(TEXT("/api/auth/refresh-token"), TokenBody(Refresh));
+        Renew();
     }
     else ShowPrompt();
+}
+
+void FHomeformAuth::Renew()
+{
+    const double Now = FPlatformTime::Seconds();
+    if (LockUntil == 0) LockUntil = Now + 30;
+    Lock = MakeUnique<FSystemWideCriticalSection>(TEXT("HomeformStudioCredential"));
+    if (!Lock->IsValid())
+    {
+        Lock.Reset();
+        if (Now < LockUntil) return; // Tick tries again while another window renews.
+    }
+    LockUntil = 0;
+    // Another window of the same account may already hold a newer token; the one in memory is then spent.
+    FString Owner;
+    const FString Stored = ReadCredential(&Owner);
+    if (IsHomeform(Stored) && (Subject.IsEmpty() || Owner == Subject)) Refresh = Stored;
+    Offered = Refresh;
+    Request(TEXT("/api/auth/refresh-token"), TokenBody(Refresh));
 }
 
 void FHomeformAuth::OpenBrowser(const FString& Client)
@@ -209,11 +234,24 @@ void FHomeformAuth::OpenBrowser(const FString& Client)
     if (!Error.IsEmpty()) Fail(TEXT("無法開啟預設瀏覽器。"));
 }
 
+bool FHomeformAuth::CanSync() const { return Ready && !LocalAuth() && !Subject.IsEmpty(); }
+
+void FHomeformAuth::WithAccess(bool bRenew, TFunction<void(FString)> Callback)
+{
+    if (!CanSync() || Pending || WaitingForAccess) { Callback({}); return; }
+    if (!bRenew && !Access.IsEmpty() && Expires > FDateTime::UtcNow().ToUnixTimestamp() + 60)
+    {
+        Callback(Access);
+        return;
+    }
+    WaitingForAccess = MoveTemp(Callback);
+    Renew();
+}
+
 void FHomeformAuth::Tick()
 {
     const double Now = FPlatformTime::Seconds();
-    if (Ready && !Pending && Now >= NextCheck)
-        Request(TEXT("/api/auth/refresh-token"), TokenBody(Refresh));
+    if (LockUntil != 0 && !Pending) Renew();
     if (!Listener) return;
     if (Now > Deadline) return Fail(TEXT("登入逾時，請重新登入。"));
     bool Waiting = false;
@@ -286,6 +324,9 @@ void FHomeformAuth::Request(const FString& Route, TSharedPtr<FJsonObject> Data)
 
 void FHomeformAuth::Finish(int Status, const FString& Payload)
 {
+    Lock.Reset();
+    const FString Used = MoveTemp(Offered);
+    Offered.Reset();
     if (Exiting)
     {
         if (Status >= 200 && Status < 300) FPlatformMisc::RequestExit(false);
@@ -298,15 +339,17 @@ void FHomeformAuth::Finish(int Status, const FString& Payload)
     }
     if (Status == 401 || Status == 403)
     {
-        SaveCredential({});
+        // Remove only the token this window sent. Another window may have stored a valid one since.
+        if (!Used.IsEmpty() && ReadCredential() == Used) SaveCredential({});
         Refresh.Reset();
         return Fail(Status == 403 ? TEXT("此帳號未獲 Homeform 授權，請聯絡管理員。") : TEXT("登入失效或帳號已停用，請重新登入。"));
     }
     if (Status != 200)
     {
-        if (Ready && FPlatformTime::Seconds() < RetryUntil)
+        if (Ready && WaitingForAccess)
         {
-            NextCheck = FPlatformTime::Seconds() + 60;
+            auto Done = MoveTemp(WaitingForAccess);
+            Done({});
             return;
         }
         return Fail(Status == 503 || Status == 404 ? TEXT("伺服器尚未啟用 Homeform 登入。") : TEXT("無法連線至登入服務，請確認網路後重試。"));
@@ -321,17 +364,17 @@ void FHomeformAuth::Finish(int Status, const FString& Payload)
         return OpenBrowser(Value);
     }
     FString Token, Owner;
-    if (!Json->TryGetStringField(TEXT("token"), Token) || !SessionOwner(Token, Owner) ||
+    if (!Json->TryGetStringField(TEXT("token"), Token) || !SessionOwner(Token, Owner, &Expires) ||
         !Json->TryGetStringField(TEXT("refreshToken"), Value) || !IsHomeform(Value))
         return Fail(TEXT("服務未回傳 Homeform 登入憑證。"));
     if (!Subject.IsEmpty() && Owner != Subject)
         return Fail(TEXT("請使用原帳號重新登入，以繼續編輯目前的設計。"));
     Subject = Owner;
     Refresh = Value;
-    if (!SaveCredential(Value)) Warning = TEXT("登入成功，但無法儲存自動登入憑證。");
+    if (!SaveCredential(Value, Subject)) Warning = TEXT("登入成功，但無法儲存自動登入憑證。");
     Ready = true;
-    NextCheck = FPlatformTime::Seconds() + 600;
-    RetryUntil = NextCheck + 240;
+    Access = MoveTemp(Token);
+    if (WaitingForAccess) { auto Done = MoveTemp(WaitingForAccess); Done(Access); }
 }
 
 void FHomeformAuth::Logout()
@@ -342,9 +385,13 @@ void FHomeformAuth::Logout()
         Pending.Reset();
         Previous->CancelRequest();
     }
+    Lock.Reset();
+    Offered.Reset();
+    LockUntil = 0;
     Ready = false;
     if (!SaveCredential({}))
         return Fail(TEXT("無法清除 Windows 認證，請在認證管理員移除 HomeformStudio。"));
+    Access.Reset();
     Exiting = true;
     Message = TEXT("正在登出…");
     Request(TEXT("/api/auth/revoke-token"), TokenBody(Refresh));

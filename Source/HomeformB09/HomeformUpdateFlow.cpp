@@ -191,7 +191,14 @@ void AB09Walker::ApplyUpdate(const FHomeUpdate& Update, const FString& File)
         return;
     }
     // The application: keep the user's work first, then let the updater take over and close.
-    if (World->Document.IsDirty() && !SaveProjectNow()) { IFileManager::Get().Delete(*File); UpdateStatus = TEXT("目前的專案無法儲存，已取消更新。"); return; }
+    if (bCloudBusy)
+    {
+        IFileManager::Get().Delete(*File);
+        UpdateStatus = TEXT("雲端操作尚未完成，請稍後重新更新。");
+        return;
+    }
+    // The updater's local recovery save is not an explicit cloud save.
+    if (World->Document.IsDirty() && !SaveProjectNow(false)) { IFileManager::Get().Delete(*File); UpdateStatus = TEXT("目前的專案無法儲存，已取消更新。"); return; }
     FString Error;
     if (!FHomeformUpdates::StartApplicationUpdate(File, FPaths::FileExists(World->SavePath) ? World->SavePath : FString(), Error)) { IFileManager::Get().Delete(*File); UpdateStatus = Error; return; }
     UpdateStatus = TEXT("更新器已接手，程式即將關閉並重新啟動。");

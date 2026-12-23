@@ -154,6 +154,7 @@ void AB09Walker::StartWorkspace()
         if (!bSmoke && !bModelSmoke && !bDesignSmoke)
             GEngine->GameViewport->OnWindowCloseRequested().BindWeakLambda(this, [this]()
             {
+                if (bCloudBusy) { Notice = TEXT("雲端操作尚未完成，請稍後再關閉。"); return false; }
                 if (bQuitConfirmed || !World || !World->Document.Root || !World->Document.IsDirty()) return true;
                 PendingProject = TEXT("quit");
                 return false;

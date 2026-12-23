@@ -392,6 +392,17 @@ void SHomeformPanel::Tick(const FGeometry& Geometry, const double Time, const fl
     SCompoundWidget::Tick(Geometry, Time, DeltaTime);
     const auto* Walker = Owner.Get();
     if (!Walker || !Walker->World) return;
+    if (CloudList && CloudSeen != Walker->CloudRevision)
+    {
+        CloudSeen = Walker->CloudRevision;
+        CloudList->ClearChildren();
+        for (const auto& Row : Walker->CloudRows)
+            CloudList->AddSlot().AutoHeight().Padding(0, 3)
+                [ Button(Row.Value, [Id = Row.Key](AB09Walker& W) { W.OpenCloud(Id); }) ];
+        if (!Walker->CloudCursor.IsEmpty())
+            CloudList->AddSlot().AutoHeight().Padding(0, 3)
+                [ Button(TEXT("載入更多"), [](AB09Walker& W) { W.ListCloud(true); }) ];
+    }
     if (!HeldField.IsEmpty())
     {
         // Asked of the mouse rather than the button, which a rebuilt inspector may already have replaced.
@@ -782,10 +793,16 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
                     [
+                        SNew(SVerticalBox)
+                        + SVerticalBox::Slot().AutoHeight()
+                        [ Button(TEXT("開啟雲端設計稿"), [this](AB09Walker& W) { bNewMenu = false; W.ListCloud(); }) ]
+                        + SVerticalBox::Slot().AutoHeight()
+                        [
                         SNew(SVerticalBox).Visibility_Lambda([this]() { return bNewMenu ? EVisibility::Visible : EVisibility::Collapsed; })
                         + SVerticalBox::Slot().AutoHeight().Padding(0, 1) [ Button(TEXT("空白房間"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("new:empty")); }) ]
                         + SVerticalBox::Slot().AutoHeight().Padding(0, 1) [ Button(TEXT("B9 範例平面圖"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("new:b9")); }) ]
                         + SVerticalBox::Slot().AutoHeight().Padding(0, 1) [ Button(TEXT("B03F07 平面圖"), [this](AB09Walker& Walker) { bNewMenu = false; Walker.RequestProject(TEXT("new:b03f07")); }) ]
+                        ]
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
                     [
@@ -974,6 +991,29 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 4, 0) [ Button(TEXT("重新檢查"), [](AB09Walker& Walker) { Walker.CheckUpdates(); }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(4, 0, 4, 0) [ Button(TEXT("取消下載"), [](AB09Walker& Walker) { Walker.CancelUpdate(); }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(4, 0, 0, 0) [ Button(TEXT("關閉"), [](AB09Walker& Walker) { Walker.CloseUpdates(); }) ]
+                    ]
+                ]
+            ]
+        ]
+        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+        [
+            SNew(SBox).WidthOverride(510).Visibility_Lambda([this]() { auto* W = Owner.Get(); return W && W->bCloudMenu ? EVisibility::Visible : EVisibility::Collapsed; })
+            [
+                SNew(SHomeformPanelBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f,.035f,.045f,.99f)).Padding(18)
+                [
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight()
+                    [ SNew(STextBlock).Font(PanelFont(16)).ColorAndOpacity(PanelInk).Text(FText::FromString(TEXT("雲端設計稿"))) ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0,10)
+                    [ SNew(STextBlock).Font(PanelFont(11)).AutoWrapText(true).ColorAndOpacity(PanelInk)
+                        .Text_Lambda([this]() { auto* W = Owner.Get(); return W ? FText::FromString(W->CloudMessage) : FText::GetEmpty(); }) ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    [ SNew(SBox).MaxDesiredHeight(340) [ SNew(SScrollBox) + SScrollBox::Slot() [ SAssignNew(CloudList, SVerticalBox) ] ] ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(0,0,4,0) [ Button(TEXT("重新整理"), [](AB09Walker& W) { W.ListCloud(); }) ]
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(4,0,0,0) [ Button(TEXT("關閉"), [](AB09Walker& W) { if (!W.bCloudBusy) W.bCloudMenu = false; }) ]
                     ]
                 ]
             ]

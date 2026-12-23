@@ -23,6 +23,8 @@ public:
         int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override;
 private:
     TWeakObjectPtr<AB09Walker> Owner;
+    TSharedPtr<SVerticalBox> CloudList;
+    int32 CloudSeen = -1;
     TSharedPtr<SVerticalBox> Catalog;
     TSharedPtr<SVerticalBox> CatalogFilters;
     void BuildPacks(AHomeformWorld& World);

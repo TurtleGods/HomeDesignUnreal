@@ -53,6 +53,8 @@ FString BrowseProject(bool bSave, const FString& Suggested)
 void AB09Walker::RequestProject(const FString& Action)
 {
     if (!World) return;
+    if (bCloudBusy) { Notice = TEXT("請等雲端操作完成後再試。"); return; }
+    bCloudMenu = false;
     if (Action != TEXT("quit") && !bDesign) { Notice = TEXT("請先回到平面圖，再更換專案。"); return; }
     // Unsaved work is never dropped without asking.
     if (World->Document.Root && World->Document.IsDirty()) { PendingProject = Action; return; }
@@ -64,6 +66,7 @@ void AB09Walker::ConfirmProject(bool bSave)
     const FString Action = PendingProject;
     PendingProject.Reset();
     if (bSave && !SaveProjectNow()) return;
+    if (bSave && bCloudBusy) { AfterCloud = Action; return; }
     RunProject(Action);
 }
 
@@ -111,22 +114,26 @@ void AB09Walker::ProjectOpened()
     Notice = FString::Printf(TEXT("已開啟「%s」。"), *World->ProjectName());
 }
 
-bool AB09Walker::SaveProjectNow()
+bool AB09Walker::SaveProjectNow(bool bUpload)
 {
     if (!World || !World->Document.Root) return false;
-    if (World->SavePath.IsEmpty()) { SaveProjectAs(); return !World->SavePath.IsEmpty(); }
+    if (bCloudBusy) { Notice = TEXT("正在處理雲端檔案，完成後請再儲存。"); return false; }
+    if (World->SavePath.IsEmpty()) { SaveProjectAs(bUpload); return !World->SavePath.IsEmpty(); }
     const bool bSaved = World->Save();
     Notice = World->Document.Status;
+    if (bSaved && bUpload) UploadCloud(false);
     return bSaved;
 }
 
-void AB09Walker::SaveProjectAs()
+void AB09Walker::SaveProjectAs(bool bUpload)
 {
     if (!World || !World->Document.Root) return;
+    if (bCloudBusy) { Notice = TEXT("請等雲端操作完成後再另存。"); return; }
     const FString File = BrowseProject(true, World->ProjectName() + TEXT(".homeform.json"));
     if (File.IsEmpty()) return;
-    World->SaveAs(File);
+    if (!World->SaveAs(File)) { Notice = World->Document.Status; return; }
     Notice = World->Document.Status;
+    if (bUpload) UploadCloud(true);
     if (!bDesignSmoke) { GConfig->SetString(TEXT("Homeform"), TEXT("LastProject"), *World->SourcePath, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); }
 }
 

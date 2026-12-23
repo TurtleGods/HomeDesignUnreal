@@ -198,10 +198,16 @@ public:
     // Projects. Action is new:empty, new:b9, new:b03f07, open, quit or a file to load;
     // with unsaved work it waits in PendingProject until the user answers.
     FString PendingProject;
+    bool bCloudBusy = false, bCloudMenu = false;
+    int32 CloudRevision = 0;
+    TArray<TPair<FString,FString>> CloudRows;
+    FString CloudCursor, CloudMessage;
+    void ListCloud(bool bMore = false);
+    void OpenCloud(FString Id);
     void RequestProject(const FString& Action);
     void ConfirmProject(bool bSave);
     void CancelProject() { PendingProject.Reset(); }
-    void SaveProjectAs();
+    void SaveProjectAs(bool bUpload = true);
     double RoomValue(const FString& Field) const;
     void SetRoomValue(const FString& Field, double Centimetres);
     void SetProjectName(const FString& Name);
@@ -279,7 +285,12 @@ private:
     bool bQuitConfirmed = false;
     void RunProject(const FString& Action);
     void ProjectOpened();
-    bool SaveProjectNow();
+    FString AfterCloud;
+    void UploadCloud(bool bNew);
+    void CloudDone(bool bSuccess, const FString& Message);
+    using FCloudReply = TFunction<void(int32, FString, FString)>;
+    void CloudRequest(FString Route, FString Body, FString Generation, FCloudReply Reply, bool bRetry = false);
+    bool SaveProjectNow(bool bUpload = true);
     void OpenKey();
     void Cancel();
     void PanPressed();
