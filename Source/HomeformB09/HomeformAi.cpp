@@ -2,6 +2,10 @@
 #include "HomeformAuth.h"
 #include "HomeformWorld.h"
 #include "HttpModule.h"
+#include "Misc/Base64.h"
+#include "Misc/FileHelper.h"
+#include "HAL/PlatformProcess.h"
+#include "HAL/FileManager.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -125,10 +129,11 @@ void AB09Walker::AiRequest(FString Route, FString Body, TFunction<void(int32, FS
 {
     bAiBusy = true;
     TWeakObjectPtr<AB09Walker> Weak(this);
-    Auth->WithAccess(bRetry, [Weak, Route, Body, Reply, bRetry](FString Token)
+    Auth->WithAccess(bRetry, [Weak, Route, Body, Reply, bRetry, Account = AiOwner](FString Token)
     {
         auto* W = Weak.Get();
         if (!W || !W->Auth) return;
+        if (W->Auth->Account() != Account || W->AiOwner != Account) { W->bAiBusy = false; return; }
         if (Token.IsEmpty()) { W->bAiBusy = false; Reply(0, {}); return; }
         const auto Req = FHttpModule::Get().CreateRequest();
         Req->SetURL(FString(AiUrl) + Route);
@@ -141,11 +146,12 @@ void AB09Walker::AiRequest(FString Route, FString Body, TFunction<void(int32, FS
             Req->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
             Req->SetContentAsString(Body);
         }
-        Req->OnProcessRequestComplete().BindLambda([Weak, Route, Body, Reply, bRetry](FHttpRequestPtr R, FHttpResponsePtr Response, bool Ok)
+        Req->OnProcessRequestComplete().BindLambda([Weak, Route, Body, Reply, bRetry, Account](FHttpRequestPtr R, FHttpResponsePtr Response, bool Ok)
         {
             auto* Walker = Weak.Get();
             if (!Walker || !Walker->Auth) return;
             Walker->bAiBusy = false;
+            if (Walker->Auth->Account() != Account || Walker->AiOwner != Account) return;
             if (!Ok || !Response || R->GetURL() != Response->GetURL()) { Reply(0, {}); return; }
             const int32 Code = Response->GetResponseCode();
             // Refused before anything was reserved, so the same request may be sent again with a renewed token.
@@ -157,9 +163,143 @@ void AB09Walker::AiRequest(FString Route, FString Body, TFunction<void(int32, FS
     });
 }
 
+namespace
+{
+TArray<TSharedPtr<FJsonValue>> ImageNames(const TArray<FString>& Files)
+{
+    TArray<TSharedPtr<FJsonValue>> Values;
+    for (const auto& File : Files) Values.Add(MakeShared<FJsonValueString>(File));
+    return Values;
+}
+TArray<FString> ReadNames(const TSharedPtr<FJsonObject>& Obj)
+{
+    TArray<FString> Files;
+    Obj->TryGetStringArrayField(TEXT("images"), Files);
+    Files.RemoveAll([](const FString& File) {
+        FGuid Id;
+        return !File.EndsWith(TEXT(".jpg")) || !FGuid::ParseExact(File.LeftChop(4), EGuidFormats::Digits, Id);
+    });
+    return Files;
+}
+}
+
+void AB09Walker::ResetChats()
+{
+    bAiMenu = false;
+    AiOwner.Reset(); AiFolder.Reset(); AiChat.Reset(); AiTitle.Reset(); AiQuota.Reset();
+    AiLines.Reset(); AiRoom.Reset(); AiThreads.Reset(); AiAttachments.Reset(); AiDraft.Reset();
+    ++AiRevision;
+}
+
+bool AB09Walker::SaveChat()
+{
+    if (AiChat.IsEmpty()) return false;
+    auto Obj = MakeShared<FJsonObject>();
+    Obj->SetStringField(TEXT("title"), AiTitle);
+    Obj->SetStringField(TEXT("room"), AiRoom);
+    Obj->SetStringField(TEXT("draft"), AiDraft);
+    Obj->SetArrayField(TEXT("images"), ImageNames(AiAttachments));
+    TArray<TSharedPtr<FJsonValue>> Messages;
+    for (const auto& Line : AiLines)
+    {
+        auto Msg = MakeShared<FJsonObject>();
+        Msg->SetBoolField(TEXT("user"), Line.User);
+        Msg->SetStringField(TEXT("text"), Line.Text);
+        Msg->SetArrayField(TEXT("images"), ImageNames(Line.Images));
+        Messages.Add(MakeShared<FJsonValueObject>(Msg));
+    }
+    Obj->SetArrayField(TEXT("messages"), Messages);
+    const FString Path = AiFolder / (AiChat + TEXT(".json"));
+    const FString Temp = Path + TEXT(".tmp");
+    if (!FFileHelper::SaveStringToFile(D::ToString(Obj), *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+        || !IFileManager::Get().Move(*Path, *Temp, true))
+    {
+        AiStatus = TEXT("無法儲存對話，請檢查本機空間與權限。");
+        return false;
+    }
+    AiThreads.RemoveAll([this](const auto& Pair){return Pair.Key == AiChat;});
+    AiThreads.Insert(TPair<FString,FString>(AiChat,AiTitle),0);
+    return true;
+}
+
+void AB09Walker::SelectChat(FString Id)
+{
+    if (bAiBusy) return;
+    if (!AiChat.IsEmpty() && !SaveChat()) return;
+    FString Raw;
+    TSharedPtr<FJsonObject> Obj;
+    if (!Id.IsEmpty())
+    {
+        if (!FFileHelper::LoadFileToString(Raw, *(AiFolder / (Id + TEXT(".json")))) || !(Obj = ReadJson(Raw)))
+        { AiStatus = TEXT("無法讀取對話。"); return; }
+    }
+    AiStatus.Reset(); AiRoom.Reset(); AiLines.Reset(); AiAttachments.Reset(); AiDraft.Reset();
+    AiChat = Obj ? Id : FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    AiTitle = Obj ? D::String(Obj,TEXT("title")) : TEXT("新對話");
+    if (Obj)
+    {
+        AiDraft = D::String(Obj,TEXT("draft"));
+        AiAttachments = ReadNames(Obj);
+        AiRoom = D::String(Obj,TEXT("room"));
+        const TArray<TSharedPtr<FJsonValue>>* Messages = nullptr;
+        if (Obj->TryGetArrayField(TEXT("messages"), Messages))
+            for (const auto& Value : *Messages)
+            {
+                const TSharedPtr<FJsonObject>* Msg = nullptr;
+                if (Value->TryGetObject(Msg))
+                    AiLines.Add(FAiLine{D::Boolean(*Msg,TEXT("user")), D::String(*Msg,TEXT("text")), ReadNames(*Msg)});
+            }
+    }
+    SaveChat();
+    ++AiRevision;
+}
+
+void AB09Walker::DeleteChat()
+{
+    if (bAiBusy || AiChat.IsEmpty()) return;
+    if (!IFileManager::Get().Delete(*(AiFolder / (AiChat + TEXT(".json"))),true))
+    { AiStatus = TEXT("無法刪除對話。"); return; }
+    for (const auto& Line : AiLines)
+        for (const auto& File : Line.Images) IFileManager::Get().Delete(*(AiFolder / File));
+    for (const auto& File : AiAttachments) IFileManager::Get().Delete(*(AiFolder / File));
+    AiThreads.RemoveAll([this](const auto& Pair){return Pair.Key == AiChat;});
+    AiChat.Reset();
+    SelectChat(AiThreads.IsEmpty() ? FString() : AiThreads[0].Key);
+}
+
 void AB09Walker::OpenAi()
 {
     if (!Auth || !Auth->CanSync()) { Notice = TEXT("登入後才能使用 AI 設計助理。"); return; }
+    if (AiOwner != Auth->Account() || AiChat.IsEmpty())
+    {
+        ResetChats();
+        AiOwner = Auth->Account();
+        AiFolder = FString(FPlatformProcess::UserSettingsDir()) / TEXT("HomeformB09/Ai") / AiOwner;
+        auto& Files = IFileManager::Get();
+        Files.MakeDirectory(*AiFolder,true);
+        TArray<FString> Names;
+        Files.FindFiles(Names, *(AiFolder / TEXT("*.json")),true,false);
+        Names.Sort([&](const FString& A,const FString& B){return Files.GetTimeStamp(*(AiFolder/A)) > Files.GetTimeStamp(*(AiFolder/B));});
+        for (const auto& Name : Names)
+        {
+            FGuid Id;
+            FString Raw;
+            if (!FGuid::ParseExact(Name.LeftChop(5),EGuidFormats::Digits,Id) || !FFileHelper::LoadFileToString(Raw,*(AiFolder/Name))) continue;
+            if (auto Obj = ReadJson(Raw)) AiThreads.Emplace(Name.LeftChop(5),D::String(Obj,TEXT("title")));
+        }
+        SelectChat(AiThreads.IsEmpty() ? FString() : AiThreads[0].Key);
+        FString Legacy;
+        if (Names.Num()==1 && Names[0]==TEXT("history.json") && FFileHelper::LoadFileToString(Legacy,*(AiFolder/Names[0])))
+            if (auto Old = ReadJson(Legacy))
+            {
+                TArray<FString> Lines;
+                Old->TryGetStringArrayField(TEXT("lines"),Lines);
+                for(const auto& Line : Lines) if(!Line.IsEmpty()) AiLines.Add(FAiLine{Line[0]=='U',Line.Mid(1),{}});
+                AiRoom = D::String(Old,TEXT("room"));
+                AiTitle = TEXT("先前對話");
+                if (SaveChat()) Files.Delete(*(AiFolder/Names[0]));
+            }
+    }
     bAiMenu = true;
     if (bAiBusy) return;
     AiStatus = TEXT("正在取得本月額度…");
@@ -174,10 +314,27 @@ void AB09Walker::OpenAi()
 
 void AB09Walker::AskAi(const FString& Prompt)
 {
-    const FString Text = Prompt.TrimStartAndEnd();
-    if (bAiBusy || Text.IsEmpty() || !Auth || !Auth->CanSync()) return;
+    FString Text = Prompt.TrimStartAndEnd();
+    if (Text.IsEmpty() && !AiAttachments.IsEmpty()) Text = TEXT("請依照參考圖片規劃房間。");
+    if (AiChat.IsEmpty() || bAiBusy || Text.IsEmpty() || !Auth || !Auth->CanSync()) return;
     if (Text.Len() > 2000) { AiStatus = TEXT("描述請在 2000 字以內。"); return; }
-    AiLines.Emplace(true, Text);
+    TArray<TSharedPtr<FJsonValue>> Images;
+    for (const auto& File : AiAttachments)
+    {
+        TArray<uint8> Data;
+        if (!FFileHelper::LoadFileToArray(Data, *(AiFolder / File)) || Data.IsEmpty())
+        { AiStatus = TEXT("找不到附件，請移除後再加入。"); return; }
+        Images.Add(MakeShared<FJsonValueString>(FBase64::Encode(Data)));
+    }
+    if (AiLines.IsEmpty() && AiTitle == TEXT("新對話")) AiTitle = Text.Left(26).Replace(TEXT("\n"),TEXT(" "));
+    AiLines.Add(FAiLine{true,Text,AiAttachments});
+    AiAttachments.Reset(); AiDraft.Reset();
+    if (!SaveChat())
+    {
+        AiAttachments = AiLines.Last().Images;
+        AiLines.Pop(); AiDraft = Prompt;
+        return;
+    }
     ++AiRevision;
     AiStatus = TEXT("AI 正在設計，可能需要一分鐘…");
     const auto Request = MakeShared<FJsonObject>();
@@ -185,7 +342,8 @@ void AB09Walker::AskAi(const FString& Prompt)
     Request->SetStringField(TEXT("prompt"), Text);
     // A follow-up changes the room already on the table.
     if (const auto Previous = ReadJson(AiRoom)) Request->SetObjectField(TEXT("previous"), Previous);
-    AiRequest(TEXT("/rooms"), D::ToString(Request), [this](int32 Code, FString Data)
+    if (!Images.IsEmpty()) Request->SetArrayField(TEXT("images"), Images);
+    AiRequest(Images.IsEmpty() ? TEXT("/rooms") : TEXT("/rooms-with-images"), D::ToString(Request), [this](int32 Code, FString Data)
     {
         const auto Json = ReadJson(Data);
         const FString Reason = D::String(Json, TEXT("code"));
@@ -200,7 +358,8 @@ void AB09Walker::AskAi(const FString& Prompt)
             if (Plan.Pieces.IsEmpty() && !Plan.Note.IsEmpty()) Answer = Plan.Note;
             else { AiRoom = D::ToString(*Room); Answer = Describe(Plan) + TEXT("\n按「建立這個房間」開啟，或繼續描述要調整的地方。"); }
         }
-        else Answer = Code == 0 ? TEXT("沒有收到回覆，請檢查網路後再試。若這次已完成，用量會算在本月額度內。")
+        else Answer = Code == 404 ? TEXT("伺服器尚未支援圖片，請更新 AI 服務後重試。")
+            : Code == 0 ? TEXT("沒有收到回覆，請檢查網路後再試。若這次已完成，用量會算在本月額度內。")
             : Code == 200 ? TEXT("AI 回傳的房間無法建立，請換個說法再試。")
             : Code == 401 ? TEXT("請重新登入後再試。")
             : Code == 402 ? TEXT("本月的 AI 額度已用完。")
@@ -210,9 +369,10 @@ void AB09Walker::AskAi(const FString& Prompt)
             : Reason == TEXT("disabled") ? TEXT("AI 功能尚未啟用。")
             : Reason == TEXT("budget") ? TEXT("本月的 AI 服務預算已用完，請下個月再試或聯絡管理員。")
             : FString::Printf(TEXT("AI 服務暫時無法使用（%d），請稍後再試。"), Code);
-        AiLines.Emplace(false, Answer);
+        AiLines.Add(FAiLine{false,Answer,{}});
         ++AiRevision;
         AiStatus.Reset();
+        SaveChat();
     });
 }
 

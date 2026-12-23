@@ -1,0 +1,293 @@
+#include "HomeformPanel.h"
+#include "B09GameMode.h"
+#include "HomeformPanelStyle.h"
+#include "Brushes/SlateDynamicImageBrush.h"
+#include "Input/DragAndDrop.h"
+#include "IImageWrapperModule.h"
+#include "IImageWrapper.h"
+#include "Misc/FileHelper.h"
+#include "HAL/FileManager.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Input/SMultiLineEditableTextBox.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+
+namespace
+{
+const FLinearColor Lavender(.70f,.60f,1.f);
+const FLinearColor Card(.054f,.058f,.08f);
+const FSlateBrush* Paper() { return FCoreStyle::Get().GetBrush("WhiteBrush"); }
+}
+
+FReply SHomeformPanel::OnDragOver(const FGeometry&,const FDragDropEvent& Event)
+{
+    auto Op=Event.GetOperationAs<FExternalDragOperation>();
+    auto* W=Owner.Get();
+    return W && W->bAiMenu && !bAiHistory && Op && Op->HasFiles() ? FReply::Handled() : FReply::Unhandled();
+}
+
+FReply SHomeformPanel::OnDrop(const FGeometry& G,const FDragDropEvent& Event)
+{
+    if (!OnDragOver(G,Event).IsEventHandled()) return FReply::Unhandled();
+    Owner->AttachFiles(Event.GetOperationAs<FExternalDragOperation>()->GetFiles());
+    return FReply::Handled().SetUserFocus(AiInput.ToSharedRef());
+}
+
+FReply SHomeformPanel::OnPreviewKeyDown(const FGeometry&,const FKeyEvent& Key)
+{
+    auto* W=Owner.Get();
+    if (!W || !W->bAiMenu) return FReply::Unhandled();
+    if (Key.GetKey()==EKeys::Escape && !AiZoomed.IsEmpty()) { AiZoomed.Reset(); return FReply::Handled(); }
+    if (bAiHistory || !AiZoomed.IsEmpty() || !AiInput || !(AiInput->HasKeyboardFocus() || AiInput->HasFocusedDescendants())) return FReply::Unhandled();
+    if (Key.IsControlDown() && Key.GetKey()==EKeys::V && W->PasteImages()) return FReply::Handled();
+    if (Key.IsControlDown() && Key.GetKey()==EKeys::Enter) { SendAi(); return FReply::Handled(); }
+    return FReply::Unhandled();
+}
+
+TSharedRef<SWidget> SHomeformPanel::AiPhotos(const TArray<FString>& Names,bool Editable)
+{
+    auto Row=SNew(SHorizontalBox);
+    for (const FString& Name:Names)
+    {
+        const FString Path=Owner->AiFolder/Name;
+        auto& Brush=AiBrushes.FindOrAdd(Path);
+        if (!Brush)
+        {
+            TArray<uint8> Data, Raw;
+            auto Image=FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper")).CreateImageWrapper(EImageFormat::JPEG);
+            if (Image && FFileHelper::LoadFileToArray(Data,*Path) && Image->SetCompressed(Data.GetData(),Data.Num())
+                && Image->GetWidth()<=1024 && Image->GetHeight()<=1024 && Image->GetRaw(ERGBFormat::BGRA,8,Raw))
+                Brush=FSlateDynamicImageBrush::CreateWithImageData(FName(*Path),FVector2D(Image->GetWidth(),Image->GetHeight()),Raw);
+        }
+        auto Tile=SNew(SOverlay);
+        if (Brush)
+        {
+            Tile->AddSlot()[
+                SNew(SButton).ContentPadding(2).ToolTipText(FText::FromString(TEXT("放大圖片")))
+                .OnClicked_Lambda([this,Path](){
+                    AiZoomed=Path;
+                    AiZoom->SetContent(SNew(SScaleBox).Stretch(EStretch::ScaleToFit)[SNew(SImage).Image(AiBrushes.FindRef(Path).Get())]);
+                    return FReply::Handled();
+                })
+                [SNew(SScaleBox).Stretch(EStretch::ScaleToFit)[SNew(SImage).Image(Brush.Get())]]
+            ];
+        }
+        else Tile->AddSlot()[Note(TEXT("圖片遺失"))];
+        if (Editable) Tile->AddSlot().HAlign(HAlign_Right).VAlign(VAlign_Top)
+            [Button(TEXT("×"),[Name](AB09Walker& W){
+                if (!W.bAiBusy && W.AiAttachments.Remove(Name))
+                {
+                    if (W.SaveChat()) IFileManager::Get().Delete(*(W.AiFolder/Name));
+                    ++W.AiRevision;
+                }
+            })];
+        Row->AddSlot().AutoWidth().Padding(0,4,6,4)[SNew(SBox).WidthOverride(66).HeightOverride(66)[Tile]];
+    }
+    return Row;
+}
+
+void SHomeformPanel::HistoryAi()
+{
+    AiHistory->ClearChildren();
+    if (!Owner.IsValid()) return;
+    for (const auto& Pair:Owner->AiThreads)
+    {
+        if (!Pair.Value.Contains(AiSearch)) continue;
+        AiHistory->AddSlot().AutoHeight().Padding(0,3)
+        [
+            SNew(SButton).HAlign(HAlign_Left).ContentPadding(10)
+            .OnClicked_Lambda([this,Id=Pair.Key](){
+                if (Owner.IsValid() && !Owner->bAiBusy)
+                {
+                    Owner->SelectChat(Id);
+                    bAiHistory=false;
+                }
+                return FReply::Handled();
+            })
+            [ SNew(STextBlock).Font(PanelFont()).ColorAndOpacity(Pair.Key==Owner->AiChat ? Lavender : PanelInk)
+                .Text(FText::FromString(Pair.Value)).AutoWrapText(true) ]
+        ];
+    }
+}
+
+void SHomeformPanel::RefreshAi(AB09Walker& W)
+{
+    AiSeen=W.AiRevision;
+    AiList->ClearChildren();
+    AiTray->ClearChildren();
+    AiZoomed.Reset();
+    AiZoom->SetContent(SNullWidget::NullWidget);
+    if (W.AiChat.IsEmpty()) { AiSearch.Reset(); AiHistory->ClearChildren(); }
+    if (AiSelected!=W.AiChat)
+    {
+        AiSelected=W.AiChat;
+        AiBrushes.Reset();
+        bConfirmDelete=false;
+        bAiHistory=false;
+
+        AiInput->SetText(FText::FromString(W.AiDraft));
+        AiDraftDue=0;
+    }
+    AiRename->SetText(FText::FromString(W.AiTitle));
+    if (W.AiLines.IsEmpty())
+    {
+        AiList->AddSlot().AutoHeight().Padding(6,38,0,8)
+        [ SNew(STextBlock).Font(PanelFont(17)).ColorAndOpacity(PanelInk).Text(FText::FromString(TEXT("今天想設計什麼？"))) ];
+        AiList->AddSlot().AutoHeight().Padding(6,0,6,18)[Note(TEXT("描述空間的尺寸與用途，或加入參考照，讓 AI 提出房間配置。"))];
+        for (const FString& Prompt:TArray<FString>{TEXT("規劃一間採光明亮的小客廳"),TEXT("依照參考圖片配置臥室")})
+            AiList->AddSlot().AutoHeight().Padding(4,3)
+            [Button(Prompt,[this,Prompt](AB09Walker&){
+                AiInput->SetText(FText::FromString(Prompt));
+            })];
+    }
+    for (const auto& Line:W.AiLines)
+    {
+        auto Body=SNew(SVerticalBox);
+        if (!Line.User) Body->AddSlot().AutoHeight().Padding(0,0,0,6)
+            [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(Lavender).Text(FText::FromString(TEXT("Homeform AI")))];
+        if (!Line.Images.IsEmpty()) Body->AddSlot().AutoHeight()[AiPhotos(Line.Images,false)];
+        Body->AddSlot().AutoHeight()[SNew(STextBlock).Font(PanelFont(11)).ColorAndOpacity(PanelInk).AutoWrapText(true).Text(FText::FromString(Line.Text))];
+        AiList->AddSlot().AutoHeight().Padding(Line.User?32:0,8,6,8)
+            [SNew(SBorder).BorderImage(Paper()).BorderBackgroundColor(Line.User?Card:FLinearColor::Transparent).Padding(Line.User?12:5)[Body]];
+    }
+    for (auto It=AiBrushes.CreateIterator();It;++It)
+    {
+        const FString Name=FPaths::GetCleanFilename(It.Key());
+        if (!W.AiAttachments.Contains(Name) && !W.AiLines.ContainsByPredicate([&](const auto& Line){return Line.Images.Contains(Name);}))
+            It.RemoveCurrent();
+    }
+    if (!W.AiAttachments.IsEmpty()) AiTray->AddSlot().AutoHeight()[AiPhotos(W.AiAttachments,true)];
+    if (bAiHistory) HistoryAi();
+    AiScroll->ScrollToEnd();
+}
+
+TSharedRef<SWidget> SHomeformPanel::AiPanel()
+{
+    auto Chat=SNew(SVerticalBox)
+        .Visibility_Lambda([this](){return bAiHistory?EVisibility::Collapsed:EVisibility::Visible;})
+        + SVerticalBox::Slot().FillHeight(1)
+        [SAssignNew(AiScroll,SScrollBox) + SScrollBox::Slot()[SAssignNew(AiList,SVerticalBox)]]
+        + SVerticalBox::Slot().AutoHeight().Padding(0,4)
+        [
+            SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->AiRoom.IsEmpty()?EVisibility::Visible:EVisibility::Collapsed;})
+            [Button(TEXT("使用提案建立新設計稿"),[](AB09Walker& W){W.BuildAiRoom();})]
+        ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0,4)
+        [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelAccent).AutoWrapText(true)
+            .Text_Lambda([this](){return Owner.IsValid()?FText::FromString(Owner->AiStatus):FText::GetEmpty();})]
+        + SVerticalBox::Slot().AutoHeight()
+        [
+            SNew(SBorder).BorderImage(Paper()).BorderBackgroundColor(Card).Padding(10)
+            [
+                SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight()[SAssignNew(AiTray,SVerticalBox)]
+                + SVerticalBox::Slot().AutoHeight()
+                [
+                    SNew(SBox).MinDesiredHeight(78).MaxDesiredHeight(148)
+                    [
+                        SAssignNew(AiInput,SMultiLineEditableTextBox).Font(PanelFont(11)).AutoWrapText(true)
+                        .HintText(FText::FromString(TEXT("描述設計想法，或拖曳、貼上圖片…")))
+                        .IsReadOnly_Lambda([this](){return !Owner.IsValid() || Owner->bAiBusy;})
+                        .OnTextChanged_Lambda([this](const FText& Value){
+                            if (Owner.IsValid() && AiSelected==Owner->AiChat)
+                            {
+                                Owner->AiDraft=Value.ToString();
+                                AiDraftDue=FPlatformTime::Seconds()+.45;
+                            }
+                        })
+                    ]
+                ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,0)
+                [
+                    SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().AutoWidth()[Button(TEXT("＋ 圖片"),[](AB09Walker& W){W.PickImages();})]
+                    + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(10,0)[Note(TEXT("Ctrl + Enter 送出"))]
+                    + SHorizontalBox::Slot().AutoWidth()
+                    [
+                        SNew(SButton).ContentPadding(FMargin(14,5)).ButtonColorAndOpacity(Lavender)
+                        .IsEnabled_Lambda([this](){return Owner.IsValid() && !Owner->bAiBusy && (!Owner->AiAttachments.IsEmpty() || !Owner->AiDraft.TrimStartAndEnd().IsEmpty());})
+                        .OnClicked_Lambda([this](){SendAi();return FReply::Handled();})
+                        [SNew(STextBlock).Font(PanelFont(11)).ColorAndOpacity(FLinearColor::Black).Text(FText::FromString(TEXT("送出 ↑")))]
+                    ]
+                ]
+            ]
+        ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,2)
+        [Note(TEXT("對話存於本機。送出會傳送文字、附件與上次提案。"))]
+        + SVerticalBox::Slot().AutoHeight()
+        [SNew(STextBlock).Font(PanelFont(9)).ColorAndOpacity(PanelMuted)
+            .Text_Lambda([this](){return Owner.IsValid()?FText::FromString(Owner->AiQuota):FText::GetEmpty();})];
+
+    auto History=SNew(SVerticalBox).Visibility_Lambda([this](){return bAiHistory?EVisibility::Visible:EVisibility::Collapsed;})
+        + SVerticalBox::Slot().AutoHeight().Padding(0,12)[Caption(TEXT("本機對話"))]
+        + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,10)
+        [SNew(SEditableTextBox).HintText(FText::FromString(TEXT("搜尋對話標題")))
+            .OnTextChanged_Lambda([this](const FText& Value){AiSearch=Value.ToString();HistoryAi();})]
+        + SVerticalBox::Slot().FillHeight(1)[SNew(SScrollBox)+SScrollBox::Slot()[SAssignNew(AiHistory,SVerticalBox)]]
+        + SVerticalBox::Slot().AutoHeight().Padding(0,10)[Note(TEXT("目前對話名稱"))]
+        + SVerticalBox::Slot().AutoHeight()[SAssignNew(AiRename,SEditableTextBox)]
+        + SVerticalBox::Slot().AutoHeight().Padding(0,8)
+        [
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1)[Button(TEXT("重新命名"),[this](AB09Walker& W){
+                const FString Name=AiRename->GetText().ToString().TrimStartAndEnd().Left(60);
+                if (!Name.IsEmpty()) { W.AiTitle=Name; W.SaveChat(); ++W.AiRevision; }
+                bConfirmDelete=false;
+            })]
+            + SHorizontalBox::Slot().FillWidth(1).Padding(5,0,0,0)
+            [Button([this](AB09Walker&){return FString(bConfirmDelete?TEXT("確認刪除對話與圖片"):TEXT("刪除目前對話"));},[this](AB09Walker& W){
+                if (bConfirmDelete) { W.DeleteChat(); bConfirmDelete=false; }
+                else bConfirmDelete=true;
+            })]
+        ];
+
+    return SNew(SBox).WidthOverride(420)
+        .Visibility_Lambda([this](){return Owner.IsValid() && Owner->bAiMenu?EVisibility::Visible:EVisibility::Collapsed;})
+        [
+            SNew(SBorder).BorderImage(Paper()).BorderBackgroundColor(FLinearColor(.021f,.023f,.032f)).Padding(14)
+            .OnMouseButtonDown_Lambda([](const FGeometry&,const FPointerEvent&){return FReply::Handled();})
+            [
+                SNew(SOverlay)
+                + SOverlay::Slot()
+                [
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,10)
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                        [SNew(STextBlock).Font(PanelFont(14)).ColorAndOpacity(Lavender).Text(FText::FromString(TEXT("Homeform AI")))]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(2,0)
+                        [Button(TEXT("＋ 新對話"),[this](AB09Walker& W){ if (!W.bAiBusy) { W.SelectChat({}); bAiHistory=false; } })]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(2,0)
+                        [Button([this](AB09Walker&){return FString(bAiHistory?TEXT("返回"):TEXT("紀錄"));},[this](AB09Walker& W){
+                            if (W.bAiBusy) return;
+                            bAiHistory=!bAiHistory;
+                            bConfirmDelete=false;
+                            HistoryAi();
+                        })]
+                        + SHorizontalBox::Slot().AutoWidth()[Button(TEXT("×"),[](AB09Walker& W){W.bAiMenu=false;})]
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelMuted).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+                        .Text_Lambda([this](){return Owner.IsValid()?FText::FromString(Owner->AiTitle):FText::GetEmpty();})]
+                    + SVerticalBox::Slot().FillHeight(1)[SNew(SOverlay)+SOverlay::Slot()[Chat]+SOverlay::Slot()[History]]
+                ]
+                + SOverlay::Slot()
+                [
+                    SNew(SBorder).BorderImage(Paper()).BorderBackgroundColor(Card)
+                    .Visibility_Lambda([this](){return AiZoomed.IsEmpty()?EVisibility::Collapsed:EVisibility::Visible;})
+                    [
+                        SNew(SVerticalBox)
+                        + SVerticalBox::Slot().AutoHeight()[Button(TEXT("返回對話"),[this](AB09Walker&){AiZoomed.Reset();})]
+                        + SVerticalBox::Slot().FillHeight(1)[SAssignNew(AiZoom,SBox)]
+                    ]
+                ]
+            ]
+        ];
+}

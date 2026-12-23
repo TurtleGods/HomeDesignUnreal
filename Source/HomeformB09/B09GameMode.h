@@ -205,7 +205,19 @@ public:
     void ListCloud(bool bMore = false);
     void OpenCloud(FString Id);
     // The design assistant: what was said (the user's lines are true), and the room last proposed, as the server sent it.
-    TArray<TPair<bool,FString>> AiLines;
+    struct FAiLine { bool User; FString Text; TArray<FString> Images; };
+    TArray<FAiLine> AiLines;
+    FString AiOwner, AiFolder, AiChat, AiTitle, AiDraft;
+    TArray<FString> AiAttachments;
+    TArray<TPair<FString,FString>> AiThreads;
+    bool SaveChat();
+    void SelectChat(FString Id);
+    void DeleteChat();
+    void ResetChats();
+    void AddAiImage(const TArray64<uint8>& Bytes);
+    void AttachFiles(const TArray<FString>& Names);
+    void PickImages();
+    bool PasteImages();
     FString AiRoom, AiStatus, AiQuota;
     bool bAiMenu = false, bAiBusy = false;
     int32 AiRevision = 0;

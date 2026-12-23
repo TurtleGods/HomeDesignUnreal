@@ -8,6 +8,6 @@ public class HomeformB09 : ModuleRules
         PrivateDependencyModuleNames.Add("Sockets");
         RuntimeDependencies.Add("$(ProjectDir)/Content/Homeform/UI/PigeonWhite.svg", StagedFileType.NonUFS);
         if (Target.Platform == UnrealTargetPlatform.Win64)
-            PublicSystemLibraries.AddRange(new[] { "comdlg32.lib", "bcrypt.lib", "advapi32.lib" });
+            PublicSystemLibraries.AddRange(new[] { "gdi32.lib", "shell32.lib", "comdlg32.lib", "bcrypt.lib", "advapi32.lib" });
     }
 }

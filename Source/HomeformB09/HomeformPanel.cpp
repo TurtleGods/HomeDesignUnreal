@@ -396,10 +396,9 @@ void SHomeformPanel::Filter(const FText& Text)
 void SHomeformPanel::SendAi()
 {
     auto* Walker = Owner.Get();
-    if (!Walker || !AiInput || Walker->bAiBusy || AiInput->GetText().ToString().TrimStartAndEnd().IsEmpty()) return;
+    if (!Walker || !AiInput || Walker->bAiBusy) return;
     Walker->AskAi(AiInput->GetText().ToString());
-    // Kept when the question was turned away, so it need not be typed again.
-    if (Walker->bAiBusy) AiInput->SetText(FText::GetEmpty());
+    if (Walker->AiDraft.IsEmpty()) AiInput->SetText(FText::GetEmpty());
 }
 
 void SHomeformPanel::Tick(const FGeometry& Geometry, const double Time, const float DeltaTime)
@@ -418,17 +417,11 @@ void SHomeformPanel::Tick(const FGeometry& Geometry, const double Time, const fl
             CloudList->AddSlot().AutoHeight().Padding(0, 3)
                 [ Button(TEXT("載入更多"), [](AB09Walker& W) { W.ListCloud(true); }) ];
     }
-    if (AiList && AiSeen != Walker->AiRevision)
+    if (AiList && AiSeen != Walker->AiRevision) RefreshAi(*Owner.Get());
+    if (AiDraftDue && FPlatformTime::Seconds() >= AiDraftDue)
     {
-        AiSeen = Walker->AiRevision;
-        AiList->ClearChildren();
-        for (const auto& Line : Walker->AiLines)
-            AiList->AddSlot().AutoHeight().Padding(0, 4)
-            [
-                SNew(STextBlock).Font(PanelFont()).AutoWrapText(true).ColorAndOpacity(Line.Key ? PanelAccent : PanelInk)
-                .Text(FText::FromString((Line.Key ? TEXT("你：") : TEXT("AI：")) + Line.Value))
-            ];
-        if (AiScroll) AiScroll->ScrollToEnd();
+        AiDraftDue = 0;
+        if (!Walker->AiChat.IsEmpty()) Owner->SaveChat();
     }
     if (!HeldField.IsEmpty())
     {
@@ -823,8 +816,8 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         SNew(SVerticalBox)
                         + SVerticalBox::Slot().AutoHeight()
                         [ Button(TEXT("開啟雲端設計稿"), [this](AB09Walker& W) { bNewMenu = false; W.ListCloud(); }) ]
-                        + SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 0)
-                        [ Button(TEXT("AI 設計助理"), [this](AB09Walker& W) { bNewMenu = false; W.OpenAi(); }) ]
+
+
                         + SVerticalBox::Slot().AutoHeight()
                         [
                         SNew(SVerticalBox).Visibility_Lambda([this]() { return bNewMenu ? EVisibility::Visible : EVisibility::Collapsed; })
@@ -887,7 +880,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
         ]
         + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Fill).Padding(12, 12, 12, 56)
         [
-            SNew(SBox).WidthOverride(300).Padding_Lambda(SidebarInset).Visibility_Lambda(DesignOnly)
+            SNew(SBox).WidthOverride(300).Padding_Lambda(SidebarInset).Visibility_Lambda([this]() { auto* W = Owner.Get(); return W && W->bDesign && !W->bAiMenu ? EVisibility::Visible : EVisibility::Collapsed; })
             [
                 SNew(SHomeformPanelBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(10)
                 [
@@ -962,9 +955,12 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                     + SHorizontalBox::Slot().FillWidth(1).Padding(6, 0, 0, 0)
                     [ Button([](AB09Walker& T){ return FString(T.bDay ? TEXT("日間 (N)") : TEXT("夜間 (N)")); },
                         [](AB09Walker& T){ T.ToggleDay(); }) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(6,0,0,0)
+                    [ Button([](AB09Walker& W){ return FString(W.bAiMenu ? TEXT("● AI") : TEXT("AI")); }, [this](AB09Walker& W){ if (W.bAiMenu) W.bAiMenu = false; else { MaterialTarget.Reset(); W.OpenAi(); } }) ]
                 ]
             ]
         ]
+        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Fill).Padding(12,62,12,56) [ AiPanel() ]
         + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
         [
             SNew(SBox).WidthOverride(460).Visibility_Lambda(PackOnly)
@@ -1043,54 +1039,6 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                         SNew(SHorizontalBox)
                         + SHorizontalBox::Slot().FillWidth(1).Padding(0,0,4,0) [ Button(TEXT("重新整理"), [](AB09Walker& W) { W.ListCloud(); }) ]
                         + SHorizontalBox::Slot().FillWidth(1).Padding(4,0,0,0) [ Button(TEXT("關閉"), [](AB09Walker& W) { if (!W.bCloudBusy) W.bCloudMenu = false; }) ]
-                    ]
-                ]
-            ]
-        ]
-        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
-        [
-            SNew(SBox).WidthOverride(560).Visibility_Lambda([this]() { auto* W = Owner.Get(); return W && W->bAiMenu ? EVisibility::Visible : EVisibility::Collapsed; })
-            [
-                SNew(SHomeformPanelBorder).BorderImage(Back).BorderBackgroundColor(FLinearColor(.025f,.035f,.045f,.99f)).Padding(18)
-                [
-                    SNew(SVerticalBox)
-                    + SVerticalBox::Slot().AutoHeight()
-                    [ SNew(STextBlock).Font(PanelFont(16)).ColorAndOpacity(PanelInk).Text(FText::FromString(TEXT("AI 設計助理"))) ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0,6,0,0)
-                    [ Note(TEXT("用文字描述想要的房間，AI 會提出尺寸與基本家具的配置。建立後是一份新的設計稿，不會更動目前開啟的設計；每次詢問都會使用本月額度。")) ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0,6,0,0)
-                    [ SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelMuted)
-                        .Text_Lambda([this]() { auto* W = Owner.Get(); return W ? FText::FromString(W->AiQuota) : FText::GetEmpty(); }) ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0,8)
-                    [ SNew(SBox).MaxDesiredHeight(300) [ SAssignNew(AiScroll, SScrollBox) + SScrollBox::Slot() [ SAssignNew(AiList, SVerticalBox) ] ] ]
-                    + SVerticalBox::Slot().AutoHeight()
-                    [
-                        SNew(SBox).MinDesiredHeight(64).MaxDesiredHeight(120)
-                        [
-                            SAssignNew(AiInput, SMultiLineEditableTextBox).Font(PanelFont()).AutoWrapText(true)
-                            .HintText(FText::FromString(TEXT("例如：四坪的臥室，雙人床靠後牆，床邊放一張椅子。按 Ctrl+Enter 送出。")))
-                            .IsReadOnly_Lambda([this]() { auto* W = Owner.Get(); return !W || W->bAiBusy; })
-                            .OnKeyDownHandler_Lambda([this](const FGeometry&, const FKeyEvent& Key)
-                            {
-                                if (Key.GetKey() != EKeys::Enter || !Key.IsControlDown()) return FReply::Unhandled();
-                                SendAi();
-                                return FReply::Handled();
-                            })
-                        ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,0)
-                    [ SNew(STextBlock).Font(PanelFont()).AutoWrapText(true).ColorAndOpacity(PanelAccent)
-                        .Text_Lambda([this]() { auto* W = Owner.Get(); return W ? FText::FromString(W->AiStatus) : FText::GetEmpty(); }) ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,0)
-                    [
-                        SNew(SHorizontalBox)
-                        + SHorizontalBox::Slot().FillWidth(1).Padding(0,0,4,0) [ Button(TEXT("送出"), [this](AB09Walker&) { SendAi(); }) ]
-                        + SHorizontalBox::Slot().FillWidth(1).Padding(4,0,4,0)
-                        [
-                            SNew(SBox).Visibility_Lambda([this]() { auto* W = Owner.Get(); return W && !W->AiRoom.IsEmpty() ? EVisibility::Visible : EVisibility::Hidden; })
-                            [ Button(TEXT("建立這個房間"), [](AB09Walker& W) { W.BuildAiRoom(); }) ]
-                        ]
-                        + SHorizontalBox::Slot().FillWidth(1).Padding(4,0,0,0) [ Button(TEXT("關閉"), [](AB09Walker& W) { W.bAiMenu = false; }) ]
                     ]
                 ]
             ]

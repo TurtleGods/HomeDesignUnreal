@@ -75,6 +75,7 @@ void AB09Walker::RunProject(const FString& Action)
     if (Action == TEXT("logout") && Auth)
     {
         bQuitConfirmed = true;
+        ResetChats();
         Auth->Logout();
         return;
     }
