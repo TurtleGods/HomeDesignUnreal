@@ -3,9 +3,11 @@
 # The ZIP holds only what an update replaces: the launcher, Engine, and the
 # project's Binaries and Content. Projects, installed packs and settings that
 # sit beside them in an installation are never part of it.
+# Releases are Shipping builds. -Configuration Development keeps the log file
+# and the test-only start-up options for checking a build before release.
 param(
     [string]$EngineRoot = '',
-    [ValidateSet('Development', 'Shipping')][string]$Configuration = 'Development',
+    [ValidateSet('Development', 'Shipping')][string]$Configuration = 'Shipping',
     [string]$ArchiveDirectory = '',
     [switch]$SkipZip
 )

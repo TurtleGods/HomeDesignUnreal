@@ -171,20 +171,29 @@
 ## 打包與發佈
 
 ```powershell
-# 打包 Windows 版，並產生 Saved\Release\Homeform-Windows.zip 與 .sha256
+# 打包 Windows 版（Shipping），並產生 Saved\Release\Homeform-Windows.zip 與 .sha256
 .\Scripts\package.ps1
+
+# 發佈前想看紀錄檔與自我檢查結果時，改打包 Development 版
+.\Scripts\package.ps1 -Configuration Development
 
 # 產生一個物件套件的發佈檔（含預先轉好的模型）：Saved\Release\homeform-<slug>-<版本>.zip 與 .sha256
 .\Scripts\build_pack.ps1 -Pack lounge
 ```
 
-打包出來的程式在 `Saved\Packaged\Windows`，可以整個資料夾複製到別處執行。打包後的自我檢查：
+打包出來的程式在 `Saved\Packaged\Windows`，可以整個資料夾複製到別處執行。
+
+發佈用的是 Shipping 版（自 v0.1.16 起）。它不寫紀錄檔，設定檔存在 `%LOCALAPPDATA%\HomeformB09`，不在安裝資料夾內；專案檔與已安裝的套件仍在安裝資料夾。主程式是 `HomeformB09\Binaries\Win64\HomeformB09-Win64-Shipping.exe`。
+
+打包後的自我檢查要用 Development 版，因為結果寫在紀錄檔裡：
 
 ```powershell
 & .\Saved\Packaged\Windows\HomeformB09\Binaries\Win64\HomeformB09.exe -HomeformPackagedSmoke -RenderOffscreen -ResX=1280 -ResY=720 -unattended
 ```
 
-結果寫在 `Saved\Packaged\Windows\HomeformB09\Saved\Logs\HomeformB09.log`，成功標記為 `HOMEFORM_PACKAGED_READY … failures=0`。
+結果寫在 `Saved\Packaged\Windows\HomeformB09\Saved\Logs\HomeformB09.log`，成功標記為 `HOMEFORM_PACKAGED_READY … failures=0`。同一道指令對 Shipping 版只能確認程式能啟動並正常結束（結束碼 0），看不到失敗項數。
+
+更新器安裝完成後會刪除它用過的 ZIP。用 `-HomeformUpdateZip=` 測試更新時請指向複本，不要指向 `Saved\Release` 裡要發佈的那一份。
 
 目前的發佈方式是手動：打包後用 `gh release create <標籤> <ZIP> <ZIP>.sha256` 建立 Release。
 

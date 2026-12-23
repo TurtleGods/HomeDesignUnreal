@@ -121,7 +121,7 @@
 - `Config/DefaultGame.ini` 設 `bUseIoStore=False`：內容以一般 pak 的散裝封包發佈，之後發佈的套件才能用同樣方式掛載（`prepared.pak`）。
 - 使用者的檔案放在 `FHomeformUpdates::UserRoot()`：打包後是程式所在資料夾，開發時是 `Saved`。
 - `Scripts/package.ps1` 不把任何套件帶進程式：每個套件各自發佈，由使用者從更新清單下載。開發時編輯器仍會把 `SourceAssets/model-packs` 列為可安裝的套件。
-- 啟動參數：`-HomeformPackagedSmoke`（打包版自我檢查，可加 `-HomeformPackZip=` 測套件 ZIP、`-HomeformUpdateZip=` 直接把一個 ZIP 交給更新器）、`-HomeformUpdateFeed=<json>`（用存好的版本清單開更新視窗，不連網）、`-HomeformUpdateReady=`／`-HomeformProject=`（更新器重新啟動時使用）。後三個測試用參數在 Shipping 版不存在。
+- 啟動參數：`-HomeformPackagedSmoke`（打包版自我檢查，可加 `-HomeformPackZip=` 測套件 ZIP、`-HomeformUpdateZip=` 直接把一個 ZIP 交給更新器）、`-HomeformUpdateFeed=<json>`（用存好的版本清單開更新視窗，不連網）、`-HomeformUpdateReady=`／`-HomeformProject=`（更新器重新啟動時使用）。`-HomeformUpdateZip=` 與 `-HomeformUpdateFeed=` 在 Shipping 版不存在；發佈版自 v0.1.16 起是 Shipping，要用這兩個參數請以 `Scripts\package.ps1 -Configuration Development` 打包。
 
 注意事項：
 
