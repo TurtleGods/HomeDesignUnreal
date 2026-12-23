@@ -4,9 +4,9 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {png,encodeGlb} from './furniture_assets.mjs';
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../SourceAssets/model-packs');
 const flag=process.argv.indexOf('--pack');
-const pack=flag<0?path.join(root,'model-packs/lounge'):path.resolve(process.argv[flag+1]);
+const pack=flag<0?path.join(root,'lounge'):path.resolve(process.argv[flag+1]);
 const check=process.argv.includes('--check');
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -110,7 +110,7 @@ function texture(kind){
 const plain=(name,color,roughness=.7,metallic=0)=>({name,pbrMetallicRoughness:{baseColorFactor:[...color,1],roughnessFactor:roughness,metallicFactor:metallic}});
 const wood={name:'Pale oak with directional grain',pbrMetallicRoughness:{baseColorTexture:{index:0},roughnessFactor:.48,metallicFactor:0},normalTexture:{index:1,scale:.25}};
 const entries=[];
-function save(file,bytes){const dest=path.join(pack,file);if(check){if(!fs.readFileSync(dest).equals(bytes))throw Error('Outdated '+dest);}else{fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,bytes);}}
+function save(file,bytes,output=pack){const dest=path.join(output,file);if(check){if(!fs.readFileSync(dest).equals(bytes))throw Error('Outdated '+dest);}else{fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,bytes);}}
 function finish(id,name,dimensions,properties,materials,kind='fabric'){
   // Match nominal envelope once; never rely on importer scaling for proportions.
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -124,8 +124,9 @@ function finish(id,name,dimensions,properties,materials,kind='fabric'){
   }
   const def={id,name,dimensions_m:dimensions,properties:{can_sit:false,...properties},accuracy:'visual approximation',reference:'User-selected reference living room; proposed real-world dimensions, not image measurements',construction:{version:1,front:'+Z',origin:'bottom center'}};
   const bytes=encodeGlb(def,meshes,materials,texture(kind)),file=`models/${id}.glb`;
-  save(file,bytes);save(`source/${id}.json`,Buffer.from(JSON.stringify(def,null,2)+'\n'));
-  entries.push({id,name,file,dimensions_m:dimensions,sha256:createHash('sha256').update(bytes).digest('hex'),properties:def.properties,accuracy:def.accuracy});
+  const output=flag<0 && id==='reference-wall-tv-65' ? path.join(root,'appliances') : pack;
+  save(file,bytes,output);save(`source/${id}.json`,Buffer.from(JSON.stringify(def,null,2)+'\n'),output);
+  if(output===pack)entries.push({id,name,file,dimensions_m:dimensions,sha256:createHash('sha256').update(bytes).digest('hex'),properties:def.properties,accuracy:def.accuracy});
   console.log(`${check?'Verified':'Built'} ${id}: ${meshes.reduce((s,m)=>s+m.ind.length/3,0)} triangles`);meshes=[];
 }
 box('Bevelled oak tabletop',[1.10,.045,.55],[0,.3575,0],0,.006,12);

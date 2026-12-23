@@ -3138,7 +3138,7 @@
     },
     {
       "Kind": "model",
-      "ModelId": "homeform-lounge/oven-black-46",
+      "ModelId": "homeform-appliances/oven-black-46",
       "Name": "黑色烤箱 46 cm",
       "AssetPath": "C:/Harvey/Pigeon/HomeDesignUnreal/Saved/model-packs/homeform-lounge/1.10.0/models/oven-black-46.glb",
       "Color": "#9fac9f",
@@ -3162,7 +3162,7 @@
     },
     {
       "Kind": "model",
-      "ModelId": "homeform-lounge/microwave-black-47",
+      "ModelId": "homeform-appliances/microwave-black-47",
       "Name": "黑色微波爐 47 cm",
       "AssetPath": "C:/Harvey/Pigeon/HomeDesignUnreal/Saved/model-packs/homeform-lounge/1.10.0/models/microwave-black-47.glb",
       "Color": "#9fac9f",
@@ -3186,7 +3186,7 @@
     },
     {
       "Kind": "model",
-      "ModelId": "homeform-lounge/kettle-white-23",
+      "ModelId": "homeform-appliances/kettle-white-23",
       "Name": "白色電熱水壺 23 cm",
       "AssetPath": "C:/Harvey/Pigeon/HomeDesignUnreal/Saved/model-packs/homeform-lounge/1.10.0/models/kettle-white-23.glb",
       "Color": "#9fac9f",
@@ -3210,7 +3210,7 @@
     },
     {
       "Kind": "model",
-      "ModelId": "homeform-lounge/espresso-machine-steel-23",
+      "ModelId": "homeform-appliances/espresso-machine-steel-23",
       "Name": "不鏽鋼義式咖啡機 23 cm",
       "AssetPath": "C:/Harvey/Pigeon/HomeDesignUnreal/Saved/model-packs/homeform-lounge/1.10.0/models/espresso-machine-steel-23.glb",
       "Color": "#9fac9f",

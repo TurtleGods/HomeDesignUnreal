@@ -35,23 +35,6 @@
     "accuracy": "visual approximation"
   },
   {
-    "id": "reference-wall-tv-65",
-    "name": "F04 黑色細框壁掛電視 65 吋",
-    "file": "models/reference-wall-tv-65.glb",
-    "dimensions_m": [
-      1.45,
-      0.84,
-      0.05
-    ],
-    "sha256": "7ede87e4fa109f0d19f8ab2bb12712a17809146c32513c455547ab034138ed7c",
-    "properties": {
-      "can_sit": false,
-      "type": "object",
-      "default_elevation_m": 0.8
-    },
-    "accuracy": "visual approximation"
-  },
-  {
     "id": "reference-indoor-tree-150",
     "name": "D03 小葉高植栽與水泥盆 150 cm",
     "file": "models/reference-indoor-tree-150.glb",

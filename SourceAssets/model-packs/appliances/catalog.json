@@ -1,0 +1,202 @@
+{
+  "format": "homeform-model-pack-v1",
+  "id": "homeform-appliances",
+  "version": "1.0.0",
+  "name": "家電套件",
+  "models": [
+    {
+      "id": "black-glass-fridge-913",
+      "name": "玻璃黑雙門對開冰箱 91.3 cm",
+      "file": "models/black-glass-fridge-913.glb",
+      "dimensions_m": [
+        0.913,
+        1.79,
+        0.735
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "Two product photos, unlit right glass.",
+      "construction": {
+        "static_doors": true,
+        "depth_includes_doors": true
+      },
+      "sha256": "8b101d076963bda0dd73c7a21251fd61afc86c3085ac4702c2d077431d9f47db"
+    },
+    {
+      "id": "silver-side-by-side-fridge-912",
+      "name": "銀灰雙門對開冰箱 91.2 cm",
+      "file": "models/silver-side-by-side-fridge-912.glb",
+      "dimensions_m": [
+        0.912,
+        1.78,
+        0.716
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "Three product views. Door split and finish estimated.",
+      "construction": {
+        "static_doors": true,
+        "depth_includes_handles": true,
+        "height_includes_hinges": true
+      },
+      "sha256": "cd0a4ca38e8ad1c455e5d80ac1ccb31b46527bb8579b37ae9b45c4ed4962475c"
+    },
+    {
+      "id": "espresso-machine-steel-23",
+      "name": "不鏽鋼義式咖啡機 23 cm",
+      "file": "models/espresso-machine-steel-23.glb",
+      "dimensions_m": [
+        0.228,
+        0.294,
+        0.27
+      ],
+      "sha256": "e7f29745d1c0195b9928cd7fefe3ff2843e7d859661886af2e29679b5be4fbe1",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "rests_on_surfaces": true,
+        "category": "kitchen"
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "kettle-white-23",
+      "name": "白色電熱水壺 23 cm",
+      "file": "models/kettle-white-23.glb",
+      "dimensions_m": [
+        0.225705,
+        0.275,
+        0.171
+      ],
+      "sha256": "785436b3e367f2bde458221a479a1f9c9830cf0554a72797a8596ff4e388f31c",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "rests_on_surfaces": true,
+        "category": "kitchen"
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "microwave-black-47",
+      "name": "黑色微波爐 47 cm",
+      "file": "models/microwave-black-47.glb",
+      "dimensions_m": [
+        0.466,
+        0.295,
+        0.393
+      ],
+      "sha256": "3743575e49a76d57d1440a0501243fbdcb6dd940b7016229d4a153a08ecbe055",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "rests_on_surfaces": true,
+        "category": "kitchen"
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "oven-black-46",
+      "name": "黑色烤箱 46 cm",
+      "file": "models/oven-black-46.glb",
+      "dimensions_m": [
+        0.456,
+        0.331,
+        0.44
+      ],
+      "sha256": "ad40288fe66e76f0c36d2cd88af651a457fedc594b2aef8ba08bb2b8651a0c37",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "rests_on_surfaces": true,
+        "category": "kitchen"
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "reference-wall-tv-65",
+      "name": "F04 黑色細框壁掛電視 65 吋",
+      "file": "models/reference-wall-tv-65.glb",
+      "dimensions_m": [
+        1.45,
+        0.84,
+        0.05
+      ],
+      "sha256": "7ede87e4fa109f0d19f8ab2bb12712a17809146c32513c455547ab034138ed7c",
+      "properties": {
+        "can_sit": false,
+        "type": "object",
+        "default_elevation_m": 0.8
+      },
+      "accuracy": "visual approximation"
+    },
+    {
+      "id": "xiaomi-vacuum-6-pro",
+      "name": "Xiaomi 掃拖機器人 6 Pro（含基座）",
+      "file": "models/xiaomi-vacuum-6-pro.glb",
+      "dimensions_m": [
+        0.36,
+        0.582,
+        0.47
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      },
+      "accuracy": "visual approximation",
+      "reference": "User product views and measurements. Bay, trim and sensor details estimated.",
+      "construction": {
+        "dock_mm": [
+          360,
+          289,
+          582
+        ],
+        "overall_depth_mm": 470,
+        "robot_diameter_mm": 350,
+        "robot_height_mm": 90,
+        "front": "+Z",
+        "docked": true,
+        "scanner_retracted": true
+      },
+      "sha256": "394d18ddeb961a4d18e8bcdcc7875fcccd7025139aece3494a49e911ceafd641"
+    },
+    {
+      "id": "wall-ac-white-840",
+      "name": "白色壁掛冷氣 5坪用 84 cm",
+      "file": "models/wall-ac-white-840.glb",
+      "dimensions_m": [
+        0.84,
+        0.315,
+        0.27
+      ],
+      "sha256": "26bcf960a36a758bff208cc8319710bc3865da1b369385f118b7cbb8c0ed6858",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      },
+      "accuracy": "Independently authored visual approximation; external dimensions are specified, internal construction and hidden surfaces are inferred."
+    },
+    {
+      "id": "wall-ac-white-735",
+      "name": "白色壁掛冷氣 4坪用 73.5 cm",
+      "file": "models/wall-ac-white-735.glb",
+      "dimensions_m": [
+        0.735,
+        0.315,
+        0.27
+      ],
+      "sha256": "1974104de9d408fff3c4703b323198767088a39ac42e965780b117995727da27",
+      "properties": {
+        "type": "object",
+        "can_sit": false
+      },
+      "accuracy": "Independently authored visual approximation; external dimensions are specified, internal construction and hidden surfaces are inferred."
+    }
+  ]
+}

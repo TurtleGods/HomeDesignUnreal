@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {encodeGlb} from './furniture_assets.mjs';
 import {roundedBox} from './rounded_box.mjs';
 
-const root=new URL('../../SourceAssets/pending/lounge/',import.meta.url);
+const root=new URL('../../SourceAssets/pending/appliances/',import.meta.url);
 const id='black-glass-fridge-913', meshes=[];
 const def={id,name:'玻璃黑雙門對開冰箱 91.3 cm',file:'models/'+id+'.glb',
  dimensions_m:[.913,1.79,.735],properties:{type:'object',can_sit:false},

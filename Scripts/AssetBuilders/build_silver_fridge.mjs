@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {encodeGlb} from './furniture_assets.mjs';
 import {roundedBox} from './rounded_box.mjs';
 
-const root=new URL('../../SourceAssets/pending/lounge/',import.meta.url);
+const root=new URL('../../SourceAssets/pending/appliances/',import.meta.url);
 import {turn} from './pendant_lathe.mjs';
 const id='silver-side-by-side-fridge-912', meshes=[];
 const def={id,name:'銀灰雙門對開冰箱 91.2 cm',file:'models/'+id+'.glb',

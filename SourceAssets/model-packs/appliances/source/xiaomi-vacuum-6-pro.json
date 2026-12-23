@@ -1,0 +1,30 @@
+{
+  "id": "xiaomi-vacuum-6-pro",
+  "name": "Xiaomi 掃拖機器人 6 Pro（含基座）",
+  "file": "models/xiaomi-vacuum-6-pro.glb",
+  "dimensions_m": [
+    0.36,
+    0.582,
+    0.47
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false
+  },
+  "accuracy": "visual approximation",
+  "reference": "User product views and measurements. Bay, trim and sensor details estimated.",
+  "construction": {
+    "dock_mm": [
+      360,
+      289,
+      582
+    ],
+    "overall_depth_mm": 470,
+    "robot_diameter_mm": 350,
+    "robot_height_mm": 90,
+    "front": "+Z",
+    "docked": true,
+    "scanner_retracted": true
+  },
+  "sha256": "394d18ddeb961a4d18e8bcdcc7875fcccd7025139aece3494a49e911ceafd641"
+}
