@@ -204,6 +204,14 @@ public:
     FString CloudCursor, CloudMessage;
     void ListCloud(bool bMore = false);
     void OpenCloud(FString Id);
+    // The design assistant: what was said (the user's lines are true), and the room last proposed, as the server sent it.
+    TArray<TPair<bool,FString>> AiLines;
+    FString AiRoom, AiStatus, AiQuota;
+    bool bAiMenu = false, bAiBusy = false;
+    int32 AiRevision = 0;
+    void OpenAi();
+    void AskAi(const FString& Prompt);
+    void BuildAiRoom();
     void RequestProject(const FString& Action);
     void ConfirmProject(bool bSave);
     void CancelProject() { PendingProject.Reset(); }
@@ -290,6 +298,8 @@ private:
     void CloudDone(bool bSuccess, const FString& Message);
     using FCloudReply = TFunction<void(int32, FString, FString)>;
     void CloudRequest(FString Route, FString Body, FString Generation, FCloudReply Reply, bool bRetry = false);
+    // GET without a body, POST with one. Reply gets the status (0 when nothing came back) and the body.
+    void AiRequest(FString Route, FString Body, TFunction<void(int32, FString)> Reply, bool bRetry = false);
     bool SaveProjectNow(bool bUpload = true);
     void OpenKey();
     void Cancel();

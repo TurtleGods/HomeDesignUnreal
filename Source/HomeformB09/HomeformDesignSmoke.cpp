@@ -1159,6 +1159,30 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
     }
     default:
     {
+        // A room described by the design assistant: measured from the left and back walls, built here around the centre.
+        AiRoom = TEXT("{\"name\":\"AI 臥室\",\"widthCm\":360,\"depthCm\":400,\"heightCm\":270,\"note\":\"\",\"items\":[")
+            TEXT("{\"kind\":\"bed\",\"xCm\":180,\"yCm\":20,\"rotation\":0},{\"kind\":\"chair\",\"xCm\":0,\"yCm\":300,\"rotation\":90},{\"kind\":\"light\",\"xCm\":180,\"yCm\":200,\"rotation\":0}]}");
+        RequestProject(TEXT("ai:room"));
+        if (!PendingProject.IsEmpty()) ConfirmProject(false);
+        FVector Bed = FVector::ZeroVector, Chair = FVector::ZeroVector;
+        for (const auto& Value : World->Document.Items())
+        {
+            const auto Item = Value->AsObject();
+            const auto* Piece = World->FindActor(FHomeformDocument::String(Item, TEXT("Id")));
+            if (!Piece) continue;
+            if (FHomeformDocument::String(Item, TEXT("Kind")) == TEXT("bed")) Bed = Piece->GetActorLocation();
+            if (FHomeformDocument::String(Item, TEXT("Kind")) == TEXT("chair")) Chair = Piece->GetActorLocation();
+        }
+        Check(World->HasShell() && World->ProjectName() == TEXT("AI 臥室") && World->Document.Items().Num() == 3 && World->SavePath.IsEmpty() && World->Document.IsDirty()
+            && FMath::IsNearlyEqual(RoomValue(TEXT("Width")), 360.0, .1) && FMath::IsNearlyEqual(RoomValue(TEXT("Depth")), 400.0, .1) && FMath::IsNearlyEqual(RoomValue(TEXT("Height")), 270.0, .1),
+            TEXT("an assistant's room opens as an unsaved design of its own"));
+        // The bed asked for against the back wall and the chair on the left wall both end up wholly inside.
+        Check(Bed.Equals(FVector(0, -100, 0), .5) && Chair.Equals(FVector(-152.5, 100, 0), .5), TEXT("the assistant's pieces are kept inside the walls"));
+        AiRoom = TEXT("{\"widthCm\":20,\"depthCm\":400,\"heightCm\":270,\"items\":[]}");
+        RequestProject(TEXT("ai:room"));
+        if (!PendingProject.IsEmpty()) ConfirmProject(false);
+        Check(World->Document.Items().Num() == 3, TEXT("a room that cannot be built leaves the open design alone"));
+        Check(World->Document.Undo() && World->Document.Items().Num() == 0 && !World->Document.CanUndo(), TEXT("the assistant's room is one undo step"));
         RequestProject(TEXT("new:b9"));
         if (!PendingProject.IsEmpty()) ConfirmProject(false);
         Check(World->BakedActive() == SmokeBaked && World->RuntimeStructures() == SmokeRuntime, TEXT("returning to B9 restores the pre-built flat"));

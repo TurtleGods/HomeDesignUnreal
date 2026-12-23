@@ -38,3 +38,13 @@ The production client saves JSON locally first. Save and Save As upload that sna
 The desktop stores the project ID and GCS generation per account and absolute file path in GameUserSettings. Moving the file creates a separate cloud project on the next save. A stale version (412) leaves the local save intact. Use Save As to keep both versions. Failed uploads do not retry in the background. Account access does not encrypt local files.
 
 For an explicit production integration check with a signed-in desktop user, run the editor automation test Homeform.Cloud.RoundTrip with -HomeformLiveCloud. It rotates the existing desktop session at startup, uses a random project ID for a small test file and conditionally deletes that test file. Without the flag only local checks run.
+
+## Design assistant
+
+**AI 設計助理** in the left panel sends a description to HomeDesignApi (`POST /api/ai/rooms`) with the signed-in user's access token. The model key, the `ai.use` permission check, the monthly allowance and the usage records all live on the server; see the HomeDesignApi README. The desktop never calls the model provider and holds no key.
+
+The server answers with a plain rectangular room: its size and up to 30 built-in pieces (chair, sofa, bed, table, cabinet, sink, cooktop, fridge, ceiling light), measured in centimetres from the left and back walls. The desktop checks the answer again, skips pieces it does not know, keeps every piece inside the walls and builds an ordinary design from it. **建立這個房間** opens that design as a new, unsaved project, after the usual prompt about unsaved changes; the design that was open is never modified, and nothing is written to disk or the cloud until the user saves. A further message in the same conversation sends the last proposed room back so the assistant changes it rather than starting over. The conversation is kept in memory only.
+
+Each question is one paid request with its own request ID. The dialog shows the cost of the last request and what remains of the month's allowance. A reply that is lost in transit may still have been charged; it then shows in the allowance the next time the dialog is opened.
+
+`Homeform.Ai.Room` checks how a described room is read and placed. `-HomeformDesignSmoke` builds one in the scene. Neither calls the server.

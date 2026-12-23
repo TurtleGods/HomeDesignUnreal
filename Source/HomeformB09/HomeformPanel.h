@@ -25,6 +25,11 @@ private:
     TWeakObjectPtr<AB09Walker> Owner;
     TSharedPtr<SVerticalBox> CloudList;
     int32 CloudSeen = -1;
+    TSharedPtr<SVerticalBox> AiList;
+    TSharedPtr<class SScrollBox> AiScroll;
+    TSharedPtr<class SMultiLineEditableTextBox> AiInput;
+    int32 AiSeen = -1;
+    void SendAi();
     TSharedPtr<SVerticalBox> Catalog;
     TSharedPtr<SVerticalBox> CatalogFilters;
     void BuildPacks(AHomeformWorld& World);

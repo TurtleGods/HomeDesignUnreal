@@ -1,0 +1,263 @@
+#include "B09GameMode.h"
+#include "HomeformAuth.h"
+#include "HomeformWorld.h"
+#include "HttpModule.h"
+#include "Interfaces/IHttpResponse.h"
+#include "Serialization/JsonSerializer.h"
+
+// The design assistant. The server holds the model key, checks the account's
+// permission and allowance, and answers with a plain description of a room.
+// What is built from it is decided here.
+namespace
+{
+using D = FHomeformDocument;
+constexpr const TCHAR* AiUrl = TEXT("https://homedesign-api.pigeon-packet.com/api/ai");
+
+const TCHAR* PieceName(const FString& Kind)
+{
+    static const TMap<FString, const TCHAR*> Names = {
+        {TEXT("chair"),TEXT("椅子")},{TEXT("sofa"),TEXT("沙發")},{TEXT("bed"),TEXT("床")},{TEXT("table"),TEXT("桌子")},
+        {TEXT("cabinet"),TEXT("廚櫃")},{TEXT("sink"),TEXT("水槽")},{TEXT("cooktop"),TEXT("爐台")},{TEXT("fridge"),TEXT("冰箱")},
+        {TEXT("light"),TEXT("吸頂燈")}
+    };
+    const auto* Name = Names.Find(Kind);
+    return Name ? *Name : nullptr;
+}
+
+TSharedPtr<FJsonObject> ReadJson(const FString& Text)
+{
+    TSharedPtr<FJsonObject> Json;
+    FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Json);
+    return Json;
+}
+
+struct FAiPiece { FString Kind; double X, Y; int32 Degrees; };
+struct FAiRoom
+{
+    FString Name, Note;
+    // Centimetres, as the assistant gives them.
+    double Width = 0, Depth = 0, Height = 0;
+    TArray<FAiPiece> Pieces;
+};
+
+// False unless the text describes a room this program is willing to build.
+// Pieces it does not know are left out rather than guessed at.
+bool ReadRoom(const FString& Spec, FAiRoom& Out)
+{
+    const auto Json = ReadJson(Spec);
+    const TArray<TSharedPtr<FJsonValue>>* Items;
+    if (!Json || !Json->TryGetNumberField(TEXT("widthCm"), Out.Width) || !Json->TryGetNumberField(TEXT("depthCm"), Out.Depth)
+        || !Json->TryGetNumberField(TEXT("heightCm"), Out.Height) || !Json->TryGetArrayField(TEXT("items"), Items)) return false;
+    if (Out.Width < 200 || Out.Width > 1500 || Out.Depth < 200 || Out.Depth > 1500 || Out.Height < 220 || Out.Height > 400 || Items->Num() > 30) return false;
+    Out.Name = D::String(Json, TEXT("name")).TrimStartAndEnd().Left(60);
+    if (Out.Name.IsEmpty()) Out.Name = TEXT("AI 房間");
+    Out.Note = D::String(Json, TEXT("note")).TrimStartAndEnd().Left(300);
+    for (const auto& Value : *Items)
+    {
+        const auto Item = Value && Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        FAiPiece Piece;
+        double Turn = 0;
+        if (!Item || !Item->TryGetStringField(TEXT("kind"), Piece.Kind) || !PieceName(Piece.Kind)
+            || !Item->TryGetNumberField(TEXT("xCm"), Piece.X) || !Item->TryGetNumberField(TEXT("yCm"), Piece.Y)
+            || !Item->TryGetNumberField(TEXT("rotation"), Turn) || !FMath::IsFinite(Piece.X + Piece.Y + Turn)) continue;
+        Piece.Degrees = ((FMath::RoundToInt32(Turn / 90) % 4) + 4) % 4 * 90;
+        Out.Pieces.Add(Piece);
+    }
+    return true;
+}
+
+// The assistant measures from the left and back walls; the design from the room's centre.
+// A piece is kept wholly inside the walls whatever position was asked for.
+void PlaceInside(const TSharedPtr<FJsonObject>& Item, const FAiPiece& Piece, double RoomWidth, double RoomDepth)
+{
+    const bool bSideways = Piece.Degrees % 180 != 0;
+    const double Across = D::Number(Item, bSideways ? TEXT("Depth") : TEXT("Width")), Along = D::Number(Item, bSideways ? TEXT("Width") : TEXT("Depth"));
+    auto Inside = [](double FromWall, double Room, double Size)
+    { return Size >= Room ? 0.0 : FMath::Clamp(FromWall - Room / 2, -Room / 2 + Size / 2, Room / 2 - Size / 2); };
+    Item->SetNumberField(TEXT("X"), Inside(Piece.X / 100, RoomWidth, Across));
+    Item->SetNumberField(TEXT("Z"), Inside(Piece.Y / 100, RoomDepth, Along));
+    // At zero a piece has its back to the back wall; a quarter turn puts it against the left wall.
+    Item->SetNumberField(TEXT("Rotation"), FMath::DegreesToRadians(double(Piece.Degrees)));
+}
+
+FString Describe(const FAiRoom& Room)
+{
+    TArray<FString> Order;
+    TMap<FString, int32> Count;
+    for (const auto& Piece : Room.Pieces) { if (!Count.Contains(Piece.Kind)) Order.Add(Piece.Kind); ++Count.FindOrAdd(Piece.Kind); }
+    FString Text = FString::Printf(TEXT("%s：寬 %.0f × 深 %.0f × 高 %.0f 公分"), *Room.Name, Room.Width, Room.Depth, Room.Height);
+    TArray<FString> Parts;
+    for (const FString& Kind : Order) Parts.Add(FString::Printf(TEXT("%s %d"), PieceName(Kind), Count[Kind]));
+    Text += Parts.IsEmpty() ? TEXT("\n沒有放置家具。") : TEXT("\n") + FString::Join(Parts, TEXT("、"));
+    if (!Room.Note.IsEmpty()) Text += TEXT("\n") + Room.Note;
+    return Text;
+}
+
+FString Dollars(const TSharedPtr<FJsonObject>& Json, const TCHAR* Field)
+{ return FString::Printf(TEXT("US$%.4f"), D::Number(Json, Field)); }
+}
+
+bool AHomeformWorld::NewRoom(const FString& Spec)
+{
+    FAiRoom Plan;
+    // Checked before anything is replaced: a reply that cannot be built leaves the open design alone.
+    if (!ReadRoom(Spec, Plan)) { Document.Status = TEXT("AI 回傳的房間無法建立。"); return false; }
+    if (!NewProject(TEXT("empty"))) return false;
+    // One undo step, and unsaved: the room is kept only if the user saves it.
+    Document.BeginHold();
+    Document.SetRootString(TEXT("Name"), Plan.Name);
+    Document.SetRoomNumber(TEXT("Width"), Plan.Width / 100);
+    Document.SetRoomNumber(TEXT("Depth"), Plan.Depth / 100);
+    Document.SetRoomHeight(Plan.Height / 100);
+    for (const auto& Piece : Plan.Pieces)
+    {
+        const auto Item = NewBuiltinItem(Piece.Kind, PieceName(Piece.Kind));
+        PlaceInside(Item, Piece, Plan.Width / 100, Plan.Depth / 100);
+        Document.Add(Item);
+    }
+    Document.EndHold();
+    Document.SelectedId.Reset();
+    Opened();
+    return true;
+}
+
+void AB09Walker::AiRequest(FString Route, FString Body, TFunction<void(int32, FString)> Reply, bool bRetry)
+{
+    bAiBusy = true;
+    TWeakObjectPtr<AB09Walker> Weak(this);
+    Auth->WithAccess(bRetry, [Weak, Route, Body, Reply, bRetry](FString Token)
+    {
+        auto* W = Weak.Get();
+        if (!W || !W->Auth) return;
+        if (Token.IsEmpty()) { W->bAiBusy = false; Reply(0, {}); return; }
+        const auto Req = FHttpModule::Get().CreateRequest();
+        Req->SetURL(FString(AiUrl) + Route);
+        // A room can take the model most of a minute.
+        Req->SetTimeout(120);
+        Req->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Token);
+        Req->SetVerb(Body.IsEmpty() ? TEXT("GET") : TEXT("POST"));
+        if (!Body.IsEmpty())
+        {
+            Req->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+            Req->SetContentAsString(Body);
+        }
+        Req->OnProcessRequestComplete().BindLambda([Weak, Route, Body, Reply, bRetry](FHttpRequestPtr R, FHttpResponsePtr Response, bool Ok)
+        {
+            auto* Walker = Weak.Get();
+            if (!Walker || !Walker->Auth) return;
+            Walker->bAiBusy = false;
+            if (!Ok || !Response || R->GetURL() != Response->GetURL()) { Reply(0, {}); return; }
+            const int32 Code = Response->GetResponseCode();
+            // Refused before anything was reserved, so the same request may be sent again with a renewed token.
+            if (Code == 401 && !bRetry) { Walker->AiRequest(Route, Body, Reply, true); return; }
+            if (Code == 401) Walker->Auth->SignInAgain(TEXT("AI 服務不接受目前的登入，請重新登入。"));
+            Reply(Code, Response->GetContentAsString());
+        });
+        if (!Req->ProcessRequest()) { W->bAiBusy = false; Reply(0, {}); }
+    });
+}
+
+void AB09Walker::OpenAi()
+{
+    if (!Auth || !Auth->CanSync()) { Notice = TEXT("登入後才能使用 AI 設計助理。"); return; }
+    bAiMenu = true;
+    if (bAiBusy) return;
+    AiStatus = TEXT("正在取得本月額度…");
+    AiRequest(TEXT("/usage"), {}, [this](int32 Code, FString Data)
+    {
+        const auto Json = ReadJson(Data);
+        if (Code != 200 || !Json) { AiStatus = Code == 0 ? TEXT("無法連線到 AI 服務。") : FString::Printf(TEXT("無法取得額度（%d）。"), Code); return; }
+        AiQuota = FString::Printf(TEXT("本月額度 %s，剩餘 %s"), *Dollars(Json, TEXT("limitUsd")), *Dollars(Json, TEXT("remainingUsd")));
+        AiStatus = D::Boolean(Json, TEXT("enabled")) ? FString() : TEXT("AI 功能尚未啟用。");
+    });
+}
+
+void AB09Walker::AskAi(const FString& Prompt)
+{
+    const FString Text = Prompt.TrimStartAndEnd();
+    if (bAiBusy || Text.IsEmpty() || !Auth || !Auth->CanSync()) return;
+    if (Text.Len() > 2000) { AiStatus = TEXT("描述請在 2000 字以內。"); return; }
+    AiLines.Emplace(true, Text);
+    ++AiRevision;
+    AiStatus = TEXT("AI 正在設計，可能需要一分鐘…");
+    const auto Request = MakeShared<FJsonObject>();
+    Request->SetStringField(TEXT("requestId"), FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphensLower));
+    Request->SetStringField(TEXT("prompt"), Text);
+    // A follow-up changes the room already on the table.
+    if (const auto Previous = ReadJson(AiRoom)) Request->SetObjectField(TEXT("previous"), Previous);
+    AiRequest(TEXT("/rooms"), D::ToString(Request), [this](int32 Code, FString Data)
+    {
+        const auto Json = ReadJson(Data);
+        const FString Reason = D::String(Json, TEXT("code"));
+        const TSharedPtr<FJsonObject>* Usage = nullptr;
+        if (Json && Json->TryGetObjectField(TEXT("usage"), Usage))
+            AiQuota = FString::Printf(TEXT("這次 %s，本月剩餘 %s"), *Dollars(*Usage, TEXT("costUsd")), *Dollars(*Usage, TEXT("remainingUsd")));
+        const TSharedPtr<FJsonObject>* Room = nullptr;
+        FAiRoom Plan;
+        FString Answer;
+        if (Code == 200 && Json && Json->TryGetObjectField(TEXT("room"), Room) && ReadRoom(D::ToString(*Room), Plan))
+        {
+            if (Plan.Pieces.IsEmpty() && !Plan.Note.IsEmpty()) Answer = Plan.Note;
+            else { AiRoom = D::ToString(*Room); Answer = Describe(Plan) + TEXT("\n按「建立這個房間」開啟，或繼續描述要調整的地方。"); }
+        }
+        else Answer = Code == 0 ? TEXT("沒有收到回覆，請檢查網路後再試。若這次已完成，用量會算在本月額度內。")
+            : Code == 200 ? TEXT("AI 回傳的房間無法建立，請換個說法再試。")
+            : Code == 401 ? TEXT("請重新登入後再試。")
+            : Code == 402 ? TEXT("本月的 AI 額度已用完。")
+            : Code == 403 ? TEXT("此帳號尚未開通 AI 功能，請聯絡管理員。")
+            : Code == 422 ? TEXT("AI 無法處理這個要求：") + D::String(Json, TEXT("message"))
+            : Reason == TEXT("incomplete") ? TEXT("AI 沒有回傳可用的房間，請換個說法再試。")
+            : Reason == TEXT("disabled") ? TEXT("AI 功能尚未啟用。")
+            : Reason == TEXT("budget") ? TEXT("本月的 AI 服務預算已用完，請下個月再試或聯絡管理員。")
+            : FString::Printf(TEXT("AI 服務暫時無法使用（%d），請稍後再試。"), Code);
+        AiLines.Emplace(false, Answer);
+        ++AiRevision;
+        AiStatus.Reset();
+    });
+}
+
+void AB09Walker::BuildAiRoom()
+{
+    if (bAiBusy || AiRoom.IsEmpty()) return;
+    bAiMenu = false;
+    RequestProject(TEXT("ai:room"));
+}
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHomeformAiRoomTest, "Homeform.Ai.Room",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FHomeformAiRoomTest::RunTest(const FString&)
+{
+    FAiRoom Room;
+    TestTrue(TEXT("A described room is read"), ReadRoom(TEXT("{\"name\":\" 客廳 \",\"widthCm\":400,\"depthCm\":500,\"heightCm\":260,\"note\":\"n\",\"items\":[")
+        TEXT("{\"kind\":\"sofa\",\"xCm\":0,\"yCm\":250,\"rotation\":90},{\"kind\":\"piano\",\"xCm\":1,\"yCm\":1,\"rotation\":0},")
+        TEXT("{\"kind\":\"sofa\",\"xCm\":200,\"yCm\":9000,\"rotation\":-180},{\"kind\":\"light\",\"xCm\":200}]}"), Room));
+    TestEqual(TEXT("Name"), Room.Name, FString(TEXT("客廳")));
+    TestEqual(TEXT("Unknown and incomplete pieces are left out"), Room.Pieces.Num(), 2);
+    TestTrue(TEXT("Summary"), Describe(Room).Contains(TEXT("沙發 2")));
+    if (Room.Pieces.Num() == 2)
+    {
+        const auto Sofa = MakeShared<FJsonObject>();
+        Sofa->SetNumberField(TEXT("Width"), 2); Sofa->SetNumberField(TEXT("Depth"), .9);
+        PlaceInside(Sofa, Room.Pieces[0], 4, 5);
+        // Turned a quarter, its 0.9 m depth lies across the room: the centre stops 0.45 m from the left wall.
+        TestEqual(TEXT("Kept off the left wall"), D::Number(Sofa, TEXT("X")), -1.55, 1e-6);
+        TestEqual(TEXT("Centred along the depth"), D::Number(Sofa, TEXT("Z")), 0.0, 1e-6);
+        TestEqual(TEXT("Faces away from the left wall"), D::Number(Sofa, TEXT("Rotation")), double(HALF_PI), 1e-6);
+        PlaceInside(Sofa, Room.Pieces[1], 4, 5);
+        TestEqual(TEXT("Kept off the front edge"), D::Number(Sofa, TEXT("Z")), 2.05, 1e-6);
+        TestEqual(TEXT("Half a turn"), D::Number(Sofa, TEXT("Rotation")), double(PI), 1e-6);
+        PlaceInside(Sofa, Room.Pieces[0], 4, .5);
+        TestEqual(TEXT("A piece wider than the room is centred"), D::Number(Sofa, TEXT("Z")), 0.0, 1e-6);
+    }
+    for (const TCHAR* Bad : { TEXT(""), TEXT("[]"), TEXT("{\"widthCm\":400,\"depthCm\":500,\"heightCm\":260}"),
+        TEXT("{\"widthCm\":40,\"depthCm\":500,\"heightCm\":260,\"items\":[]}"), TEXT("{\"widthCm\":400,\"depthCm\":500,\"heightCm\":900,\"items\":[]}") })
+    {
+        FAiRoom Refused;
+        TestFalse(FString::Printf(TEXT("Refused: %s"), Bad), ReadRoom(Bad, Refused));
+    }
+    return true;
+}
+#endif

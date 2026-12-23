@@ -26,7 +26,7 @@ bool IsHex64(const FString& Text)
     return true;
 }
 
-bool IsVersion(const FString& Text)
+bool IsReleaseVersion(const FString& Text)
 {
     TArray<FString> Parts;
     Text.ParseIntoArray(Parts, TEXT("."), false);
@@ -42,7 +42,7 @@ bool IsVersion(const FString& Text)
 // Tag "v1.2.3" is the application; "models-lounge-v1.2.3" is the object pack homeform-lounge.
 bool ReadTag(const FString& Tag, FString& Kind, FString& Id, FString& Version)
 {
-    if (Tag.StartsWith(TEXT("v"), ESearchCase::CaseSensitive)) { Kind = TEXT("app"); Id = TEXT("app"); Version = Tag.RightChop(1); return IsVersion(Version); }
+    if (Tag.StartsWith(TEXT("v"), ESearchCase::CaseSensitive)) { Kind = TEXT("app"); Id = TEXT("app"); Version = Tag.RightChop(1); return IsReleaseVersion(Version); }
     const bool bMaterials = Tag.StartsWith(TEXT("materials-"), ESearchCase::CaseSensitive);
     if (!bMaterials && !Tag.StartsWith(TEXT("models-"), ESearchCase::CaseSensitive)) return false;
     const int32 Start = bMaterials ? 10 : 7;
@@ -51,7 +51,7 @@ bool ReadTag(const FString& Tag, FString& Kind, FString& Id, FString& Version)
     const FString Slug = Tag.Mid(Start, Mark - Start);
     for (const TCHAR Letter : Slug) if (!((Letter >= 'a' && Letter <= 'z') || (Letter >= '0' && Letter <= '9') || Letter == '-')) return false;
     Kind = bMaterials ? TEXT("materials") : TEXT("models"); Id = TEXT("homeform-") + Slug; Version = Tag.RightChop(Mark + 2);
-    return IsVersion(Version);
+    return IsReleaseVersion(Version);
 }
 
 const uint32 ShaK[64] = {

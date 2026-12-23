@@ -105,6 +105,7 @@
 - `HomeformInspector.cpp`：右側面板的內容。面板在「選取了什麼、有哪些區塊」改變時才重建，欄位值本身用 lambda 即時讀取。
 - `HomeformAssist.cpp`：物件清單分組、燈源清單、光源位置標示、拖曳箭頭、凍結時的點擊穿透。
 - `HomeformSeating.cpp`：座位幾何、坐下／站起來、坐著的人跟著座位移動。
+- `HomeformAi.cpp`：AI 設計助理。向 HomeDesignApi 發出請求、檢查回傳的房間描述，並用內建物件建成新設計稿（`AHomeformWorld::NewRoom`）。金鑰、權限與額度都在伺服器。
 - `HomeformUpdates.*`：版本清單篩選、網址與校驗檢查、SHA-256、更新器腳本（不依賴遊戲類別，可單元測試）。`HomeformUpdateFlow.cpp`：更新視窗的 HTTP 流程與打包版自我檢查。
 
 資料與資產：

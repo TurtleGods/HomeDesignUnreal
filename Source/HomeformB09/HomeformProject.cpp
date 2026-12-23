@@ -91,9 +91,11 @@ void AB09Walker::RunProject(const FString& Action)
         if (File.IsEmpty()) return;
         bOpened = World->LoadProject(File);
     }
+    else if (Action == TEXT("ai:room")) bOpened = World->NewRoom(AiRoom);
     else if (Action.StartsWith(TEXT("new:"))) bOpened = World->NewProject(Action.RightChop(4));
     else if (!Action.IsEmpty()) bOpened = World->LoadProject(Action);
     if (bOpened) ProjectOpened(); else Notice = World->Document.Status;
+    if (bOpened && Action == TEXT("ai:room")) Notice = TEXT("已依 AI 的建議建立房間。尚未儲存，滿意的話請按儲存。");
 }
 
 void AB09Walker::ProjectOpened()

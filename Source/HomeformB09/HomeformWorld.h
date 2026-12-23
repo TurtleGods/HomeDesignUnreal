@@ -43,6 +43,8 @@ public:
     bool LoadProject(const FString& Filename);
     // Kind is empty (a plain rectangular room), b9 or b03f07.
     bool NewProject(const FString& Kind);
+    // A plain room with the built-in pieces a design assistant described; unsaved until the user keeps it.
+    bool NewRoom(const FString& Spec);
     bool Save();
     bool SaveAs(const FString& Filename);
     FString ProjectName() const { return FHomeformDocument::String(Document.Root, TEXT("Name"), TEXT("我的家")); }
