@@ -27,6 +27,8 @@ THIRD_PARTY_INCLUDES_END
 #include "Windows/HideWindowsPlatformTypes.h"
 #endif
 
+DEFINE_LOG_CATEGORY_STATIC(LogHomeformAuth, Log, All);
+
 namespace
 {
 bool LocalAuth()
@@ -324,7 +326,9 @@ void FHomeformAuth::Request(const FString& Route, TSharedPtr<FJsonObject> Data)
 
 void FHomeformAuth::Finish(int Status, const FString& Payload)
 {
-    Lock.Reset();
+    // Held until this window has stored the token it was given.
+    const auto Held = MoveTemp(Lock);
+    if (Status != 200) UE_LOG(LogHomeformAuth, Warning, TEXT("Sign-in service answered %d"), Status);
     const FString Used = MoveTemp(Offered);
     Offered.Reset();
     if (Exiting)
@@ -439,6 +443,46 @@ TSharedRef<SWidget> FHomeformAuth::Screen()
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+
+// Explicit opt-in only. Windows of one account take turns renewing the stored credential,
+// each holding a spent token by its turn. A last window then starts from what is stored.
+class FHomeformSharedLogin final : public IAutomationLatentCommand
+{
+    FAutomationTestBase* Test;
+    TSharedPtr<FHomeformAuth> Windows[3] = { MakeShared<FHomeformAuth>(), MakeShared<FHomeformAuth>(), MakeShared<FHomeformAuth>() };
+    const TCHAR* Steps[6] = { TEXT("S0"), TEXT("S1"), TEXT("R0"), TEXT("R1"), TEXT("R0"), TEXT("S2") };
+    double Until = FPlatformTime::Seconds() + 90;
+    int32 Step = 0;
+    bool bIssued = false, bDone = false, bRenewed = false;
+public:
+    explicit FHomeformSharedLogin(FAutomationTestBase* InTest) : Test(InTest) {}
+    bool Update() override
+    {
+        for (auto& Window : Windows) Window->Tick();
+        if (Step == UE_ARRAY_COUNT(Steps)) return true;
+        if (FPlatformTime::Seconds() > Until)
+        {
+            Test->AddError(FString::Printf(TEXT("Shared sign-in stopped at %s."), Steps[Step]));
+            return true;
+        }
+        const bool bStart = Steps[Step][0] == 'S';
+        auto& Window = *Windows[Steps[Step][1] - '0'];
+        if (!bIssued)
+        {
+            bIssued = true;
+            if (bStart) Window.Start();
+            else Window.WithAccess(true, [this](FString Token) { bRenewed = !Token.IsEmpty(); bDone = true; });
+        }
+        else if (bStart ? Window.Ready : bDone)
+        {
+            if (!bStart) Test->TestTrue(Steps[Step], bRenewed);
+            bIssued = bDone = false;
+            ++Step;
+        }
+        return false;
+    }
+};
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHomeformAuthTest, "Homeform.Login.Callback", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FHomeformAuthTest::RunTest(const FString&)
 {
@@ -456,6 +500,8 @@ bool FHomeformAuthTest::RunTest(const FString&)
     TestTrue(TEXT("Homeform account"), SessionOwner(MakeToken(TEXT("homeform")), Owner) && Owner == TEXT("user1"));
     TestFalse(TEXT("Reject another application"), SessionOwner(MakeToken(TEXT("other")), Owner));
     TestFalse(TEXT("Other service"), IsHomeform(TEXT("00000000000000000000000000000000.other.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")));
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformLiveCloud")))
+        ADD_LATENT_AUTOMATION_COMMAND(FHomeformSharedLogin(this));
     return true;
 }
 #endif
