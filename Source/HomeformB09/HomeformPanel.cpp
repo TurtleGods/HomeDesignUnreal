@@ -46,9 +46,29 @@ struct FPlacementGroup
     FString Kind, Rooms;
 };
 
-// Older packs use generic types such as object or cabinet. Specific names take precedence.
+// Known types own the category. Generic or unknown pack types fall back to name rules.
 FPlacementGroup Classify(const FString& Name, const FString& Type)
 {
+    static const TMap<FString,FPlacementGroup> Types = {
+        {TEXT("chair"),{TEXT("椅子"),TEXT("客廳 餐廳 主臥室 書房")}},
+        {TEXT("table"),{TEXT("桌子"),TEXT("客廳 餐廳 主臥室 書房")}},
+        {TEXT("sofa"),{TEXT("沙發"),TEXT("客廳 書房")}},
+        {TEXT("bed"),{TEXT("床鋪"),TEXT("主臥室")}},
+        {TEXT("rug"),{TEXT("地毯"),TEXT("客廳 主臥室")}},
+        {TEXT("shelf"),{TEXT("層架"),TEXT("客廳 書房")}},
+        {TEXT("lamp"),{TEXT("燈具"),TEXT("客廳 餐廳 主臥室")}},
+        {TEXT("light"),{TEXT("燈具"),TEXT("客廳 餐廳 主臥室 書房 廚房 玄關")}},
+        {TEXT("lightstrip"),{TEXT("燈具"),TEXT("客廳 餐廳 主臥室 書房 廚房 玄關")}},
+        {TEXT("aquarium"),{TEXT("魚缸"),TEXT("客廳 書房")}},
+        {TEXT("sink"),{TEXT("廚具"),TEXT("廚房")}},
+        {TEXT("cooktop"),{TEXT("廚具"),TEXT("廚房")}},
+        {TEXT("fridge"),{TEXT("家電"),TEXT("廚房 餐廳")}},
+        {TEXT("tvstand"),{TEXT("櫃子"),TEXT("客廳")}},
+        {TEXT("cabinet"),{TEXT("櫃子"),TEXT("廚房 餐廳")}},
+        {TEXT("storage"),{TEXT("櫃子"),TEXT("客廳 書房 主臥室")}}
+    };
+    const FPlacementGroup* Typed = Types.Find(Type.TrimStartAndEnd().ToLower());
+
     struct FRule { const TCHAR* Match; const TCHAR* Kind; const TCHAR* Rooms; };
     static const FRule Rules[] = {
         {TEXT("化妝桌小物|床頭書"), TEXT("擺飾"), TEXT("主臥室")},
@@ -93,23 +113,13 @@ FPlacementGroup Classify(const FString& Name, const FString& Type)
     };
     for (const FRule& Rule : Rules)
     {
+        // Within a known category, names only refine rooms (e.g. TV versus kitchen cabinets).
+        if (Typed && Typed->Kind != Rule.Kind) continue;
         TArray<FString> Words;
         FString(Rule.Match).ParseIntoArray(Words,TEXT("|"));
-        for (const FString& Word : Words) if (Name.Contains(Word)) return {Rule.Kind,Rule.Rooms};
+        for (const FString& Word : Words) if (Name.Contains(Word)) return {Typed ? Typed->Kind : FString(Rule.Kind),Rule.Rooms};
     }
-    static const TMap<FString,FPlacementGroup> Types = {
-        {TEXT("chair"),{TEXT("椅子"),TEXT("客廳 餐廳 主臥室 書房")}},
-        {TEXT("table"),{TEXT("桌子"),TEXT("客廳 餐廳 主臥室 書房")}},
-        {TEXT("sofa"),{TEXT("沙發"),TEXT("客廳")}},
-        {TEXT("bed"),{TEXT("床鋪"),TEXT("主臥室")}},
-        {TEXT("rug"),{TEXT("地毯"),TEXT("客廳 主臥室")}},
-        {TEXT("shelf"),{TEXT("層架"),TEXT("客廳 書房")}},
-        {TEXT("lamp"),{TEXT("燈具"),TEXT("客廳 餐廳 主臥室")}},
-        {TEXT("tvstand"),{TEXT("櫃子"),TEXT("客廳")}},
-        {TEXT("cabinet"),{TEXT("櫃子"),TEXT("廚房 餐廳")}},
-        {TEXT("storage"),{TEXT("櫃子"),TEXT("客廳 書房 主臥室")}}
-    };
-    if (const auto* Found=Types.Find(Type)) return *Found;
+    if (Typed) return *Typed;
     return {TEXT("其他"),TEXT("")};
 }
 }
@@ -1103,6 +1113,27 @@ bool FHomeformPanelInputTest::RunTest(const FString& Parameters)
     }
     const FPointerEvent Wheel(0, FVector2D::ZeroVector, FVector2D::ZeroVector, Buttons, EKeys::Invalid, 1.f, FModifierKeysState());
     TestTrue(TEXT("Scroll boundary prevents zoom"), Border->OnMouseWheel(Geometry, Wheel).IsEventHandled());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHomeformClassificationTest, "Homeform.Catalog.Classification",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FHomeformClassificationTest::RunTest(const FString& Parameters)
+{
+    for (const TCHAR* Name : {TEXT("寬扶手沙發 240 cm · 橄欖綠燈芯絨"), TEXT("無扶手單人沙發 70 cm · 橄欖綠燈芯絨")})
+    {
+        const auto Group = Classify(Name, TEXT("sofa"));
+        TestEqual(Name, Group.Kind, FString(TEXT("沙發")));
+        TestTrue(TEXT("Sofa remains visible in living room"), Group.Rooms.Contains(TEXT("客廳")));
+    }
+    TestEqual(TEXT("Explicit type wins even without a matching noun"),
+        Classify(TEXT("燈芯絨"), TEXT(" SOFA ")).Kind, FString(TEXT("沙發")));
+    TestEqual(TEXT("Lamp beside sofa"), Classify(TEXT("沙發旁照明"), TEXT("lamp")).Kind, FString(TEXT("燈具")));
+    TestEqual(TEXT("Cabinet room"), Classify(TEXT("電視櫃"), TEXT("cabinet")).Rooms, FString(TEXT("客廳")));
+    for (const TCHAR* Type : {TEXT(""), TEXT("object"), TEXT("legacy")})
+        TestEqual(TEXT("Name fallback"), Classify(TEXT("落地燈"), Type).Kind, FString(TEXT("燈具")));
+    TestEqual(TEXT("No match"), Classify(TEXT("未分類"), TEXT("object")).Kind, FString(TEXT("其他")));
     return true;
 }
 
