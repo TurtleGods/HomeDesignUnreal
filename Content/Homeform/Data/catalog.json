@@ -2029,7 +2029,7 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_soft_sofa_charcoal_230/SM_soft_sofa_charcoal_230.SM_soft_sofa_charcoal_230",
       "source": "models/soft-sofa-charcoal-230.glb",
       "pack": "homeform-sofa",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "sha1": "0f8d9019ce17c79b3171d48b9601fb2648947c05"
     },
     {
@@ -2051,7 +2051,7 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_teddy_sofa_olive_219/SM_teddy_sofa_olive_219.SM_teddy_sofa_olive_219",
       "source": "models/teddy-sofa-olive-219.glb",
       "pack": "homeform-sofa",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "sha1": "d59d76aa4388820af14972af3bf23703b0ea3802"
     },
     {
@@ -2074,7 +2074,7 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_piped_sofa_230/SM_piped_sofa_230.SM_piped_sofa_230",
       "source": "models/piped-sofa-230.glb",
       "pack": "homeform-sofa",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "sha1": "0e326752246752d2ed5aaaf25294b3e328619ffc"
     },
     {
@@ -2097,7 +2097,7 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_piped_sofa_230_ink_green_weave/SM_piped_sofa_230_ink_green_weave.SM_piped_sofa_230_ink_green_weave",
       "source": "models/piped-sofa-230-ink-green-weave.glb",
       "pack": "homeform-sofa",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "sha1": "cd06d410d0270f3abdb48bfb395a1f44841a93ac"
     },
     {
@@ -2120,8 +2120,8 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_charcoal_sofa_228/SM_charcoal_sofa_228.SM_charcoal_sofa_228",
       "source": "models/charcoal-sofa-228.glb",
       "pack": "homeform-sofa",
-      "version": "1.1.0",
-      "sha1": "47302f9f7b53ddd8a1e3bab834c9eceef86e54c2"
+      "version": "1.1.1",
+      "sha1": "022b3788eee46a3710f6b9b771c5fbecd08f0c7d"
     }
   ]
 }

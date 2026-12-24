@@ -17,7 +17,7 @@
     "seat_back_ratio": -0.13157894736842105
   },
   "accuracy": "visual approximation",
-  "reference": "User photographs. User dimensions. Arm and frame heights estimated.",
+  "reference": "AiLab Astra attempt 3. User photographs and dimensions. Arm and frame heights estimated.",
   "construction": {
     "seats": 3,
     "seat_modules": 2,
@@ -29,5 +29,5 @@
     "fabric": "charcoal-weave",
     "repeat_mm": 240
   },
-  "sha256": "d1b4e5b3e07ab98bf38fadc4d9a62dace3418e1019ff919dd053641f10f02d27"
+  "sha256": "b7c74a3401e7b5b3fdc43ff40c9d755a6de308bda25fcb49be7a6c1c3d94cce4"
 }
