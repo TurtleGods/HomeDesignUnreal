@@ -1,0 +1,30 @@
+{
+  "id": "ivory-wave-curtain-275-open",
+  "name": "米白波浪摺紗窗簾 275 cm（收起）",
+  "file": "models/ivory-wave-curtain-275-open.glb",
+  "dimensions_m": [
+    2.75,
+    1.85,
+    0.17
+  ],
+  "accuracy": "visual approximation",
+  "reference": "Drawn-back state of ivory-wave-curtain-275. Estimated stack.",
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "variant_of": "ivory-wave-curtain-275",
+    "variant_offset_m": [
+      0,
+      0,
+      0
+    ],
+    "open_label": "收起窗簾",
+    "close_label": "拉上窗簾"
+  },
+  "construction": {
+    "static": true,
+    "folds": 16,
+    "opacity": 0.81
+  },
+  "sha256": "dafb95ce3987abbb6218663a54721d2c329273e168ad5fbb55481cfdae84ee1c"
+}

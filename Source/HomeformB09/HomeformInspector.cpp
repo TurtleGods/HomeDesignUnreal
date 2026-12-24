@@ -62,7 +62,7 @@ FString SHomeformPanel::InspectorState(const AB09Walker& Walker)
             Parts += TEXT("|") + Group.Key + TEXT("=") + Walker.SelectedText(TEXT("PartFinishes.") + Group.Key + TEXT(".Surface.Material"));
     return Parts + FString::Printf(TEXT("%s|%s|%s|%s|%d%d%d%d|%d"), *Walker.SelectedId(), *D::String(Item, TEXT("Kind")), *D::String(D::Child(Item, TEXT("Surface")), TEXT("Material")),
         *D::String(Properties, TEXT("type")), D::Boolean(Properties, TEXT("can_sit")), Walker.SelectedHasLight(), D::Child(Properties, TEXT("hanging")).IsValid(),
-        Properties.IsValid(), Sides);
+        Properties.IsValid(), Sides) + (Walker.CanOpen(Item) ? TEXT("|opens") : TEXT(""));
 }
 
 void SHomeformPanel::RebuildInspector()
@@ -208,6 +208,12 @@ void SHomeformPanel::RebuildInspector()
             Row(Field(TEXT("開啟程度"), TEXT("SlideAmount"), TEXT("%")));
             Row(Pair(Button(TEXT("關上"), [](AB09Walker& Target) { Target.SetSelectedValue(TEXT("SlideAmount"), 0); }), Button(TEXT("全開"), [](AB09Walker& Target) { Target.SetSelectedValue(TEXT("SlideAmount"), 100); })));
         }
+    }
+    if (Walker->CanOpen(Item))
+    {
+        Head(TEXT("開關"));
+        Row(Button([](AB09Walker& Target) { return Target.OpenLabel(Target.SelectedItem()) + TEXT(" (F)"); }, [](AB09Walker& Target) { Target.ToggleOpen(Target.SelectedId()); }));
+        Row(Note(TEXT("漫遊時看著它按 F 也可以開關。狀態會跟著專案儲存。")));
     }
     if (D::String(Item, TEXT("ModelId")) == TEXT("homeform-lounge/ivory-wave-curtain-275"))
     {

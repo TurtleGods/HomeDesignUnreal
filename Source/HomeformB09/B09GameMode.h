@@ -68,6 +68,13 @@ public:
     UPROPERTY() TObjectPtr<AHomeformWorld> World;
     bool bDesign = false, bSeated = false;
     TWeakObjectPtr<AHomeDesignItem> SitTarget;
+    // Opening and closing: a fridge door, a curtain. OpenTarget is what the walker is looking at.
+    TWeakObjectPtr<AHomeDesignItem> OpenTarget;
+    bool CanOpen(const TSharedPtr<FJsonObject>& Item) const;
+    // What using it would do now, e.g. 打開冰箱門 or 關上冰箱門.
+    FString OpenLabel(const TSharedPtr<FJsonObject>& Item) const;
+    bool ToggleOpen(const FString& Id);
+    void UseKey();
     FString SelectedId() const;
     TArray<FString> SelectionIds() const;
     void ToggleSelection(const FString& Id);

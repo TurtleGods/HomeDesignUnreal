@@ -120,6 +120,103 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("B9-%d.png"), Step), false, false);
         return;
     }
+    // -HomeformOpenSmoke: fridges and curtains swap to their open shape, and the state is saved, undone and reloaded.
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformOpenSmoke")))
+    {
+        static TArray<FString> Ids;
+        static const TCHAR* Models[] = { TEXT("homeform-appliances/black-glass-fridge-913"), TEXT("homeform-appliances/silver-side-by-side-fridge-912"),
+            TEXT("homeform-lounge/ivory-wave-curtain-275"), TEXT("homeform-lounge/daylight-roman-blind-275") };
+        const FString Dir = FPaths::ProjectSavedDir() / TEXT("Tests/Open");
+        const int32 Frame = DesignStep++, Step = Frame / 70;
+        auto MeshOf = [this](const FString& Id)
+        {
+            auto* Actor = World->FindActor(Id);
+            TInlineComponentArray<UStaticMeshComponent*> Pieces(Actor);
+            // The sheer's shadow copy is a child of the visible mesh; either names the shape.
+            return Pieces.IsEmpty() || !Pieces[0]->GetStaticMesh() ? FString() : Pieces[0]->GetStaticMesh()->GetName();
+        };
+        auto AllOpen = [&](bool bOpen)
+        {
+            bool bAll = Ids.Num() == UE_ARRAY_COUNT(Models);
+            for (const FString& Id : Ids) bAll &= MeshOf(Id).EndsWith(TEXT("_open")) == bOpen && FHomeformDocument::Boolean(World->Document.Find(Id), TEXT("Open")) == bOpen;
+            return bAll;
+        };
+        if (Frame == 0)
+        {
+            Ids.Reset();
+            IFileManager::Get().MakeDirectory(*Dir, true);
+            RunProject(TEXT("new:empty"));
+            ShowOrbit();
+            for (const TCHAR* Name : { TEXT("lounge"), TEXT("appliances") })
+            {
+                FHomeformPack Pack; FString Error;
+                Check(World->Packs.Install(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("SourceAssets/model-packs") / Name), Pack, Error), TEXT("Install a pack with open shapes"));
+            }
+            World->RefreshPacks();
+            for (int32 Index = 0; Index < UE_ARRAY_COUNT(Models); ++Index)
+            {
+                const auto* Entry = World->FindModel(Models[Index]);
+                const auto* Shape = World->OpenShape(Entry);
+                Check(Entry && Shape && AHomeformWorld::IsVariant(*Shape) && !World->OpenShape(Shape), TEXT("The model has an open shape, which has none itself"));
+                PlaceModel(Models[Index]);
+                Check(ConfirmPlacementAt(FVector(-270 + 180 * Index + (Index > 1 ? 140 * (Index - 1.5) : 0), Index > 1 ? -150 : 0, 0)), TEXT("Place something that opens"));
+                Ids.Add(SelectedId());
+                Check(CanOpen(SelectedItem()) && !OpenLabel(SelectedItem()).IsEmpty(), TEXT("The inspector offers to open it"));
+            }
+            PlaceModel(TEXT("homeform-lounge/rounded-oak-table-105"));
+            Check(ConfirmPlacementAt(FVector(-300, 250, 0)) && !CanOpen(SelectedItem()), TEXT("A plain table does not open"));
+            DeleteSelected();
+            Check(AllOpen(false), TEXT("Everything starts closed"));
+            Focus = FVector(0, -40, 90); OrbitDistance = 620; OrbitPitch = -12; OrbitYaw = -90;
+        }
+        else if (Frame % 70 == 0)
+        {
+            const FString Saved = Dir / TEXT("roundtrip.homeform.json");
+            switch (Step)
+            {
+            case 1:
+                for (const FString& Id : Ids) Check(ToggleOpen(Id), TEXT("Open"));
+                Check(AllOpen(true), TEXT("Each actor wears its open shape"));
+                break;
+            case 2:
+            {
+                auto* Fridge = World->FindActor(Ids[0]);
+                auto* Shell = Fridge ? Fridge->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+                // Doors forward: the open shape's centre lies in front of the closed case, and local +Y is the front.
+                Check(Shell && FMath::IsNearlyEqual(Shell->GetRelativeLocation().Y, 21.98, .05) && Shell->GetRelativeScale3D().Equals(FVector::OneVector, .001),
+                    TEXT("The open fridge stays in place at its own scale"));
+                Check(World->Document.Save(Saved) && World->LoadProject(Saved) && AllOpen(true), TEXT("Open state survives saving and reloading"));
+                break;
+            }
+            case 3:
+                Check(World->Document.SetItemLocked(Ids[0], true) && ToggleOpen(Ids[0]) && MeshOf(Ids[0]) == TEXT("SM_black_glass_fridge_913"), TEXT("A locked fridge can still be closed"));
+                UndoEdit();
+                Check(MeshOf(Ids[0]).EndsWith(TEXT("_open")), TEXT("Undo opens it again"));
+                break;
+            case 4:
+                for (const FString& Id : Ids) Check(ToggleOpen(Id), TEXT("Close"));
+                Check(AllOpen(false), TEXT("Each actor wears its closed shape again"));
+                break;
+            case 5:
+                // Stand in front of the second fridge and look at it.
+                ToggleWalk();
+                SetActorLocation(World->FindActor(Ids[1])->GetActorLocation() + FVector(0, 190, 140));
+                GetController()->SetControlRotation(FRotator(0, -90, 0));
+                break;
+            case 6:
+                Check(OpenTarget.Get() == World->FindActor(Ids[1]) && StatusText().Contains(TEXT("F")), TEXT("Looking at the fridge offers to open it"));
+                UseKey();
+                Check(MeshOf(Ids[1]).EndsWith(TEXT("_open")) && !MeshOf(Ids[0]).EndsWith(TEXT("_open")), TEXT("F opens what the walker looks at, and nothing else"));
+                break;
+            case 7:
+                UE_LOG(LogTemp, Display, TEXT("HOMEFORM_OPEN_COMPLETE failures=%d"), DesignFailures);
+                FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+                return;
+            }
+        }
+        if (Frame % 70 == 60) FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("open-%d.png"), Step), false, false);
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformFixtureSmoke")))
     {
         if (DesignStep++ != 0) return;

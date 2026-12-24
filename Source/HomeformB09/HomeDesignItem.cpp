@@ -183,7 +183,7 @@ void AHomeDesignItem::SetShown(bool bShown)
         if (Mesh->ComponentHasTag(TEXT("SheerShadow"))) Mesh->SetCastShadow(bShown);
     SetActorEnableCollision(bShown && !bPreview);
 }
-void AHomeDesignItem::BuildModel(const TSharedPtr<FJsonObject>& Item, const FHomeformCatalogEntry* Model, UStaticMesh* RuntimeMesh)
+void AHomeDesignItem::BuildModel(const TSharedPtr<FJsonObject>& Item, const FHomeformCatalogEntry* Model, UStaticMesh* RuntimeMesh, const FHomeformCatalogEntry* Shape)
 {
     ClearGeometry(); Data = Item; ApplyTransform();
     const TSharedPtr<FJsonObject>* SavedProperties;
@@ -193,11 +193,22 @@ void AHomeDesignItem::BuildModel(const TSharedPtr<FJsonObject>& Item, const FHom
         BuildAquarium(SizeOf(Item));
         return;
     }
-    if (Model && (!Model->MeshPath.IsEmpty() || RuntimeMesh))
+    const FHomeformCatalogEntry* Source = Shape ? Shape : Model;
+    if (Model && (!Source->MeshPath.IsEmpty() || RuntimeMesh))
     {
-        FHomeformPart Part; Part.MeshPath = Model->MeshPath; Part.Mesh = Model->MeshPath.IsEmpty() ? RuntimeMesh : nullptr;
+        FHomeformPart Part; Part.MeshPath = Source->MeshPath; Part.Mesh = Source->MeshPath.IsEmpty() ? RuntimeMesh : nullptr;
         const FVector Size = SizeOf(Item), Native = Model->NativeSize();
         FVector Scale = Size / Native;
+        const TArray<TSharedPtr<FJsonValue>>* Offset;
+        if (Shape)
+        {
+            // The open shape is as large as it was modelled beside the closed one, however the item is stretched,
+            // and its own floor centre lies variant_offset_m (glTF axes) from the closed model's.
+            const FVector Stretch = Size / Model->Size;
+            Scale = Stretch * Shape->Size / Shape->NativeSize();
+            if (Shape->Properties->TryGetArrayField(TEXT("variant_offset_m"), Offset) && Offset->Num() == 3)
+                Part.LocalTransform.SetLocation(FVector((*Offset)[0]->AsNumber(), (*Offset)[2]->AsNumber(), (*Offset)[1]->AsNumber()) * 100 * Stretch / Scale);
+        }
         SourceHeight = 0;
         if (Properties->HasTypedField<EJson::Object>(TEXT("hanging")))
         {
@@ -232,7 +243,8 @@ void AHomeDesignItem::BuildModel(const TSharedPtr<FJsonObject>& Item, const FHom
         Part.LocalTransform.SetLocation(FVector(0, 0, 50));
         AddPart(Part, SizeOf(Item) / 100);
     }
-    if (!bPreview && !bMissingModel && Model && Model->Id == TEXT("homeform-lounge/ivory-wave-curtain-275")
+    // Drawn back, the curtain no longer covers the window it would glow in front of.
+    if (!bPreview && !bMissingModel && !Shape && Model && Model->Id == TEXT("homeform-lounge/ivory-wave-curtain-275")
         && Doc::Boolean(Data, TEXT("CurtainGlow"))) BuildCurtainLights();
     CreateFixture();
 }

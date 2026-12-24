@@ -1,0 +1,30 @@
+{
+  "id": "daylight-roman-blind-275-open",
+  "name": "天光白透景羅馬窗簾 275 cm（收起）",
+  "file": "models/daylight-roman-blind-275-open.glb",
+  "dimensions_m": [
+    2.75,
+    1.196,
+    0.08
+  ],
+  "accuracy": "visual approximation",
+  "reference": "Drawn-back state of daylight-roman-blind-275. Estimated stack.",
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "variant_of": "daylight-roman-blind-275",
+    "variant_offset_m": [
+      0,
+      0.654,
+      0
+    ],
+    "open_label": "收起窗簾",
+    "close_label": "拉上窗簾"
+  },
+  "construction": {
+    "static": true,
+    "folds": 5,
+    "opacity": 0.74
+  },
+  "sha256": "a389d8eba7cb89b96a43d6ae293dc87c4f2221861bd2051464ab067b9a63ec5d"
+}

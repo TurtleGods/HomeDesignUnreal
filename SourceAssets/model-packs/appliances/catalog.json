@@ -1,7 +1,7 @@
 {
   "format": "homeform-model-pack-v1",
   "id": "homeform-appliances",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "家電套件",
   "models": [
     {
@@ -26,6 +26,35 @@
       "sha256": "8b101d076963bda0dd73c7a21251fd61afc86c3085ac4702c2d077431d9f47db"
     },
     {
+      "id": "black-glass-fridge-913-open",
+      "name": "玻璃黑雙門對開冰箱 91.3 cm（開門）",
+      "file": "models/black-glass-fridge-913-open.glb",
+      "dimensions_m": [
+        1.0579,
+        1.79,
+        1.1747
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "variant_of": "black-glass-fridge-913",
+        "variant_offset_m": [
+          0.0087,
+          0,
+          0.2198
+        ],
+        "open_label": "打開冰箱門",
+        "close_label": "關上冰箱門"
+      },
+      "accuracy": "visual approximation",
+      "reference": "Opened state of black-glass-fridge-913. The interior is a generic layout, not taken from the product.",
+      "construction": {
+        "doors_open_degrees": 100,
+        "generic_interior": true
+      },
+      "sha256": "08c7577834115202770c5dd2c134baaf0342e19dfaf611596f13227f0e2a742d"
+    },
+    {
       "id": "silver-side-by-side-fridge-912",
       "name": "銀灰雙門對開冰箱 91.2 cm",
       "file": "models/silver-side-by-side-fridge-912.glb",
@@ -46,6 +75,35 @@
         "height_includes_hinges": true
       },
       "sha256": "cd0a4ca38e8ad1c455e5d80ac1ccb31b46527bb8579b37ae9b45c4ed4962475c"
+    },
+    {
+      "id": "silver-side-by-side-fridge-912-open",
+      "name": "銀灰雙門對開冰箱 91.2 cm（開門）",
+      "file": "models/silver-side-by-side-fridge-912-open.glb",
+      "dimensions_m": [
+        1.0446,
+        1.78,
+        1.1015
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "variant_of": "silver-side-by-side-fridge-912",
+        "variant_offset_m": [
+          0.0059,
+          0,
+          0.1928
+        ],
+        "open_label": "打開冰箱門",
+        "close_label": "關上冰箱門"
+      },
+      "accuracy": "visual approximation",
+      "reference": "Opened state of silver-side-by-side-fridge-912. The interior is a generic layout, not taken from the product.",
+      "construction": {
+        "doors_open_degrees": 100,
+        "generic_interior": true
+      },
+      "sha256": "d3bb6c3654953b2a1f2c1fe6c38914f3af150e91a83547ac5e0f73aed53af115"
     },
     {
       "id": "espresso-machine-steel-23",

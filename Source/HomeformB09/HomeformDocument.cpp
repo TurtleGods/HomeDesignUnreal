@@ -188,8 +188,8 @@ bool FHomeformDocument::SetString(const FString& Id, const FString& Field, const
 bool FHomeformDocument::SetBoolean(const FString& Id, const FString& Field, bool Value)
 {
     const auto Item = Find(Id); if (!Item) return false;
-    // Switching a fixed light is allowed even when its geometry is locked.
-    if (Field != TEXT("LightEnabled") && IsLocked(Item)) { Status = TEXT("此物件已凍結。"); return false; }
+    // Switching a fixed light, or opening a fixed fridge or curtain, is allowed even when its geometry is locked.
+    if (Field != TEXT("LightEnabled") && Field != TEXT("Open") && IsLocked(Item)) { Status = TEXT("此物件已凍結。"); return false; }
     BeginChange(); Item->SetBoolField(Field, Value); return CommitChange();
 }
 bool FHomeformDocument::SetRootBoolean(const FString& Field, bool Value)

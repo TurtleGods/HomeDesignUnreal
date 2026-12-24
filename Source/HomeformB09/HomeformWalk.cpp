@@ -266,6 +266,17 @@ void AB09Walker::TickWalk()
         if (bPhoto && bLevelPhoto) Rotation.Pitch = 0;
         PC->SetControlRotation(Rotation);
     }
+    // What the view is aimed at, within arm's reach: something to open, or a seat.
+    AHomeDesignItem* Aimed = nullptr;
+    {
+        FVector Eye; FRotator ViewRotation;
+        PC->GetPlayerViewPoint(Eye, ViewRotation);
+        FHitResult Hit;
+        FCollisionQueryParams Query; Query.bTraceComplex = true; Query.AddIgnoredActor(this);
+        if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + ViewRotation.Vector() * 260, ECC_Visibility, Query)) Aimed = Cast<AHomeDesignItem>(Hit.GetActor());
+        if (Aimed && !Aimed->Data) Aimed = nullptr;
+    }
+    OpenTarget = Aimed && !bPhoto && CanOpen(Aimed->Data) ? Aimed : nullptr;
     if (bFreeWalk)
     {
         const FVector Input = FVector(PanForward, PanRight, 0).GetClampedToMaxSize(1.);
@@ -293,14 +304,7 @@ void AB09Walker::TickWalk()
         }
     }
     if (bSeated) return;
-    SitTarget = nullptr;
-    FVector Eye; FRotator ViewRotation;
-    PC->GetPlayerViewPoint(Eye, ViewRotation);
-    FHitResult Hit;
-    FCollisionQueryParams Query; Query.bTraceComplex = true; Query.AddIgnoredActor(this);
-    if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + ViewRotation.Vector() * 260, ECC_Visibility, Query)) return;
-    auto* Item = Cast<AHomeDesignItem>(Hit.GetActor());
-    if (Item && Item->Data && Item->CanSit()) SitTarget = Item;
+    SitTarget = Aimed && Aimed->CanSit() ? Aimed : nullptr;
 }
 
 void AB09Walker::Interact() { if (bDesign) RotateRight(); else SitOrStand(); }

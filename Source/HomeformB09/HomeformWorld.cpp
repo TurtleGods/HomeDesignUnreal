@@ -526,7 +526,10 @@ void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonO
         const auto* Entry = ResolveModel(Item);
         // Aquarium geometry is assembled by the actor so its glass and fish can move independently.
         const bool bAquarium = Entry && FHomeformDocument::String(Entry->Properties, TEXT("type")) == TEXT("aquarium");
-        Actor->BuildModel(Item, Entry, Entry && !bAquarium && Entry->MeshPath.IsEmpty() ? RuntimeMesh(*Entry) : nullptr);
+        // An opened fridge or a drawn-back curtain is the same item wearing its other shape.
+        const auto* Shape = Entry && !bAquarium && FHomeformDocument::Boolean(Item, TEXT("Open")) ? OpenShape(Entry) : nullptr;
+        const auto* Source = Shape ? Shape : Entry;
+        Actor->BuildModel(Item, Entry, Source && !bAquarium && Source->MeshPath.IsEmpty() ? RuntimeMesh(*Source) : nullptr, Shape);
         return;
     }
     const FVector Size = AHomeDesignItem::SizeOf(Item);
@@ -829,6 +832,20 @@ const FHomeformCatalogEntry* AHomeformWorld::ResolveModel(const TSharedPtr<FJson
     if (const auto* Found = FindModel(FHomeformDocument::String(Item, TEXT("ModelId")))) return Found;
     // Furniture already in a project keeps its prepared model even when its pack is not installed.
     return Catalog.Resolve(Item, FPaths::GetPath(SourcePath));
+}
+
+bool AHomeformWorld::IsVariant(const FHomeformCatalogEntry& Entry)
+{ return Entry.Properties && Entry.Properties->HasTypedField<EJson::String>(TEXT("variant_of")); }
+
+const FHomeformCatalogEntry* AHomeformWorld::OpenShape(const FHomeformCatalogEntry* Model) const
+{
+    FString Pack, Name;
+    if (!Model || IsVariant(*Model) || !Model->Id.Split(TEXT("/"), &Pack, &Name, ESearchCase::CaseSensitive, ESearchDir::FromEnd)) return nullptr;
+    auto Opens = [&](const FHomeformCatalogEntry& Entry)
+    { return Entry.Id.StartsWith(Pack + TEXT("/")) && FHomeformDocument::String(Entry.Properties, TEXT("variant_of")) == Name; };
+    // An installed pack first, then the models prepared with the application.
+    if (const auto* Found = Installed.FindByPredicate(Opens)) return Found;
+    return Catalog.Entries.FindByPredicate(Opens);
 }
 
 int32 AHomeformWorld::CountUsing(const FString& PackId) const

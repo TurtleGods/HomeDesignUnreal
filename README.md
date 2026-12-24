@@ -50,7 +50,7 @@
 | Delete、Ctrl+D | 刪除、複製 |
 | Ctrl+Z / Ctrl+Y | 復原／重做 |
 | K、U | 鎖定選取物件、凍結／解除結構 |
-| F、M、N | 選取燈具開關、燈具總開關、日光／夜間 |
+| F、M、N | 選取燈具開關（選到冰箱、窗簾時是開關它）、燈具總開關、日光／夜間 |
 | B | 漫遊照明：一般補光／僅燈光 |
 | G | 畫質：標準／高畫質（Lumen 全域光與反射），會記住 |
 
@@ -145,10 +145,23 @@
 | 左鍵點地板 | 自動繞過家具走到該處 |
 | 右鍵拖曳 | 轉動視角 |
 | X | 坐到最近的座椅／起身 |
+| F | 打開／關上正看著的冰箱或窗簾 |
 | B | 一般補光／僅燈光 |
 | Esc | 返回原編輯視圖，人物留在走到的位置；坐著離開時人物留在座位上 |
 
 關著的拉門會擋住人物，把「開啟程度」調開才能通過。
+
+### 開關冰箱與窗簾
+
+兩款雙門對開冰箱可以打開門，米白波浪摺紗窗簾與天光白羅馬窗簾可以收起（需家電套件 1.1.0、居家家具套件 1.26.0 以上）。
+
+- 編輯時：選取後在右側「開關」按一下，或按 F。
+- 漫遊與人物視角：看著它（2.6 公尺內），狀態列出現「按 F 打開冰箱門」之類的提示時按 F。
+- 開關是直接換成另一個形狀，沒有過場動畫。狀態存在專案裡（物件的 `Open` 欄位），可以復原；鎖定的物件一樣能開關。
+- 冰箱開門後門板會佔掉前方約 40 公分，人物走不過去；內部是通用配置（左冷凍、右冷藏、玻璃層板、下方抽屜、門邊置物架），不是該型號的實際內部。
+- 波浪簾收到軌道左端，羅馬簾摺到上方；收起後陽光直接照進來，窗簾發亮的背光也跟著關掉。
+
+要讓其他模型也能開關，在同一個套件加一個「開啟狀態」的模型，其 `properties` 寫上 `variant_of`（原模型 ID）、`variant_offset_m`（它的底部中心相對原模型底部中心的位置，glTF 座標）與 `open_label`／`close_label`（按鈕文字）。這種模型不會出現在目錄裡。產生器的寫法見 `Scripts/AssetBuilders/variant.mjs` 與兩個冰箱、窗簾的產生器。
 
 **漫遊照明**：「一般補光」時，鏡頭帶一盞不投影的柔光，沒放燈的房間也看得清楚；「僅燈光」時只有放進去的燈具與日光，用來看實際的燈光效果。下照式吊燈打到地板、桌面後的反彈由 Lumen 計算，需在「高畫質」才有。
 
@@ -215,6 +228,9 @@ $editor = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor
 
 # 佈置流程（放置、編輯、專案、材質、門窗、人物、套件）：完成標記 HOMEFORM_DESIGN_SMOKE_COMPLETE failures=0，截圖在 Saved\Screenshots
 & $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1600 -ResY=900 -HomeformDesignSmoke -unattended
+
+# 開關冰箱與窗簾：完成標記 HOMEFORM_OPEN_COMPLETE failures=0，截圖在 Saved\Tests\Open
+& $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1600 -ResY=900 -HomeformDesignSmoke -HomeformOpenSmoke -unattended
 
 # 資料層與更新邏輯的單元測試
 & $editor "$PWD\HomeformB09.uproject" '-ExecCmds=Automation RunTests Homeform.Document; Quit' -nullrhi -unattended

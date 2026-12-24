@@ -73,6 +73,10 @@ public:
     TArray<FHomeformPack> BundledPacks() const;
     const FHomeformCatalogEntry* FindModel(const FString& Id) const;
     const FHomeformCatalogEntry* ResolveModel(const TSharedPtr<FJsonObject>& Item) const;
+    // A model that can be opened has a second shape in its pack, listed as a model whose variant_of names it.
+    static bool IsVariant(const FHomeformCatalogEntry& Entry);
+    const FHomeformCatalogEntry* OpenShape(const FHomeformCatalogEntry* Model) const;
+    const FHomeformCatalogEntry* OpenShape(const TSharedPtr<FJsonObject>& Item) const { return OpenShape(ResolveModel(Item)); }
     // A piece's furniture properties: its own once edited, otherwise its catalogue model's.
     TSharedPtr<FJsonObject> PropertiesOf(const TSharedPtr<FJsonObject>& Item) const;
     bool CanSitOn(const TSharedPtr<FJsonObject>& Item) const;

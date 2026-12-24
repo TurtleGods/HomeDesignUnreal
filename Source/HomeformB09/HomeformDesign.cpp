@@ -55,6 +55,9 @@ FString AB09Walker::StatusText() const
     if (View == EHomeView::Plan) return TEXT("左鍵拖曳物件 · 中鍵平移 · 滾輪縮放 · Home 回到房間 · Tab 切換 3D");
     if (View == EHomeView::Orbit) return TEXT("左鍵拖曳物件 · 中鍵平移 · 右鍵環繞 · 滾輪縮放 · Home 回到房間 · Tab 切換平面圖");
     if (bPhoto) return FString::Printf(TEXT("攝影 · 高度 %.0f cm · H 隱藏面板 · 空白鍵拍照 · Esc 返回漫遊"), FreeHeight);
+    // Looking at something that opens comes before the general hints.
+    if (OpenTarget.IsValid() && OpenTarget->Data && CanOpen(OpenTarget->Data))
+        return FString::Printf(TEXT("按 F %s「%s」"), *OpenLabel(OpenTarget->Data), *FHomeformDocument::String(OpenTarget->Data, TEXT("Name")));
     if (bFreeWalk) return FString::Printf(TEXT("自由漫遊 · 高度 %.0f cm · WASD 移動 · 右鍵拖曳轉向 · 滾輪升降 · C 攝影 · Home 重設 · Esc 返回"), FreeHeight);
     if (WalkPersonId.IsEmpty()) return bSeated ? TEXT("按 X 起身") : TEXT("WASD 走動 · 滑鼠 視角 · X 坐下／起身");
     if (bSeated) return TEXT("X 起身 · 右鍵拖曳轉動視角 · Esc 結束");
@@ -466,6 +469,32 @@ void AB09Walker::ToggleSelectedLight()
     if (!Item || !SelectedHasLight()) return;
     const bool bOn = !FHomeformDocument::Boolean(Item, TEXT("LightEnabled"), true);
     if (World->Document.SetBoolean(SelectedId(), TEXT("LightEnabled"), bOn)) { World->ApplyLights(); Notice = bOn ? TEXT("已開燈。") : TEXT("已關燈。"); }
+}
+bool AB09Walker::CanOpen(const TSharedPtr<FJsonObject>& Item) const
+{ return World && Item && FHomeformDocument::String(Item, TEXT("Kind")) == TEXT("model") && World->OpenShape(Item); }
+FString AB09Walker::OpenLabel(const TSharedPtr<FJsonObject>& Item) const
+{
+    const auto* Shape = CanOpen(Item) ? World->OpenShape(Item) : nullptr;
+    if (!Shape) return FString();
+    return FHomeformDocument::Boolean(Item, TEXT("Open")) ? FHomeformDocument::String(Shape->Properties, TEXT("close_label"), TEXT("關上"))
+        : FHomeformDocument::String(Shape->Properties, TEXT("open_label"), TEXT("打開"));
+}
+bool AB09Walker::ToggleOpen(const FString& Id)
+{
+    const auto Item = World ? World->Document.Find(Id) : nullptr;
+    if (!CanOpen(Item)) return false;
+    const FString Done = OpenLabel(Item);
+    if (!World->Document.SetBoolean(Id, TEXT("Open"), !FHomeformDocument::Boolean(Item, TEXT("Open")))) { Notice = World->Document.Status; return false; }
+    Changed();
+    Notice = TEXT("已") + Done + TEXT("。");
+    return true;
+}
+// F: in a walk, use what is being looked at; while arranging, the selected piece, or else its light.
+void AB09Walker::UseKey()
+{
+    if (!World) return;
+    if (!bDesign) { if (OpenTarget.IsValid() && OpenTarget->Data) ToggleOpen(OpenTarget->Id()); return; }
+    if (CanOpen(SelectedItem())) ToggleOpen(SelectedId()); else ToggleSelectedLight();
 }
 bool AB09Walker::LightsOnly() const { return World && World->LightsOnly(); }
 float AB09Walker::WalkFillIntensity() const { return WalkFill ? WalkFill->Intensity : 0.f; }

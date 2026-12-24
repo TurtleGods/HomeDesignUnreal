@@ -1,7 +1,7 @@
 {
   "format": "homeform-model-pack-v1",
   "id": "homeform-lounge",
-  "version": "1.25.0",
+  "version": "1.26.0",
   "name": "居家家具套件",
   "models": [
     {
@@ -996,6 +996,36 @@
       "sha256": "643c11fe0d13205df0743e204c57b90f818eb239810b00231ca6ee73bc24d460"
     },
     {
+      "id": "daylight-roman-blind-275-open",
+      "name": "天光白透景羅馬窗簾 275 cm（收起）",
+      "file": "models/daylight-roman-blind-275-open.glb",
+      "dimensions_m": [
+        2.75,
+        1.196,
+        0.08
+      ],
+      "accuracy": "visual approximation",
+      "reference": "Drawn-back state of daylight-roman-blind-275. Estimated stack.",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "variant_of": "daylight-roman-blind-275",
+        "variant_offset_m": [
+          0,
+          0.654,
+          0
+        ],
+        "open_label": "收起窗簾",
+        "close_label": "拉上窗簾"
+      },
+      "construction": {
+        "static": true,
+        "folds": 5,
+        "opacity": 0.74
+      },
+      "sha256": "a389d8eba7cb89b96a43d6ae293dc87c4f2221861bd2051464ab067b9a63ec5d"
+    },
+    {
       "id": "ivory-wave-curtain-275",
       "name": "米白波浪摺紗窗簾 275 cm",
       "file": "models/ivory-wave-curtain-275.glb",
@@ -1018,6 +1048,36 @@
         "opacity": 0.81
       },
       "sha256": "98cce44a8fdd536391ec4b5dae1fea2e9fe42ab7c021f28cebf7e41facbd1e34"
+    },
+    {
+      "id": "ivory-wave-curtain-275-open",
+      "name": "米白波浪摺紗窗簾 275 cm（收起）",
+      "file": "models/ivory-wave-curtain-275-open.glb",
+      "dimensions_m": [
+        2.75,
+        1.85,
+        0.17
+      ],
+      "accuracy": "visual approximation",
+      "reference": "Drawn-back state of ivory-wave-curtain-275. Estimated stack.",
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "variant_of": "ivory-wave-curtain-275",
+        "variant_offset_m": [
+          0,
+          0,
+          0
+        ],
+        "open_label": "收起窗簾",
+        "close_label": "拉上窗簾"
+      },
+      "construction": {
+        "static": true,
+        "folds": 16,
+        "opacity": 0.81
+      },
+      "sha256": "dafb95ce3987abbb6218663a54721d2c329273e168ad5fbb55481cfdae84ee1c"
     },
     {
       "id": "layered-silver-pendant-70",

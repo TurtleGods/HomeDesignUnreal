@@ -601,8 +601,9 @@ void SHomeformPanel::Rebuild()
         for (const auto& Term : Terms) if (!Search.Contains(Term)) return false;
         return true;
     };
+    // An open shape is reached by opening its model, never placed on its own.
     for (const auto& Entry : World.Installed)
-        if (Accept(Entry.Name,FHomeformDocument::String(Entry.Properties,TEXT("type")),Entry.Id,Entry.Properties)) Results.Add(&Entry);
+        if (!AHomeformWorld::IsVariant(Entry) && Accept(Entry.Name,FHomeformDocument::String(Entry.Properties,TEXT("type")),Entry.Id,Entry.Properties)) Results.Add(&Entry);
     const FPiece Furniture[] = {
         {TEXT("chair"),TEXT("椅子")},{TEXT("sofa"),TEXT("沙發")},{TEXT("bed"),TEXT("床")},{TEXT("table"),TEXT("桌子")},
         {TEXT("cabinet"),TEXT("廚櫃")},{TEXT("sink"),TEXT("水槽")},{TEXT("cooktop"),TEXT("爐台")},{TEXT("fridge"),TEXT("冰箱")},

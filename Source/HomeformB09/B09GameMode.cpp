@@ -379,7 +379,7 @@ void AB09Walker::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::Escape, IE_Pressed, this, &AB09Walker::Cancel);
     Input->BindKey(EKeys::K, IE_Pressed, this, &AB09Walker::ToggleItemLock);
     Input->BindKey(EKeys::U, IE_Pressed, this, &AB09Walker::ToggleStructureLock);
-    Input->BindKey(EKeys::F, IE_Pressed, this, &AB09Walker::ToggleSelectedLight);
+    Input->BindKey(EKeys::F, IE_Pressed, this, &AB09Walker::UseKey);
     Input->BindKey(EKeys::M, IE_Pressed, this, &AB09Walker::ToggleMasterLights);
     Input->BindKey(EKeys::B, IE_Pressed, this, &AB09Walker::ToggleLightsOnly);
     Input->BindKey(FInputChord(EKeys::Z, false, true, false, false), IE_Pressed, this, &AB09Walker::UndoEdit);

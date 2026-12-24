@@ -1,0 +1,29 @@
+{
+  "id": "silver-side-by-side-fridge-912-open",
+  "name": "銀灰雙門對開冰箱 91.2 cm（開門）",
+  "file": "models/silver-side-by-side-fridge-912-open.glb",
+  "dimensions_m": [
+    1.0446,
+    1.78,
+    1.1015
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "variant_of": "silver-side-by-side-fridge-912",
+    "variant_offset_m": [
+      0.0059,
+      0,
+      0.1928
+    ],
+    "open_label": "打開冰箱門",
+    "close_label": "關上冰箱門"
+  },
+  "accuracy": "visual approximation",
+  "reference": "Opened state of silver-side-by-side-fridge-912. The interior is a generic layout, not taken from the product.",
+  "construction": {
+    "doors_open_degrees": 100,
+    "generic_interior": true
+  },
+  "sha256": "d3bb6c3654953b2a1f2c1fe6c38914f3af150e91a83547ac5e0f73aed53af115"
+}

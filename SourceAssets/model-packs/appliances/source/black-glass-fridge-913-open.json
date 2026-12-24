@@ -1,0 +1,29 @@
+{
+  "id": "black-glass-fridge-913-open",
+  "name": "玻璃黑雙門對開冰箱 91.3 cm（開門）",
+  "file": "models/black-glass-fridge-913-open.glb",
+  "dimensions_m": [
+    1.0579,
+    1.79,
+    1.1747
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "variant_of": "black-glass-fridge-913",
+    "variant_offset_m": [
+      0.0087,
+      0,
+      0.2198
+    ],
+    "open_label": "打開冰箱門",
+    "close_label": "關上冰箱門"
+  },
+  "accuracy": "visual approximation",
+  "reference": "Opened state of black-glass-fridge-913. The interior is a generic layout, not taken from the product.",
+  "construction": {
+    "doors_open_degrees": 100,
+    "generic_interior": true
+  },
+  "sha256": "08c7577834115202770c5dd2c134baaf0342e19dfaf611596f13227f0e2a742d"
+}
