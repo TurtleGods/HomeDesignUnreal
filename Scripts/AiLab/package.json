@@ -1,0 +1,15 @@
+{
+  "name": "homeform-ai-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test.mjs",
+    "lab": "node lab.mjs",
+    "bench": "node bench.mjs",
+    "examples": "node examples.mjs"
+  },
+  "dependencies": {
+    "quickjs-emscripten": "^0.32.0",
+    "sharp": "^0.35.6"
+  }
+}
