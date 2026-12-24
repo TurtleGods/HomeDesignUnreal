@@ -1,0 +1,35 @@
+{
+  "fabric": {
+    "id": "olive-corduroy",
+    "name": "橄欖綠燈芯絨",
+    "linearRGB": [
+      0.215,
+      0.231,
+      0.108
+    ],
+    "ribs": 24
+  },
+  "depth": 950,
+  "height": 710,
+  "seatDepth": 690,
+  "seatHeight": 460,
+  "baseHeight": 214,
+  "models": [
+    {
+      "id": "olive-corduroy-sofa-240",
+      "name": "寬扶手沙發 240 cm",
+      "width": 2400,
+      "arm": 250,
+      "modules": 2,
+      "seats": 3
+    },
+    {
+      "id": "olive-corduroy-sofa-70",
+      "name": "無扶手單人沙發 70 cm",
+      "width": 700,
+      "arm": 0,
+      "modules": 1,
+      "seats": 1
+    }
+  ]
+}

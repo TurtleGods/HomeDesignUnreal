@@ -1,0 +1,32 @@
+{
+  "id": "olive-corduroy-sofa-240",
+  "name": "寬扶手沙發 240 cm · 橄欖綠燈芯絨",
+  "file": "models/olive-corduroy-sofa-240.glb",
+  "dimensions_m": [
+    2.4,
+    0.71,
+    0.95
+  ],
+  "properties": {
+    "type": "sofa",
+    "can_sit": true,
+    "seat_count": 3,
+    "seat_height_ratio": 0.647887323943662,
+    "seat_width_ratio": 0.7916666666666666,
+    "seat_depth_ratio": 0.7263157894736842,
+    "seat_back_ratio": -0.22631578947368422
+  },
+  "accuracy": "visual approximation",
+  "reference": "User dimensions and photographs. Fixed seats.",
+  "construction": {
+    "seat_modules": 2,
+    "seat_width_mm": 1900,
+    "seat_depth_mm": 690,
+    "seat_height_mm": 460,
+    "arm_width_mm": 250,
+    "fabric": "olive-corduroy",
+    "repeat_mm": 240,
+    "front": "+Z"
+  },
+  "sha256": "75a73f31a5390c4fa46d3a801c4a293ebd95f94478f1fe2c1136a993ad35875c"
+}

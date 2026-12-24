@@ -1,0 +1,24 @@
+{
+  "Id": "olive-corduroy",
+  "Name": "橄欖綠燈芯絨",
+  "DefaultSize": 0.24,
+  "DefaultHeight": 0.24,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "olive-corduroy_Color.png": "85209030f2d43d0d918970bf995df88267694042104329baac99b438f1fbdc3a",
+    "olive-corduroy_NormalGL.png": "ca448ec3880d204f394c5edc0ee413296cdba220b646e78ddfd1928d99907c09",
+    "olive-corduroy_Roughness.png": "bb970470f9126f89397d7762a3fc346f67b1ed87a31e38f14e097c5c33f21a5b"
+  },
+  "Source": "Procedural corduroy based on user photographs.",
+  "Color": "olive-corduroy_Color.png",
+  "Normal": "olive-corduroy_NormalGL.png",
+  "Roughness": "olive-corduroy_Roughness.png"
+}

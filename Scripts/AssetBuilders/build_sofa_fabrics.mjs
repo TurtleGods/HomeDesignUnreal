@@ -8,7 +8,7 @@ const output=new URL('../../Saved/Release/',import.meta.url);
 const read=file=>fs.readFileSync(new URL(file,sofa));
 const sha=b=>createHash('sha256').update(b).digest('hex');
 // A general fabric pack: it starts with the sofa pack's upholstery, and other fabrics can join it later.
-const catalog={Format:'homeform-material-pack-v1',Id:'homeform-fabrics',Version:'1.0.0',Name:'布料',Materials:[]};
+const catalog={Format:'homeform-material-pack-v1',Id:'homeform-fabrics',Version:'1.1.0',Name:'布料',Materials:[]};
 const files=new Map();
 function add(entry,images,tone,tags){
   for(const key of ['Color','Normal','Roughness']){
@@ -22,6 +22,7 @@ function add(entry,images,tone,tags){
   catalog.Materials.push({...entry,Category:'布料',Tone:tone,Keywords:'沙發 布料 sofa fabric '+tags});
 }
 for(const [id,tone,tags] of [
+  ['olive-corduroy','綠','橄欖綠 燈芯絨 條絨 olive corduroy'],
   ['navy-fine-weave','藍','深藍 細織 海軍藍 navy'],
   ['ink-green-weave','綠','墨綠 粗織 green'],
   ['teddy-olive','綠','泰迪 圈絨 橄欖綠 teddy boucle']
@@ -57,6 +58,10 @@ add({Id:'charcoal-weave',Name:'深灰織布',DefaultSize:tile,DefaultHeight:tile
   Color:'Charcoal_Color.png',Normal:'Charcoal_NormalGL.png',Roughness:'Charcoal_Roughness.png',Sha256:{}},
   {Color:texture(pbr.baseColorTexture),Normal:texture(normalTexture),
    Roughness:png(64,64,Buffer.alloc(64*64*3,Math.round(255*pbr.roughnessFactor)))},'灰','深灰 炭灰 charcoal');
+if(process.argv.includes("--check")){
+  console.log(catalog.Materials.map(m=>m.Id));
+  process.exit(0);
+}
 const archive=zip([['catalog.json',Buffer.from(JSON.stringify(catalog,null,2)+'\n')],...files]);
 const name=catalog.Id+'-'+catalog.Version+'.zip';
 fs.mkdirSync(output,{recursive:true});
