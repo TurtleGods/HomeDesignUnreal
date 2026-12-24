@@ -49,6 +49,7 @@
 | Q / E | 旋轉 15° |
 | Delete、Ctrl+D | 刪除、複製 |
 | Ctrl+Z / Ctrl+Y | 復原／重做 |
+| I、右下角的鴿子圓球 | 開啟／收起 AI 助理，Esc 也可收起。圓球發光表示 AI 正在設計，亮點表示有新回覆。攝影模式不顯示 |
 | K、U | 鎖定選取物件、凍結／解除結構 |
 | F、M、N | 選取燈具開關（選到冰箱、窗簾時是開關它）、燈具總開關、日光／夜間 |
 | B | 漫遊照明：一般補光／僅燈光 |
@@ -231,6 +232,9 @@ $editor = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor
 
 # 開關冰箱與窗簾：完成標記 HOMEFORM_OPEN_COMPLETE failures=0，截圖在 Saved\Tests\Open
 & $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1600 -ResY=900 -HomeformDesignSmoke -HomeformOpenSmoke -unattended
+
+# AI 助理的圓球與視窗（不送出請求）：完成標記 HOMEFORM_AI_COMPLETE failures=0，截圖在 Saved\Screenshots
+& $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1600 -ResY=900 -HomeformDesignSmoke -HomeformAiSmoke -unattended
 
 # 資料層與更新邏輯的單元測試
 & $editor "$PWD\HomeformB09.uproject" '-ExecCmds=Automation RunTests Homeform.Document; Quit' -nullrhi -unattended

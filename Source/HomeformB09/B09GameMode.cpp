@@ -377,6 +377,7 @@ void AB09Walker::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &AB09Walker::ZoomOut);
     Input->BindKey(EKeys::Delete, IE_Pressed, this, &AB09Walker::DeleteSelected);
     Input->BindKey(EKeys::Escape, IE_Pressed, this, &AB09Walker::Cancel);
+    Input->BindKey(EKeys::I, IE_Pressed, this, &AB09Walker::ToggleAi);
     Input->BindKey(EKeys::K, IE_Pressed, this, &AB09Walker::ToggleItemLock);
     Input->BindKey(EKeys::U, IE_Pressed, this, &AB09Walker::ToggleStructureLock);
     Input->BindKey(EKeys::F, IE_Pressed, this, &AB09Walker::UseKey);

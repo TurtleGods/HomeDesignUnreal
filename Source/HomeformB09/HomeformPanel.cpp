@@ -418,6 +418,7 @@ void SHomeformPanel::Tick(const FGeometry& Geometry, const double Time, const fl
                 [ Button(TEXT("載入更多"), [](AB09Walker& W) { W.ListCloud(true); }) ];
     }
     if (AiList && AiSeen != Walker->AiRevision) RefreshAi(*Owner.Get());
+    TickAi(*Owner.Get());
     if (AiDraftDue && FPlatformTime::Seconds() >= AiDraftDue)
     {
         AiDraftDue = 0;
@@ -881,7 +882,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
         ]
         + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Fill).Padding(12, 12, 12, 56)
         [
-            SNew(SBox).WidthOverride(300).Padding_Lambda(SidebarInset).Visibility_Lambda([this]() { auto* W = Owner.Get(); return W && W->bDesign && !W->bAiMenu ? EVisibility::Visible : EVisibility::Collapsed; })
+            SNew(SBox).WidthOverride(300).Padding_Lambda(SidebarInset).Visibility_Lambda([this]() { auto* W = Owner.Get(); return W && W->bDesign && !(W->AiShown() && AiCoversInspector()) ? EVisibility::Visible : EVisibility::Collapsed; })
             [
                 SNew(SHomeformPanelBorder).BorderImage(Back).BorderBackgroundColor(PanelBack).Padding(10)
                 [
@@ -956,12 +957,21 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                     + SHorizontalBox::Slot().FillWidth(1).Padding(6, 0, 0, 0)
                     [ Button([](AB09Walker& T){ return FString(T.bDay ? TEXT("日間 (N)") : TEXT("夜間 (N)")); },
                         [](AB09Walker& T){ T.ToggleDay(); }) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(6,0,0,0)
-                    [ Button([](AB09Walker& W){ return FString(W.bAiMenu ? TEXT("● AI") : TEXT("AI")); }, [this](AB09Walker& W){ if (W.bAiMenu) W.bAiMenu = false; else { MaterialTarget.Reset(); W.OpenAi(); } }) ]
                 ]
             ]
         ]
-        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Fill).Padding(12,62,12,56) [ AiPanel() ]
+        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom)
+        [
+            SNew(SBox).Visibility(EVisibility::SelfHitTestInvisible)
+            .Padding_Lambda([this](){ return FMargin(12, 0, Owner.IsValid() && Owner->bDesign && !AiCoversInspector() ? 324 : 12, 128); })
+            [ AiPanel() ]
+        ]
+        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom)
+        [
+            SNew(SBox).Visibility(EVisibility::SelfHitTestInvisible)
+            .Padding_Lambda([this](){ return FMargin(0, 0, Owner.IsValid() && Owner->bDesign ? 318 : 6, 50); })
+            [ AiOrb() ]
+        ]
         + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
         [
             SNew(SBox).WidthOverride(460).Visibility_Lambda(PackOnly)

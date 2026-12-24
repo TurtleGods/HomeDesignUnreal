@@ -22,6 +22,8 @@
 #include "HomeDesignItem.h"
 #include "HomeformWorld.h"
 #include "HomeformPanel.h"
+#include "HomeformAuth.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -345,6 +347,54 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             || FParse::Param(FCommandLine::Get(), TEXT("HomeformSheerSmoke"));
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (PendingCapture + TEXT(".png")), !LightingTest, false);
         PendingCapture.Reset();
+    }
+    // -HomeformAiSmoke: the assistant's button and window. Uses a scratch conversation and sends nothing.
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformAiSmoke")))
+    {
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 1.6f) return;
+        DesignElapsed = 0;
+        const FString Dir = FPaths::ProjectSavedDir() / TEXT("Tests/Ai");
+        const auto Typing = []()
+        {
+            const auto Focused = FSlateApplication::Get().GetKeyboardFocusedWidget();
+            return Focused && Focused->GetTypeAsString().Contains(TEXT("MultiLineEditable"));
+        };
+        switch (DesignStep)
+        {
+        case 0:
+            ShowOrbit();
+            IFileManager::Get().MakeDirectory(*Dir, true);
+            AiOwner = Auth->Account(); AiFolder = Dir;
+            SelectChat({});
+            break;
+        case 1: bAiMenu = true; break;
+        case 2:
+            Check(Typing(), TEXT("opening the assistant puts the cursor in its input"));
+            ToggleAi();
+            bAiBusy = true;
+            break;
+        case 3:
+            Check(!bAiMenu && !Typing(), TEXT("closing the assistant returns the keyboard"));
+            bAiBusy = false; bAiUnread = true;
+            break;
+        case 4: ToggleWalk(); bAiMenu = true; break;
+        case 5:
+            Check(!bAiUnread, TEXT("opening the assistant clears the new-answer mark"));
+            Cancel();
+            Check(!bAiMenu && bFreeWalk, TEXT("Esc closes the assistant before it leaves the walk"));
+            break;
+        case 6: TogglePhoto(); ToggleAi(); Check(!bAiMenu, TEXT("photo mode keeps the assistant away")); break;
+        default:
+            ResetChats();
+            IFileManager::Get().DeleteDirectory(*Dir, false, true);
+            UE_LOG(LogTemp, Display, TEXT("HOMEFORM_AI_COMPLETE failures=%d"), DesignFailures);
+            FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+            return;
+        }
+        PendingCapture = FString::Printf(TEXT("ai-%d"), DesignStep++);
+        CaptureIn = .8f;
+        return;
     }
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformLibrarySmoke")))
     {

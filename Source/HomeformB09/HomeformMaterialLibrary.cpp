@@ -344,6 +344,8 @@ void SHomeformPanel::OpenMaterials(const FString& Title,const FString& Path)
 {
     auto* W = Owner.Get();
     if (!W || !W->World || !MaterialHost) return;
+    // Both open beside the inspector, so only one shows at a time.
+    W->bAiMenu = false;
     MaterialSelection = W->SelectedId();
     MaterialTarget = Path;
     MaterialRevision = W->World->CatalogRevision;

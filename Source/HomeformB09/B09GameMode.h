@@ -226,7 +226,11 @@ public:
     void PickImages();
     bool PasteImages();
     FString AiRoom, AiStatus, AiQuota;
-    bool bAiMenu = false, bAiBusy = false;
+    // Unread: an answer arrived while the conversation was closed.
+    bool bAiMenu = false, bAiBusy = false, bAiUnread = false;
+    // Photo mode puts the conversation away without closing it.
+    bool AiShown() const { return bAiMenu && !bPhoto; }
+    void ToggleAi();
     int32 AiRevision = 0;
     void OpenAi();
     void AskAi(const FString& Prompt);

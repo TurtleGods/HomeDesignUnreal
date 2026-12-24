@@ -2,6 +2,10 @@
 #include "B09GameMode.h"
 #include "HomeformPanelStyle.h"
 #include "Brushes/SlateDynamicImageBrush.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Misc/Paths.h"
+#include "Styling/SlateTypes.h"
 #include "Input/DragAndDrop.h"
 #include "IImageWrapperModule.h"
 #include "IImageWrapper.h"
@@ -29,7 +33,7 @@ FReply SHomeformPanel::OnDragOver(const FGeometry&,const FDragDropEvent& Event)
 {
     auto Op=Event.GetOperationAs<FExternalDragOperation>();
     auto* W=Owner.Get();
-    return W && W->bAiMenu && !bAiHistory && Op && Op->HasFiles() ? FReply::Handled() : FReply::Unhandled();
+    return W && W->AiShown() && !bAiHistory && Op && Op->HasFiles() ? FReply::Handled() : FReply::Unhandled();
 }
 
 FReply SHomeformPanel::OnDrop(const FGeometry& G,const FDragDropEvent& Event)
@@ -42,8 +46,9 @@ FReply SHomeformPanel::OnDrop(const FGeometry& G,const FDragDropEvent& Event)
 FReply SHomeformPanel::OnPreviewKeyDown(const FGeometry&,const FKeyEvent& Key)
 {
     auto* W=Owner.Get();
-    if (!W || !W->bAiMenu) return FReply::Unhandled();
+    if (!W || !W->AiShown()) return FReply::Unhandled();
     if (Key.GetKey()==EKeys::Escape && !AiZoomed.IsEmpty()) { AiZoomed.Reset(); return FReply::Handled(); }
+    if (Key.GetKey()==EKeys::Escape && AiHost && AiHost->HasFocusedDescendants()) { W->bAiMenu=false; return FReply::Handled(); }
     if (bAiHistory || !AiZoomed.IsEmpty() || !AiInput || !(AiInput->HasKeyboardFocus() || AiInput->HasFocusedDescendants())) return FReply::Unhandled();
     if (Key.IsControlDown() && Key.GetKey()==EKeys::V && W->PasteImages()) return FReply::Handled();
     if (Key.IsControlDown() && Key.GetKey()==EKeys::Enter) { SendAi(); return FReply::Handled(); }
@@ -167,6 +172,76 @@ void SHomeformPanel::RefreshAi(AB09Walker& W)
     AiScroll->ScrollToEnd();
 }
 
+bool SHomeformPanel::AiCoversInspector() const
+{
+    return GetCachedGeometry().GetLocalSize().X < 1200;
+}
+
+void SHomeformPanel::TickAi(AB09Walker& W)
+{
+    const bool bShown=W.AiShown();
+    if (bShown) W.bAiUnread=false;
+    if (bShown!=bAiWasShown)
+    {
+        bAiWasShown=bShown;
+        bAiFocus=bShown;
+        if (bShown)
+        {
+            bAiHistory=false;
+            if (!MaterialTarget.IsEmpty()) CloseMaterials();
+        }
+        // Hand the keyboard back, so the shortcuts work at once.
+        else if (AiHost && AiHost->HasFocusedDescendants()) FSlateApplication::Get().SetAllUserFocusToGameViewport();
+    }
+    // Focused a frame after opening, once the input is laid out and the I that opened it has been spent.
+    else if (bAiFocus)
+    {
+        bAiFocus=false;
+        FSlateApplication::Get().SetKeyboardFocus(AiInput,EFocusCause::SetDirectly);
+    }
+}
+
+TSharedRef<SWidget> SHomeformPanel::AiOrb()
+{
+    static const FSlateVectorImageBrush Logo(FPaths::ProjectContentDir()/TEXT("Homeform/UI/PigeonWhite.svg"),FVector2D(43,36));
+    static const FSlateRoundedBoxBrush Halo(FLinearColor::White,36.f);
+    static const FSlateRoundedBoxBrush Dot(PanelAccent,8.f,FLinearColor(.021f,.023f,.032f),2.f);
+    static const FButtonStyle Style=FButtonStyle()
+        .SetNormal(FSlateRoundedBoxBrush(FLinearColor(.10f,.06f,.24f),30.f,Lavender,1.5f))
+        .SetHovered(FSlateRoundedBoxBrush(FLinearColor(.18f,.11f,.40f),30.f,FLinearColor::White,1.5f))
+        .SetPressed(FSlateRoundedBoxBrush(FLinearColor(.06f,.035f,.15f),30.f,Lavender,1.5f))
+        .SetNormalPadding(0).SetPressedPadding(0);
+    return SNew(SBox).WidthOverride(72).HeightOverride(72)
+        .Visibility_Lambda([this](){return Owner.IsValid() && !Owner->bPhoto && MaterialTarget.IsEmpty()?EVisibility::SelfHitTestInvisible:EVisibility::Collapsed;})
+        [
+            SNew(SOverlay)
+            // Breathes while the assistant is designing.
+            + SOverlay::Slot()
+            [
+                SNew(SImage).Image(&Halo)
+                .Visibility_Lambda([this](){return Owner.IsValid() && Owner->bAiBusy?EVisibility::HitTestInvisible:EVisibility::Collapsed;})
+                .ColorAndOpacity_Lambda([](){return FSlateColor(Lavender.CopyWithNewOpacity(.65f+.25f*FMath::Sin(FPlatformTime::Seconds()*4)));})
+            ]
+            + SOverlay::Slot().Padding(6)
+            [
+                SNew(SButton).ButtonStyle(&Style).IsFocusable(false).ContentPadding(0).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                .ToolTipText_Lambda([this](){
+                    const auto* W=Owner.Get();
+                    return FText::FromString(!W?TEXT(""):W->bAiMenu?TEXT("收起 AI 助理 (Esc)"):W->bAiBusy?TEXT("AI 正在設計… (I)")
+                        :W->bAiUnread?TEXT("AI 有新回覆 (I)"):TEXT("AI 助理 (I)"));
+                })
+                .OnClicked_Lambda([this](){if (Owner.IsValid()) Owner->ToggleAi();return FReply::Handled();})
+                [SNew(SImage).Image(&Logo)]
+            ]
+            + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0,8,8,0)
+            [
+                SNew(SBox).WidthOverride(16).HeightOverride(16)
+                .Visibility_Lambda([this](){return Owner.IsValid() && Owner->bAiUnread?EVisibility::HitTestInvisible:EVisibility::Collapsed;})
+                [SNew(SImage).Image(&Dot)]
+            ]
+        ];
+}
+
 TSharedRef<SWidget> SHomeformPanel::AiPanel()
 {
     auto Chat=SNew(SVerticalBox)
@@ -247,8 +322,9 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
             })]
         ];
 
-    return SNew(SBox).WidthOverride(420)
-        .Visibility_Lambda([this](){return Owner.IsValid() && Owner->bAiMenu?EVisibility::Visible:EVisibility::Collapsed;})
+    return SAssignNew(AiHost,SBox).WidthOverride(420)
+        .HeightOverride_Lambda([this](){return FOptionalSize(FMath::Clamp(GetCachedGeometry().GetLocalSize().Y-190,300.,760.));})
+        .Visibility_Lambda([this](){return Owner.IsValid() && Owner->AiShown()?EVisibility::Visible:EVisibility::Collapsed;})
         [
             SNew(SBorder).BorderImage(Paper()).BorderBackgroundColor(FLinearColor(.021f,.023f,.032f)).Padding(14)
             .OnMouseButtonDown_Lambda([](const FGeometry&,const FPointerEvent&){return FReply::Handled();})

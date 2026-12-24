@@ -185,7 +185,7 @@ TArray<FString> ReadNames(const TSharedPtr<FJsonObject>& Obj)
 
 void AB09Walker::ResetChats()
 {
-    bAiMenu = false;
+    bAiMenu = bAiUnread = false;
     AiOwner.Reset(); AiFolder.Reset(); AiChat.Reset(); AiTitle.Reset(); AiQuota.Reset();
     AiLines.Reset(); AiRoom.Reset(); AiThreads.Reset(); AiAttachments.Reset(); AiDraft.Reset();
     ++AiRevision;
@@ -265,6 +265,12 @@ void AB09Walker::DeleteChat()
     AiThreads.RemoveAll([this](const auto& Pair){return Pair.Key == AiChat;});
     AiChat.Reset();
     SelectChat(AiThreads.IsEmpty() ? FString() : AiThreads[0].Key);
+}
+
+void AB09Walker::ToggleAi()
+{
+    if (bPhoto) return;
+    if (bAiMenu) bAiMenu = false; else OpenAi();
 }
 
 void AB09Walker::OpenAi()
@@ -356,7 +362,7 @@ void AB09Walker::AskAi(const FString& Prompt)
         if (Code == 200 && Json && Json->TryGetObjectField(TEXT("room"), Room) && ReadRoom(D::ToString(*Room), Plan))
         {
             if (Plan.Pieces.IsEmpty() && !Plan.Note.IsEmpty()) Answer = Plan.Note;
-            else { AiRoom = D::ToString(*Room); Answer = Describe(Plan) + TEXT("\n按「建立這個房間」開啟，或繼續描述要調整的地方。"); }
+            else { AiRoom = D::ToString(*Room); Answer = Describe(Plan) + TEXT("\n按「使用提案建立新設計稿」開啟，或繼續描述要調整的地方。"); }
         }
         else Answer = Code == 404 ? TEXT("伺服器尚未支援圖片，請更新 AI 服務後重試。")
             : Code == 0 ? TEXT("沒有收到回覆，請檢查網路後再試。若這次已完成，用量會算在本月額度內。")
@@ -370,6 +376,7 @@ void AB09Walker::AskAi(const FString& Prompt)
             : Reason == TEXT("budget") ? TEXT("本月的 AI 服務預算已用完，請下個月再試或聯絡管理員。")
             : FString::Printf(TEXT("AI 服務暫時無法使用（%d），請稍後再試。"), Code);
         AiLines.Add(FAiLine{false,Answer,{}});
+        bAiUnread = !AiShown();
         ++AiRevision;
         AiStatus.Reset();
         SaveChat();

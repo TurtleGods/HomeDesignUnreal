@@ -31,6 +31,12 @@ private:
     int32 AiSeen = -1;
     void SendAi();
     TSharedRef<SWidget> AiPanel();
+    TSharedRef<SWidget> AiOrb();
+    void TickAi(AB09Walker& W);
+    // Too little room beside the inspector: the conversation then takes its place.
+    bool AiCoversInspector() const;
+    TSharedPtr<SWidget> AiHost;
+    bool bAiWasShown = false, bAiFocus = false;
     void RefreshAi(AB09Walker& W);
     void HistoryAi();
     TSharedRef<SWidget> AiPhotos(const TArray<FString>& Names, bool Editable);

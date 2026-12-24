@@ -371,6 +371,7 @@ void AB09Walker::Cancel()
     if (bDragging) PrimaryReleased();
     if (IsPlacing()) CancelPlacement();
     else if (bPendingPack) CancelPendingPack();
+    else if (bAiMenu) bAiMenu = false;
     else if (View == EHomeView::Walk && (bFreeWalk || !WalkPersonId.IsEmpty())) SetView(LastDesignView);
     else ClearSelection();
 }
