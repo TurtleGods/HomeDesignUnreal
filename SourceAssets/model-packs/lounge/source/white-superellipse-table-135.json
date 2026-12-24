@@ -1,0 +1,25 @@
+{
+  "id": "white-superellipse-table-135",
+  "name": "白色弧邊鍍鉻餐桌 135 cm",
+  "file": "models/white-superellipse-table-135.glb",
+  "dimensions_m": [
+    1.35,
+    0.72,
+    0.9
+  ],
+  "properties": {
+    "type": "table",
+    "can_sit": false,
+    "support_surface_height_m": 0.72
+  },
+  "accuracy": "visual approximation",
+  "reference": "Two product views and supplied dimensions. Edge profile and leg assembly estimated.",
+  "construction": {
+    "top_thickness_mm": 22,
+    "exponent": 2.65,
+    "rod_diameter_mm": 10,
+    "rods_per_leg": 3,
+    "foot_diameter_mm": 40
+  },
+  "sha256": "2dcf71ae6959d918b93e26820221c1bdc47142a0fa190c937957bde3248b7ce6"
+}

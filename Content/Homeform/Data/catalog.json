@@ -1605,6 +1605,25 @@
       "sha1": "e1543f47b4cbc218da583f6096f021e105277d0f"
     },
     {
+      "id": "homeform-lounge/white-superellipse-table-135",
+      "name": "白色弧邊鍍鉻餐桌 135 cm",
+      "dimensions_m": [
+        1.35,
+        0.72,
+        0.9
+      ],
+      "properties": {
+        "type": "table",
+        "can_sit": false,
+        "support_surface_height_m": 0.72
+      },
+      "mesh": "/Game/Homeform/Models/homeform_lounge_white_superellipse_table_135/SM_white_superellipse_table_135.SM_white_superellipse_table_135",
+      "source": "models/white-superellipse-table-135.glb",
+      "pack": "homeform-lounge",
+      "version": "1.26.0",
+      "sha1": "a8e19b48a75cb45aa134e4ba5c504fb00162fac2"
+    },
+    {
       "id": "homeform-appliances/black-glass-fridge-913",
       "name": "玻璃黑雙門對開冰箱 91.3 cm",
       "dimensions_m": [
