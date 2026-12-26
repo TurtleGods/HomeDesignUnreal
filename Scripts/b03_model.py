@@ -1,11 +1,9 @@
 import hashlib
 import json
 import math
-from pathlib import Path
 import struct
-import zipfile
 
-saved = Path(__file__).resolve().parents[1] / "Saved"
+
 class Model:
     def __init__(self, target):
         self.target = target
@@ -72,43 +70,3 @@ def face(group, a, b, c, *rest):
     for x,y,z in ([a,b,c,a,c,rest[0]] if rest else [a,b,c]):
         u,v = [(z,-y),(x,z),(x,-y)][axis]
         group.append(((x/100,y/100,z/100), normal, (.5+u/180,.5+(v+(72.5 if axis != 1 else 0))/180)))
-
-
-def panel(group, x, y, z, w, h, d, r=.20, arc=None):
-    # Front and back bevels join corresponding vertices of convex rounded profiles.
-    bevel = min(.12, r*.6, d*.22)
-    def ring(depth, inset):
-        points = []
-        for k,(sx,sy) in enumerate(((1,-1),(1,1),(-1,1),(-1,-1))):
-            radius = arc if k == 2 and arc else r
-            steps = 40 if radius > 5 else 4
-            for j in range(steps+1):
-                t = (k-1+j/steps)*math.pi/2
-                points.append((x+sx*(w/2-radius)+(radius-inset)*math.cos(t),
-                               y+h/2+sy*(h/2-radius)+(radius-inset)*math.sin(t), z+depth))
-        return points
-    rings = [ring(-d/2,bevel),ring(-d/2+bevel,0),ring(d/2-bevel,0),ring(d/2,bevel)]
-    for i in range(len(rings[0])):
-        face(group,(x,y+h/2,z+d/2),rings[-1][i-1],rings[-1][i])
-        face(group,(x,y+h/2,z-d/2),rings[0][i],rings[0][i-1])
-        for a,b in zip(rings,rings[1:]):
-            face(group,a[i-1],a[i],b[i],b[i-1])
-
-
-
-class Pack:
-    def __init__(self, key, version, name):
-        self.catalog = dict(format="homeform-model-pack-v1", id="homeform-"+key,
-                            version=version, name="B03 · "+name, models=[])
-        self.folder = saved / "model-packs" / self.catalog["id"] / version
-        (self.folder / "models").mkdir(parents=True, exist_ok=True)
-        self.maps = saved / "Materials" / key
-
-    def write(self, label):
-        release = saved / "Release"
-        release.mkdir(exist_ok=True)
-        (self.folder / "catalog.json").write_text(json.dumps(self.catalog,ensure_ascii=False,indent=2),encoding="utf8")
-        filename = "Homeform-B03-"+label+"-"+self.catalog["version"]+".zip"
-        with zipfile.ZipFile(release/filename,"w",zipfile.ZIP_DEFLATED) as out:
-            for path in ["catalog.json"]+[m["file"] for m in self.catalog["models"]]:
-                out.write(self.folder/path,path)
