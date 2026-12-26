@@ -90,6 +90,7 @@ struct FHomeformCatalogEntry
 {
     // MeshPath is a prepared asset; GlbPath is the installed pack file used when there is none.
     FString Id, Name, MeshPath, GlbPath, Filename, Pack, Version, SHA1;
+    mutable TOptional<TArray<FString>> OriginalMaterials;
     FVector Size = FVector(100);
     // Size the mesh was built at when it differs from the catalogue size.
     FVector MeshSize = FVector::ZeroVector;

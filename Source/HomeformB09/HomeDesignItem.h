@@ -45,6 +45,7 @@ public:
     void BuildModel(const TSharedPtr<FJsonObject>& Item, const FHomeformCatalogEntry* Model, UStaticMesh* RuntimeMesh = nullptr, const FHomeformCatalogEntry* Shape = nullptr);
     // One control per group. All four legs of a built-in table share one key.
     TMap<FString, FString> FinishLabels;
+    TMap<FString, FString> OriginalFinishes;
     void ApplyFurnitureFinishes(const class AHomeformWorld& Scene);
     void SetGlow(float Glow);
     void SetShown(bool bShown);

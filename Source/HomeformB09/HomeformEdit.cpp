@@ -335,9 +335,32 @@ void AB09Walker::SetSelectedFlag(const FString& Field, bool bValue)
 FString AB09Walker::SurfaceLabel(const FString& Holder) const
 {
     const FString Key = SelectedText(Holder + TEXT(".Material"));
-    if (Key.IsEmpty() || !World) return Holder.StartsWith(TEXT("PartFinishes.")) ? TEXT("原始材質") : TEXT("純色（不使用貼圖）");
-    const auto* Found = World->FindSurface(Key);
-    return Found ? Found->Name : FString(TEXT("材質包未安裝（保留設定）"));
+    if (!Key.IsEmpty())
+    {
+        const auto* Found = World ? World->FindSurface(Key) : nullptr;
+        return Found ? Found->Name : FString(TEXT("材質包未安裝（保留設定）"));
+    }
+    if (!Holder.StartsWith(TEXT("PartFinishes.")))
+        return TEXT("純色（不使用貼圖）");
+
+    FString Part = Holder.RightChop(13);
+    Part.RemoveFromEnd(TEXT(".Surface"));
+    FString Original;
+    if (World && Part.StartsWith(TEXT("mat_")))
+    {
+        if (const auto* Entry = World->ResolveModel(SelectedItem()))
+        {
+            if (!Entry->OriginalMaterials.IsSet())
+                Entry->OriginalMaterials = FHomeformGlb::MaterialNames(Entry->GlbPath);
+            const auto& Names = Entry->OriginalMaterials.GetValue();
+            const int32 Index = FCString::Atoi(*Part.RightChop(4));
+            if (Names.IsValidIndex(Index)) Original = Names[Index];
+        }
+    }
+    else if (const auto* Actor = World ? World->FindActor(SelectedId()) : nullptr)
+        Original = Actor->OriginalFinishes.FindRef(Part);
+    if (Original.IsEmpty()) Original = TEXT("未命名材質");
+    return Original + TEXT("（原始）");
 }
 
 // 純色, then every installed finish in turn. Choosing one starts at its natural repeat size.

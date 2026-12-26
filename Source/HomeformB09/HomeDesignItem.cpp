@@ -38,6 +38,7 @@ void AHomeDesignItem::ClearGeometry()
     for (USceneComponent* Component : SwimRoots) if (Component) Component->DestroyComponent();
     for (ULightComponent* Component : Sources) if (Component) Component->DestroyComponent();
     FinishLabels.Reset();
+    OriginalFinishes.Reset();
     Geometry.Reset(); SwimRoots.Reset(); Sources.Reset(); Properties.Reset(); bMissingModel = false;
     SetActorTickEnabled(false);
 }
@@ -602,6 +603,13 @@ void AHomeDesignItem::ApplyFurnitureFinishes(const AHomeformWorld& Scene)
     // Groups follow the component order of the procedural furniture in BuildVisual.
     auto Group = [&](int32 First, int32 End, const TCHAR* Key, const TCHAR* Label)
     {
+        if (Geometry.IsValidIndex(First))
+        {
+            FLinearColor Tint;
+            auto* Material = Geometry[First]->GetMaterial(0);
+            if (Material && Material->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Tint")), Tint))
+                OriginalFinishes.Add(Key, TEXT("純色 #") + Tint.ToFColorSRGB().ToHex().Left(6));
+        }
         for (int32 I = First; I < End && I < Geometry.Num(); ++I) Bind(Geometry[I], 0, Key, Label);
     };
     if (Kind == TEXT("table"))

@@ -77,7 +77,12 @@ private:
     // The arrow being held: its field, the signed step, and when it next repeats.
     FString HeldField;
     double HeldStep = 0, HeldNext = 0;
-    void StepHeld(double Wait);
+    FKey HeldKey;
+    TWeakPtr<class SEditableTextBox> HeldInput;
+    TFunction<void()> RefreshHeld;
+    void StepHeld(double Wait, const FString& Typed = FString());
+    void EndFieldHold();
+    virtual FReply OnKeyUp(const FGeometry& Geometry, const FKeyEvent& Event) override;
     // The right-hand panel shows the fields that suit what is selected; it is rebuilt when that changes.
     TSharedPtr<SVerticalBox> Inspector;
     FString InspectorKey;

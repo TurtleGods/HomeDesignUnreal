@@ -688,6 +688,33 @@ static bool ReadGeometry(const FString& Filename, TArray<uint8>& Bytes, FGlbFile
 }
 
 // Orthographic software preview. No world, GPU mesh or UObject is created on the worker.
+// Only read the GLB JSON chunk. The embedded textures can be tens of MB.
+TArray<FString> FHomeformGlb::MaterialNames(const FString& Filename)
+{
+    TArray<FString> Names;
+    if (Filename.IsEmpty()) return Names;
+    TUniquePtr<FArchive> File(IFileManager::Get().CreateFileReader(*Filename));
+    if (!File || File->TotalSize() < 20) return Names;
+    uint32 Header[5];
+    File->Serialize(Header, sizeof(Header));
+    if (File->IsError() || Header[0] != 0x46546C67 || Header[1] != 2 || Header[4] != 0x4E4F534A ||
+        Header[3] < 2 || Header[3] > 16 * 1024 * 1024 || Header[3] > File->TotalSize() - 20) return Names;
+    TArray<uint8> Bytes;
+    Bytes.SetNumUninitialized(Header[3]);
+    File->Serialize(Bytes.GetData(), Bytes.Num());
+    if (File->IsError()) return Names;
+    const auto Root = ParseUtf8(Bytes.GetData(), Bytes.Num());
+    const TArray<TSharedPtr<FJsonValue>>* Materials = nullptr;
+    if (Root && Root->TryGetArrayField(TEXT("materials"), Materials))
+        for (const auto& Value : *Materials)
+        {
+            FString Name;
+            if (Value && Value->Type == EJson::Object) Value->AsObject()->TryGetStringField(TEXT("name"), Name);
+            Names.Add(Name.TrimStartAndEnd());
+        }
+    return Names;
+}
+
 TArray<uint8> FHomeformGlb::Thumbnail(const FString& Filename, IImageWrapperModule& Images)
 {
     constexpr int32 N = 256;

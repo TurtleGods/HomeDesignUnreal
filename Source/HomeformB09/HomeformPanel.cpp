@@ -174,19 +174,70 @@ static double ArrowStep(const FString& Name, const FString& Unit)
     return Unit == TEXT("lm") ? 50 : Unit == TEXT("K") ? 100 : 5;
 }
 
+static double SteppedFieldValue(const FString& Typed, double Current, double Step)
+{
+    // The inspector rounds to one decimal. Preserve hidden precision unless the user edited the value.
+    const double Parsed = Typed.IsNumeric() ? FCString::Atod(*Typed) : Current;
+    const double Base = FMath::IsNearlyEqual(Parsed, Current, .05) ? Current : Parsed;
+    return Base + Step;
+}
+
 TSharedRef<SWidget> SHomeformPanel::Field(const FString& Label, const FString& Name, const FString& Unit)
 {
-    auto Arrow = [this, Name](const TCHAR* Glyph, double Step)
+    const auto Display = [this, Name]()
+    {
+        auto* Walker = Owner.Get();
+        return Walker ? FText::FromString(FString::Printf(TEXT("%.1f"), Walker->SelectedValue(Name))) : FText::GetEmpty();
+    };
+    const auto PendingText = MakeShared<FString>();
+    TSharedPtr<SEditableTextBox> Input;
+    SAssignNew(Input, SEditableTextBox).Font(PanelFont()).Text_Lambda(Display)
+        .ToolTipText(FText::FromString(TEXT("按 ↑ 或 ↓ 調整數值")))
+        .OnTextChanged_Lambda([PendingText](const FText& Text)
+        {
+            *PendingText = Text.ToString().TrimStartAndEnd();
+        })
+        .OnTextCommitted_Lambda([this, Name, PendingText](const FText& Text, ETextCommit::Type Commit)
+        {
+            PendingText->Reset();
+            auto* Walker = Owner.Get();
+            const FString Typed = Text.ToString().TrimStartAndEnd();
+            if (!Walker || Commit == ETextCommit::OnCleared || !Typed.IsNumeric()) return;
+            const double Value = FCString::Atod(*Typed);
+            if (!FMath::IsNearlyEqual(Value, Walker->SelectedValue(Name), .05)) Walker->SetSelectedValue(Name, Value);
+        });
+    const auto Press = [this, Name, Step = ArrowStep(Name, Unit), Display, PendingText,
+                        Weak = TWeakPtr<SEditableTextBox>(Input)](const FKey& Direction, const FKey& Source)
+    {
+        auto* Walker = Owner.Get();
+        if (!Walker || !Walker->World || !Weak.IsValid()) return;
+        EndFieldHold();
+        Walker->World->Document.BeginHold();
+        HeldField = Name;
+        HeldKey = Source;
+        HeldInput = Weak;
+        HeldStep = Direction == EKeys::Up ? Step : -Step;
+        RefreshHeld = [Weak, Display, PendingText]()
+        {
+            if (auto Box = Weak.Pin()) Box->SetText(TAttribute<FText>::CreateLambda(Display));
+            PendingText->Reset();
+        };
+        StepHeld(.4, *PendingText);
+    };
+    Input->SetOnKeyDownHandler(FOnKeyDown::CreateLambda(
+        [Press](const FGeometry&, const FKeyEvent& Event)
+        {
+            const FKey Key = Event.GetKey();
+            if (Key != EKeys::Up && Key != EKeys::Down) return FReply::Unhandled();
+            // The panel timer drives repeats for both devices.
+            if (!Event.IsRepeat()) Press(Key, Key);
+            return FReply::Handled();
+        }));
+    auto Arrow = [this, Press](const TCHAR* Glyph, FKey Direction)
     {
         return SNew(SButton).IsFocusable(false).ContentPadding(FMargin(4, 0)).HAlign(HAlign_Center).VAlign(VAlign_Center)
-            .OnPressed_Lambda([this, Name, Step]()
-            {
-                auto* Walker = Owner.Get();
-                if (!Walker || !Walker->World) return;
-                Walker->World->Document.BeginHold();
-                HeldField = Name; HeldStep = Step;
-                StepHeld(.4);
-            })
+            .OnPressed_Lambda([Press, Direction]() { Press(Direction, EKeys::LeftMouseButton); })
+            .OnReleased_Lambda([this]() { if (HeldKey == EKeys::LeftMouseButton) EndFieldHold(); })
             [ SNew(STextBlock).Text(FText::FromString(FString(Glyph))).Font(PanelFont(6)).ColorAndOpacity(PanelMuted) ];
     };
     return SNew(SHorizontalBox)
@@ -196,39 +247,44 @@ TSharedRef<SWidget> SHomeformPanel::Field(const FString& Label, const FString& N
         [
             SNew(SBox).WidthOverride(96)
             [
-                SNew(SEditableTextBox).Font(PanelFont())
-                .Text_Lambda([this, Name]()
-                {
-                    auto* Walker = Owner.Get();
-                    return Walker ? FText::FromString(FString::Printf(TEXT("%.1f"), Walker->SelectedValue(Name))) : FText::GetEmpty();
-                })
-                .OnTextCommitted_Lambda([this, Name](const FText& Text, ETextCommit::Type Commit)
-                {
-                    auto* Walker = Owner.Get();
-                    const FString Typed = Text.ToString().TrimStartAndEnd();
-                    if (!Walker || Commit == ETextCommit::OnCleared || !Typed.IsNumeric()) return;
-                    const double Value = FCString::Atod(*Typed);
-                    if (!FMath::IsNearlyEqual(Value, Walker->SelectedValue(Name), .05)) Walker->SetSelectedValue(Name, Value);
-                })
+                Input.ToSharedRef()
             ]
         ]
         + SHorizontalBox::Slot().AutoWidth().Padding(1, 0, 0, 0)
         [
             SNew(SVerticalBox)
-            + SVerticalBox::Slot().FillHeight(1) [ Arrow(TEXT("▲"), ArrowStep(Name, Unit)) ]
-            + SVerticalBox::Slot().FillHeight(1) [ Arrow(TEXT("▼"), -ArrowStep(Name, Unit)) ]
+            + SVerticalBox::Slot().FillHeight(1) [ Arrow(TEXT("▲"), EKeys::Up) ]
+            + SVerticalBox::Slot().FillHeight(1) [ Arrow(TEXT("▼"), EKeys::Down) ]
         ]
         + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6, 0, 0, 0)
         [ SNew(SBox).WidthOverride(26) [ SNew(STextBlock).Text(FText::FromString(Unit)).Font(PanelFont(10)).ColorAndOpacity(PanelMuted) ] ];
 }
 
-// One step of the held arrow. The hold is a single undo step, closed in Tick when the mouse lets go.
-void SHomeformPanel::StepHeld(double Wait)
+void SHomeformPanel::EndFieldHold()
+{
+    if (HeldField.IsEmpty()) return;
+    HeldField.Reset();
+    HeldKey = EKeys::Invalid;
+    HeldInput.Reset();
+    RefreshHeld = nullptr;
+    auto* Walker = Owner.Get();
+    if (Walker && Walker->World) Walker->World->Document.EndHold();
+}
+
+FReply SHomeformPanel::OnKeyUp(const FGeometry& Geometry, const FKeyEvent& Event)
+{
+    if (Event.GetKey() != HeldKey) return SCompoundWidget::OnKeyUp(Geometry, Event);
+    EndFieldHold();
+    return FReply::Handled();
+}
+
+void SHomeformPanel::StepHeld(double Wait, const FString& Typed)
 {
     auto* Walker = Owner.Get();
-    if (!Walker || !Walker->World) { HeldField.Reset(); return; }
+    if (!Walker || !Walker->World) { EndFieldHold(); return; }
     const double Before = Walker->SelectedValue(HeldField);
-    Walker->SetSelectedValue(HeldField, Before + HeldStep);
+    Walker->SetSelectedValue(HeldField, SteppedFieldValue(Typed, Before, HeldStep));
+    if (RefreshHeld) RefreshHeld();
     HeldNext = FSlateApplication::Get().GetCurrentTime() + Wait;
     // At a limit or on a locked piece nothing moves, so there is nothing to repeat.
     if (FMath::IsNearlyEqual(Walker->SelectedValue(HeldField), Before, .001)) HeldStep = 0;
@@ -436,8 +492,12 @@ void SHomeformPanel::Tick(const FGeometry& Geometry, const double Time, const fl
     }
     if (!HeldField.IsEmpty())
     {
-        // Asked of the mouse rather than the button, which a rebuilt inspector may already have replaced.
-        if (!FSlateApplication::Get().GetPressedMouseButtons().Contains(EKeys::LeftMouseButton)) { HeldField.Reset(); Walker->World->Document.EndHold(); }
+        const auto Input = HeldInput.Pin();
+        const auto& Slate = FSlateApplication::Get();
+        const bool bPressed = HeldKey == EKeys::LeftMouseButton
+            ? Slate.GetPressedMouseButtons().Contains(HeldKey)
+            : Input && (Input->HasKeyboardFocus() || Input->HasFocusedDescendants());
+        if (!bPressed || !Slate.IsActive()) EndFieldHold();
         else if (HeldStep != 0 && Time >= HeldNext) StepHeld(.08);
     }
     PumpPreviews();
@@ -1096,6 +1156,37 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
 }
 
 #if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHomeformInspectorTest, "Homeform.Panel.Inspector",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FHomeformInspectorTest::RunTest(const FString&)
+{
+    double Value = 100;
+    const auto Display = [&Value]() { return FText::FromString(FString::Printf(TEXT("%.1f"), Value)); };
+    const auto Box = SNew(SEditableTextBox).Text_Lambda(Display);
+    const double Expected[] = {105, 110, 105, 100, 105};
+    int32 Index = 0;
+    for (const FKey& Key : {EKeys::Up, EKeys::Up, EKeys::Down, EKeys::Down, EKeys::Up})
+    {
+        Value = SteppedFieldValue(FString(), Value, (Key == EKeys::Up ? 1 : -1) * ArrowStep(TEXT("Width"), TEXT("cm")));
+        Box->SetText(TAttribute<FText>::CreateLambda(Display));
+        TestEqual(TEXT("Direction changes immediately"), Value, Expected[Index]);
+        TestEqual(TEXT("Displayed value matches this key"), FCString::Atod(*Box->GetText().ToString()), Expected[Index++]);
+    }
+    TestEqual(TEXT("Up from typed value"), SteppedFieldValue(TEXT("42"), 38, ArrowStep(TEXT("SeatHeight"), TEXT("cm"))), 43.);
+    TestEqual(TEXT("Down preserves precision"), SteppedFieldValue(TEXT("290.0"), 290.04, -ArrowStep(TEXT("Room.Width"), TEXT("cm"))), 280.04);
+    TestEqual(TEXT("Incomplete input"), SteppedFieldValue(TEXT(""), 3000, -ArrowStep(TEXT("Temperature"), TEXT("K"))), 2900.);
+    const auto Names = FHomeformGlb::MaterialNames(FPaths::ProjectDir() / TEXT("SourceAssets/model-packs/sofa/models/olive-weave-sofa-230.glb"));
+    TestEqual(TEXT("Material count"), Names.Num(), 3);
+    if (Names.Num() == 3)
+    {
+        TestEqual(TEXT("Seat"), Names[0], FString(TEXT("橄欖綠細織布・座墊")));
+        TestEqual(TEXT("Back"), Names[1], FString(TEXT("橄欖綠細織布・靠背")));
+        TestEqual(TEXT("Arm"), Names[2], FString(TEXT("橄欖綠細織布・扶手")));
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHomeformPanelInputTest, "Homeform.Panel.InputBoundary",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
