@@ -1,0 +1,24 @@
+{
+  "Id": "olive-weave",
+  "Name": "橄欖綠細織布",
+  "DefaultSize": 0.24,
+  "DefaultHeight": 0.24,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "olive-weave_Color.png": "5ec65e1617d9068ece1f1257cfa58cbec8c2078823c867c2bf1a041e0d01b82e",
+    "olive-weave_NormalGL.png": "7febb95c86967addf54608841c500c3b2134dc708cd213db5e265c28087394c3",
+    "olive-weave_Roughness.png": "1d6926c8661ddc52b00f4c5bcc0edc79d4c11388fda26d2cda658cf38c8be504"
+  },
+  "Source": "Procedural upholstery based on the supplied fabric photographs.",
+  "Color": "olive-weave_Color.png",
+  "Normal": "olive-weave_NormalGL.png",
+  "Roughness": "olive-weave_Roughness.png"
+}

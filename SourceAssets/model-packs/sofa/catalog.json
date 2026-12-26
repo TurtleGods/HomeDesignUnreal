@@ -1,7 +1,7 @@
 {
   "format": "homeform-model-pack-v1",
   "id": "homeform-sofa",
-  "version": "1.2.0",
+  "version": "1.4.1",
   "name": "沙發套件",
   "models": [
     {
@@ -212,6 +212,130 @@
         "front": "+Z"
       },
       "sha256": "9213dda972426b05d63886e8763ff8730e61bd9f8f62ccf339ff7030a9c07865"
+    },
+    {
+      "id": "wheat-brown-sofa-230",
+      "name": "三人座沙發 230 cm · 麥田棕",
+      "file": "models/wheat-brown-sofa-230.glb",
+      "dimensions_m": [
+        2.3,
+        0.77,
+        0.99
+      ],
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_count": 3,
+        "seat_height_ratio": 0.5454545454545454,
+        "seat_depth_ratio": 0.6666666666666666,
+        "seat_width_ratio": 0.7565217391304347,
+        "seat_back_ratio": -0.16666666666666666
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photographs. Estimated seat height and width.",
+      "construction": {
+        "seats": 3,
+        "seat_modules": 2,
+        "seat_depth_mm": 660,
+        "seat_height_mm": 420,
+        "front": "+Z",
+        "fabric": "wheat-brown",
+        "repeat_mm": 240
+      },
+      "sha256": "89a98b3e5ea03cf8b4ebca9bedb209f79da16c4f13d330ecfb30960b919fd188"
+    },
+    {
+      "id": "plain-yellow-sofa-230",
+      "name": "三人座沙發 230 cm · 平紋黃",
+      "file": "models/plain-yellow-sofa-230.glb",
+      "dimensions_m": [
+        2.3,
+        0.77,
+        0.99
+      ],
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_count": 3,
+        "seat_height_ratio": 0.5454545454545454,
+        "seat_depth_ratio": 0.6666666666666666,
+        "seat_width_ratio": 0.7565217391304347,
+        "seat_back_ratio": -0.16666666666666666
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photographs. Estimated seat height and width.",
+      "construction": {
+        "seats": 3,
+        "seat_modules": 2,
+        "seat_depth_mm": 660,
+        "seat_height_mm": 420,
+        "front": "+Z",
+        "fabric": "plain-yellow",
+        "repeat_mm": 240
+      },
+      "sha256": "499fd3264eccfe1869f91b64bc4f2a339fb3ce1c5bf03aaac5543440d94f4b60"
+    },
+    {
+      "id": "olive-weave-sofa-230",
+      "name": "三人座沙發 230 cm · 橄欖綠細織布",
+      "file": "models/olive-weave-sofa-230.glb",
+      "dimensions_m": [
+        2.3,
+        0.77,
+        0.99
+      ],
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_count": 3,
+        "seat_height_ratio": 0.5454545454545454,
+        "seat_depth_ratio": 0.6666666666666666,
+        "seat_width_ratio": 0.7565217391304347,
+        "seat_back_ratio": -0.16666666666666666
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photographs. Estimated seat height and width.",
+      "construction": {
+        "seats": 3,
+        "seat_modules": 2,
+        "seat_depth_mm": 660,
+        "seat_height_mm": 420,
+        "front": "+Z",
+        "fabric": "olive-weave",
+        "repeat_mm": 240
+      },
+      "sha256": "64ea376643e7b7202e226751f89f9ce04bdc3c64f524f625feccc1cb28bc561e"
+    },
+    {
+      "id": "ink-green-weave-sofa-288",
+      "name": "三人座沙發 288 cm · 墨綠粗織布",
+      "file": "models/ink-green-weave-sofa-288.glb",
+      "dimensions_m": [
+        2.88,
+        0.77,
+        0.99
+      ],
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_count": 3,
+        "seat_height_ratio": 0.5454545454545454,
+        "seat_depth_ratio": 0.6666666666666666,
+        "seat_width_ratio": 0.8333333333333334,
+        "seat_back_ratio": -0.16666666666666666
+      },
+      "accuracy": "visual approximation",
+      "reference": "User photographs. Estimated seat height and width.",
+      "construction": {
+        "seats": 3,
+        "seat_modules": 3,
+        "seat_depth_mm": 660,
+        "seat_height_mm": 420,
+        "front": "+Z",
+        "fabric": "ink-green-weave",
+        "repeat_mm": 240
+      },
+      "sha256": "17d19374a247668a826d659908efef0e5d9936b274248aa3f70e7089849c595c"
     }
   ]
 }

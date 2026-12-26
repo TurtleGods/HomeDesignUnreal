@@ -1,0 +1,24 @@
+{
+  "Id": "plain-yellow",
+  "Name": "平紋黃",
+  "DefaultSize": 0.24,
+  "DefaultHeight": 0.24,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "plain-yellow_Color.png": "b1fae3b364b7754503e11128cf9557ca84b986681ab9493761f52cad5b38a0d2",
+    "plain-yellow_NormalGL.png": "68f6fdfa68b46e9bae75df1f9aff2538993c220f72565eb9c3cecb2702cf8b3d",
+    "plain-yellow_Roughness.png": "f0a92398e30975e1ce04f9bfcbbef4a4f6f7640311cc2c780acbc45cf5f3a306"
+  },
+  "Source": "Procedural upholstery based on the supplied fabric photographs.",
+  "Color": "plain-yellow_Color.png",
+  "Normal": "plain-yellow_NormalGL.png",
+  "Roughness": "plain-yellow_Roughness.png"
+}

@@ -2048,7 +2048,7 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_soft_sofa_charcoal_230/SM_soft_sofa_charcoal_230.SM_soft_sofa_charcoal_230",
       "source": "models/soft-sofa-charcoal-230.glb",
       "pack": "homeform-sofa",
-      "version": "1.2.0",
+      "version": "1.4.1",
       "sha1": "0f8d9019ce17c79b3171d48b9601fb2648947c05"
     },
     {
@@ -2070,7 +2070,7 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_teddy_sofa_olive_219/SM_teddy_sofa_olive_219.SM_teddy_sofa_olive_219",
       "source": "models/teddy-sofa-olive-219.glb",
       "pack": "homeform-sofa",
-      "version": "1.2.0",
+      "version": "1.4.1",
       "sha1": "d59d76aa4388820af14972af3bf23703b0ea3802"
     },
     {
@@ -2093,7 +2093,7 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_piped_sofa_230/SM_piped_sofa_230.SM_piped_sofa_230",
       "source": "models/piped-sofa-230.glb",
       "pack": "homeform-sofa",
-      "version": "1.2.0",
+      "version": "1.4.1",
       "sha1": "0e326752246752d2ed5aaaf25294b3e328619ffc"
     },
     {
@@ -2116,7 +2116,7 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_piped_sofa_230_ink_green_weave/SM_piped_sofa_230_ink_green_weave.SM_piped_sofa_230_ink_green_weave",
       "source": "models/piped-sofa-230-ink-green-weave.glb",
       "pack": "homeform-sofa",
-      "version": "1.2.0",
+      "version": "1.4.1",
       "sha1": "cd06d410d0270f3abdb48bfb395a1f44841a93ac"
     },
     {
@@ -2139,7 +2139,7 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_charcoal_sofa_228/SM_charcoal_sofa_228.SM_charcoal_sofa_228",
       "source": "models/charcoal-sofa-228.glb",
       "pack": "homeform-sofa",
-      "version": "1.2.0",
+      "version": "1.4.1",
       "sha1": "022b3788eee46a3710f6b9b771c5fbecd08f0c7d"
     },
     {
@@ -2162,7 +2162,7 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_olive_corduroy_sofa_240/SM_olive_corduroy_sofa_240.SM_olive_corduroy_sofa_240",
       "source": "models/olive-corduroy-sofa-240.glb",
       "pack": "homeform-sofa",
-      "version": "1.2.0",
+      "version": "1.4.1",
       "sha1": "c8a662f456689679270e97472e78b8cb5a05774c"
     },
     {
@@ -2185,8 +2185,100 @@
       "mesh": "/Game/Homeform/Models/homeform_sofa_olive_corduroy_sofa_70/SM_olive_corduroy_sofa_70.SM_olive_corduroy_sofa_70",
       "source": "models/olive-corduroy-sofa-70.glb",
       "pack": "homeform-sofa",
-      "version": "1.2.0",
+      "version": "1.4.1",
       "sha1": "7956083bddaf3d3b178203329ad3266a6191dc0f"
+    },
+    {
+      "id": "homeform-sofa/wheat-brown-sofa-230",
+      "name": "三人座沙發 230 cm · 麥田棕",
+      "dimensions_m": [
+        2.3,
+        0.77,
+        0.99
+      ],
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_count": 3,
+        "seat_height_ratio": 0.5454545454545454,
+        "seat_depth_ratio": 0.6666666666666666,
+        "seat_width_ratio": 0.7565217391304347,
+        "seat_back_ratio": -0.16666666666666666
+      },
+      "mesh": "/Game/Homeform/Models/homeform_sofa_wheat_brown_sofa_230/r_89a98b3e5ea0_p1/SM_wheat_brown_sofa_230.SM_wheat_brown_sofa_230",
+      "source": "models/wheat-brown-sofa-230.glb",
+      "pack": "homeform-sofa",
+      "version": "1.4.1",
+      "sha1": "d69cb7498af156b8f72dfc8f3614343094e43fdf"
+    },
+    {
+      "id": "homeform-sofa/plain-yellow-sofa-230",
+      "name": "三人座沙發 230 cm · 平紋黃",
+      "dimensions_m": [
+        2.3,
+        0.77,
+        0.99
+      ],
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_count": 3,
+        "seat_height_ratio": 0.5454545454545454,
+        "seat_depth_ratio": 0.6666666666666666,
+        "seat_width_ratio": 0.7565217391304347,
+        "seat_back_ratio": -0.16666666666666666
+      },
+      "mesh": "/Game/Homeform/Models/homeform_sofa_plain_yellow_sofa_230/r_499fd3264ecc_p1/SM_plain_yellow_sofa_230.SM_plain_yellow_sofa_230",
+      "source": "models/plain-yellow-sofa-230.glb",
+      "pack": "homeform-sofa",
+      "version": "1.4.1",
+      "sha1": "aa0d2cb06419a57e897f0ce0ae89fdee9a4ecc99"
+    },
+    {
+      "id": "homeform-sofa/olive-weave-sofa-230",
+      "name": "三人座沙發 230 cm · 橄欖綠細織布",
+      "dimensions_m": [
+        2.3,
+        0.77,
+        0.99
+      ],
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_count": 3,
+        "seat_height_ratio": 0.5454545454545454,
+        "seat_depth_ratio": 0.6666666666666666,
+        "seat_width_ratio": 0.7565217391304347,
+        "seat_back_ratio": -0.16666666666666666
+      },
+      "mesh": "/Game/Homeform/Models/homeform_sofa_olive_weave_sofa_230/r_64ea376643e7_p1/SM_olive_weave_sofa_230.SM_olive_weave_sofa_230",
+      "source": "models/olive-weave-sofa-230.glb",
+      "pack": "homeform-sofa",
+      "version": "1.4.1",
+      "sha1": "77e2b30eb01388fcb713d85fb93217c5d0e273e1"
+    },
+    {
+      "id": "homeform-sofa/ink-green-weave-sofa-288",
+      "name": "三人座沙發 288 cm · 墨綠粗織布",
+      "dimensions_m": [
+        2.88,
+        0.77,
+        0.99
+      ],
+      "properties": {
+        "type": "sofa",
+        "can_sit": true,
+        "seat_count": 3,
+        "seat_height_ratio": 0.5454545454545454,
+        "seat_depth_ratio": 0.6666666666666666,
+        "seat_width_ratio": 0.8333333333333334,
+        "seat_back_ratio": -0.16666666666666666
+      },
+      "mesh": "/Game/Homeform/Models/homeform_sofa_ink_green_weave_sofa_288/SM_ink_green_weave_sofa_288.SM_ink_green_weave_sofa_288",
+      "source": "models/ink-green-weave-sofa-288.glb",
+      "pack": "homeform-sofa",
+      "version": "1.4.1",
+      "sha1": "0cb782ee736e812a1edbd87c5456280f12e64101"
     }
   ]
 }

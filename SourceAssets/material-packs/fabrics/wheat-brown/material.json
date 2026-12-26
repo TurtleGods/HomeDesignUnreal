@@ -1,0 +1,24 @@
+{
+  "Id": "wheat-brown",
+  "Name": "麥田棕",
+  "DefaultSize": 0.24,
+  "DefaultHeight": 0.24,
+  "NormalDepth": 1,
+  "RoughnessScale": 1,
+  "MirrorRepeat": false,
+  "SampleRegion": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "Sha256": {
+    "wheat-brown_Color.png": "d3034d884e83d1416b9f21cea16de0e9fdf4fd27fc060ab74c6925b7c5446864",
+    "wheat-brown_NormalGL.png": "eeb01ca4e5e8fe4436bede93160a2e77ae22edd7891b98c9295bcc44d82bc5b7",
+    "wheat-brown_Roughness.png": "d5aef94cbc85e7209d1d26bcf5adac06d721dba02f45bd90c1fcd0360fdc8c76"
+  },
+  "Source": "Procedural upholstery based on the supplied fabric photographs.",
+  "Color": "wheat-brown_Color.png",
+  "Normal": "wheat-brown_NormalGL.png",
+  "Roughness": "wheat-brown_Roughness.png"
+}
