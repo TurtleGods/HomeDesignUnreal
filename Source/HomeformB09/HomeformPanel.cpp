@@ -995,9 +995,10 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("回到房間 (Home)"), [](AB09Walker& Walker) { Walker.ResetRoomView(); }) ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("檢查更新"), [](AB09Walker& Walker) { Walker.OpenUpdates(); }) ]
-                    // Closing keeps the sign-in: the next launch goes straight in. Signing out is the deliberate one.
+                    // Online services are opt-in.
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("關閉程式"), [](AB09Walker& Walker) { Walker.RequestProject(TEXT("quit")); }) ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button(TEXT("登出並離開"),[](AB09Walker& Walker) { Walker.RequestProject(TEXT("logout")); }) ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 2) [ Button([](AB09Walker& Walker) { return FString(Walker.IsOffline() ? TEXT("離線模式｜登入帳號") : TEXT("登出並離開")); },
+                        [](AB09Walker& Walker) { Walker.AccountAction(); }) ]
                 ]
             ]
         ]

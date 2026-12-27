@@ -9,6 +9,8 @@ class FHomeformAuth : public TSharedFromThis<FHomeformAuth>
 public:
     ~FHomeformAuth();
     void Start();
+    bool bOffline = false;
+    void WorkOffline();
     void ShowPrompt() { Message = TEXT("請使用已獲授權的 Google 帳戶登入。"); }
     void Tick();
     void Logout();

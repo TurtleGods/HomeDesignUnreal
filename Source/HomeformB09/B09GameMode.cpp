@@ -62,15 +62,27 @@ void AB09Walker::BeginPlay()
     FHomeformUpdates::AcknowledgeStartup();
     Auth = MakeShared<FHomeformAuth>();
     LoginScreen = Auth->Screen();
-    SetLoginVisible(true);
 #if WITH_EDITOR
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformLoginSmoke")))
     {
-        // Verify the locked screen without touching the operator's saved credential.
+        SetLoginVisible(true);
         Auth->ShowPrompt();
         return;
     }
 #endif
+    Auth->WorkOffline();
+}
+
+bool AB09Walker::IsOffline() const
+{
+    return Auth && Auth->bOffline;
+}
+
+void AB09Walker::AccountAction()
+{
+    if (!Auth || !Auth->Ready) return;
+    if (!IsOffline()) { RequestProject(TEXT("logout")); return; }
+    Auth->Ready = false;
     Auth->Start();
 }
 

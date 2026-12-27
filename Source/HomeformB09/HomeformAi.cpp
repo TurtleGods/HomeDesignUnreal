@@ -275,6 +275,7 @@ void AB09Walker::ToggleAi()
 
 void AB09Walker::OpenAi()
 {
+    if (IsOffline()) { AccountAction(); return; }
     if (!Auth || !Auth->CanSync()) { Notice = TEXT("登入後才能使用 AI 設計助理。"); return; }
     if (AiOwner != Auth->Account() || AiChat.IsEmpty())
     {

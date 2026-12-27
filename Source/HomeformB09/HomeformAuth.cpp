@@ -183,6 +183,19 @@ void FHomeformAuth::Fail(FString Text)
     CloseListener();
 }
 
+void FHomeformAuth::WorkOffline()
+{
+    if (Pending || Exiting) return;
+    CloseListener();
+    LockUntil = 0;
+    Lock.Reset();
+    Access.Reset();
+    Refresh.Reset();
+    // Keep the account pinned for an open design after a failed renewal.
+    bOffline = true;
+    Ready = true;
+}
+
 void FHomeformAuth::Start()
 {
     Refresh = ReadCredential();
@@ -236,7 +249,7 @@ void FHomeformAuth::OpenBrowser(const FString& Client)
     if (!Error.IsEmpty()) Fail(TEXT("無法開啟預設瀏覽器。"));
 }
 
-bool FHomeformAuth::CanSync() const { return Ready && !LocalAuth() && !Subject.IsEmpty(); }
+bool FHomeformAuth::CanSync() const { return Ready && !bOffline && !LocalAuth() && !Subject.IsEmpty(); }
 
 void FHomeformAuth::WithAccess(bool bRenew, TFunction<void(FString)> Callback)
 {
@@ -373,6 +386,7 @@ void FHomeformAuth::Finish(int Status, const FString& Payload)
         return Fail(TEXT("服務未回傳 Homeform 登入憑證。"));
     if (!Subject.IsEmpty() && Owner != Subject)
         return Fail(TEXT("請使用原帳號重新登入，以繼續編輯目前的設計。"));
+    bOffline = false;
     Subject = Owner;
     Refresh = Value;
     if (!SaveCredential(Value, Subject)) Warning = TEXT("登入成功，但無法儲存自動登入憑證。");
@@ -422,6 +436,13 @@ TSharedRef<SWidget> FHomeformAuth::Screen()
                 + SVerticalBox::Slot().AutoHeight().Padding(0,16,0,24)
                 [ SNew(STextBlock).AutoWrapText(true).Justification(ETextJustify::Center).Text_Lambda([Self]{return FText::FromString(Self->Message);}) ]
                 + SVerticalBox::Slot().AutoHeight()
+                [
+                    SNew(SButton).HAlign(HAlign_Center).ContentPadding(14)
+                    .IsEnabled_Lambda([Self]{return !Self->Pending && !Self->Exiting;})
+                    .Text(FText::FromString(TEXT("繼續離線使用（僅存本機）")))
+                    .OnClicked_Lambda([Self]{ Self->WorkOffline(); return FReply::Handled(); })
+                ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0,10,0,0)
                 [
                     SNew(SButton).HAlign(HAlign_Center).ContentPadding(14)
                     .IsEnabled_Lambda([Self]{return !Self->Pending && !Self->Exiting;})

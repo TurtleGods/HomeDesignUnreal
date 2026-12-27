@@ -112,6 +112,7 @@ void AB09Walker::UploadCloud(bool bNew)
 
 void AB09Walker::ListCloud(bool bMore)
 {
+    if (IsOffline()) { AccountAction(); return; }
     if (bCloudBusy || !World || !Auth || !Auth->CanSync()) return;
     bCloudMenu = true;
     if (!bMore) { CloudRows.Reset(); CloudCursor.Reset(); ++CloudRevision; }

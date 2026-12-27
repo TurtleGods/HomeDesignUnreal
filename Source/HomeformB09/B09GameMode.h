@@ -209,6 +209,8 @@ public:
     int32 CloudRevision = 0;
     TArray<TPair<FString,FString>> CloudRows;
     FString CloudCursor, CloudMessage;
+    bool IsOffline() const;
+    void AccountAction();
     void ListCloud(bool bMore = false);
     void OpenCloud(FString Id);
     // The design assistant: what was said (the user's lines are true), and the room last proposed, as the server sent it.
