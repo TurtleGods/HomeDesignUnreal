@@ -1,0 +1,128 @@
+diff --git a/src/HomeDesignApi/Ai/AiRoutes.cs b/src/HomeDesignApi/Ai/AiRoutes.cs
+index d172acb..94e37d0 100644
+--- a/src/HomeDesignApi/Ai/AiRoutes.cs
++++ b/src/HomeDesignApi/Ai/AiRoutes.cs
+@@ -6,7 +6,7 @@ namespace HomeDesignApi.Ai;
+ 
+ internal static class AiRoutes
+ {
+-    public record RoomRequest(Guid RequestId, string? Prompt, JsonElement? Previous);
++    public record RoomRequest(Guid RequestId, string? Prompt, JsonElement? Previous, string[]? Images = null);
+ 
+     private static Guid Owner(ClaimsPrincipal user) => Guid.Parse(user.FindFirst("sub")!.Value);
+     private static decimal Usd(long micro) => micro / 1_000_000m;
+@@ -31,12 +31,22 @@ internal static class AiRoutes
+             });
+         });
+         group.MapPost("/rooms", Room);
++        group.MapPost("/rooms-with-images", Room);
+     }
+ 
+     private static async Task<IResult> Room(RoomRequest body, HttpContext ctx, AiOptions options, IAiEntitlements entitlements,
+         AiLedger ledger, IDesignAssistant assistant, TimeProvider clock, ILoggerFactory logs, CancellationToken ct)
+     {
+         if (!options.Enabled) return Refuse(503, "disabled", "AI is not enabled on this server.");
++        var images = body.Images ?? [];
++        if (images.Length > 4 || (images.Length > 0) != ctx.Request.Path.Value!.EndsWith("/rooms-with-images", StringComparison.OrdinalIgnoreCase))
++            return Refuse(400, "images", "Expected one to four JPEG images on the image route.");
++        foreach (var image in images)
++        {
++            if (image is null || image.Length > 1400000 || !image.StartsWith("/9j/", StringComparison.Ordinal)
++                || !Convert.TryFromBase64String(image, new byte[image.Length], out _))
++                return Refuse(400, "image", "Invalid JPEG attachment.");
++        }
+         var prompt = body.Prompt?.Trim() ?? "";
+         if (body.RequestId == Guid.Empty || prompt.Length == 0 || prompt.Length > options.MaxPromptChars)
+             return Refuse(400, "invalid", "A request ID and a description within the length limit are required.");
+@@ -53,14 +63,14 @@ internal static class AiRoutes
+             case Access.Unavailable: return Refuse(503, "auth_unavailable", "Access could not be confirmed.");
+         }
+         var month = ledger.Month();
+-        switch (await ledger.ReserveAsync(month, user, body.RequestId, options.Estimate(prompt.Length + (previous?.Length ?? 0)), ct))
++        switch (await ledger.ReserveAsync(month, user, body.RequestId, options.Estimate(images.Length * 2000 + prompt.Length + (previous?.Length ?? 0)), ct))
+         {
+             case Reserve.Duplicate: return Refuse(409, "duplicate", "This request was already processed.");
+             case Reserve.UserLimit: return Refuse(402, "quota", "This month's AI allowance is used up.");
+             case Reserve.ServiceLimit: return Refuse(503, "budget", "The service's AI budget for this month is used up.");
+         }
+         DesignProposal proposal;
+-        try { proposal = await assistant.ProposeRoomAsync(prompt, previous, ct); }
++        try { proposal = await assistant.ProposeRoomAsync(prompt, previous, ct, images); }
+         catch
+         {
+             // The caller went away or the provider threw: nothing was delivered, so nothing is owed.
+diff --git a/src/HomeDesignApi/Ai/DesignAssistant.cs b/src/HomeDesignApi/Ai/DesignAssistant.cs
+index 86b98a4..fb38f43 100644
+--- a/src/HomeDesignApi/Ai/DesignAssistant.cs
++++ b/src/HomeDesignApi/Ai/DesignAssistant.cs
+@@ -40,5 +40,5 @@ public record DesignProposal(ProposalStatus Status, string? Json, int InputToken
+ public interface IDesignAssistant
+ {
+     // previous is a room this service returned earlier, to be changed rather than replaced.
+-    Task<DesignProposal> ProposeRoomAsync(string prompt, string? previous, CancellationToken ct);
++    Task<DesignProposal> ProposeRoomAsync(string prompt, string? previous, CancellationToken ct, string[]? images = null);
+ }
+diff --git a/src/HomeDesignApi/Ai/OpenAi.cs b/src/HomeDesignApi/Ai/OpenAi.cs
+index 492aec0..4ad6e38 100644
+--- a/src/HomeDesignApi/Ai/OpenAi.cs
++++ b/src/HomeDesignApi/Ai/OpenAi.cs
+@@ -79,7 +79,7 @@ internal sealed class OpenAiAssistant(HttpClient http, AiOptions options, ILogge
+         }
+         """)!;
+ 
+-    public async Task<DesignProposal> ProposeRoomAsync(string prompt, string? previous, CancellationToken ct)
++    public async Task<DesignProposal> ProposeRoomAsync(string prompt, string? previous, CancellationToken ct, string[]? images = null)
+     {
+         var body = new JsonObject
+         {
+@@ -91,6 +91,13 @@ internal sealed class OpenAiAssistant(HttpClient http, AiOptions options, ILogge
+             ["text"] = new JsonObject { ["format"] = new JsonObject
+                 { ["type"] = "json_schema", ["name"] = "room", ["strict"] = true, ["schema"] = Schema.DeepClone() } }
+         };
++        if (images is { Length: > 0 })
++        {
++            var content = new JsonArray(new JsonObject { ["type"] = "input_text", ["text"] = body["input"]!.GetValue<string>() });
++            foreach (var image in images)
++                content.Add(new JsonObject { ["type"] = "input_image", ["image_url"] = "data:image/jpeg;base64," + image, ["detail"] = "low" });
++            body["input"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = content });
++        }
+         if (options.ReasoningEffort.Length > 0) body["reasoning"] = new JsonObject { ["effort"] = options.ReasoningEffort };
+         using var request = new HttpRequestMessage(HttpMethod.Post, options.Endpoint) { Content = JsonContent.Create(body) };
+         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
+diff --git a/tests/AiTests.cs b/tests/AiTests.cs
+index 8036427..1cb709f 100644
+--- a/tests/AiTests.cs
++++ b/tests/AiTests.cs
+@@ -97,6 +97,14 @@ public class AiTests : IDisposable
+         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/ai/rooms", new { requestId = Guid.NewGuid(), prompt = "x", previous = new { widthCm = 1 } })).StatusCode);
+         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/ai/rooms", new { requestId = Guid.NewGuid(), prompt = "x", previous = "text" })).StatusCode);
+         Assert.Equal(2, assistant.Calls);
++        const string route = "/api/ai/rooms-with-images";
++        foreach (var images in new[] { Array.Empty<string>(), new[] { "bad" }, Enumerable.Repeat("/9j/", 5).ToArray() })
++            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route,
++                new { requestId = Guid.NewGuid(), prompt = "x", images })).StatusCode);
++        Assert.Equal(2, assistant.Calls);
++        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(route,
++            new { requestId = Guid.NewGuid(), prompt = "x", images = new[] { "/9j/2Q==" } })).StatusCode);
++        Assert.Equal(3, assistant.Calls);
+     }
+ 
+     [Fact]
+@@ -178,6 +186,8 @@ public class AiTests : IDisposable
+         Assert.Equal("Current room:\n" + Room + "\n\nRequested change:\n加一張床", JsonDocument.Parse(handler.Sent!).RootElement.GetProperty("input").GetString());
+ 
+         handler.Reply = (HttpStatusCode.OK, """{"status":"completed","output":[{"type":"message","content":[{"type":"refusal","refusal":"no"}]}],"usage":{"input_tokens":9,"output_tokens":1}}""");
++        await open.ProposeRoomAsync("圖片", null, default, ["YWJj"]);
++        Assert.Contains("input_image", handler.Sent!);
+         var refused = await open.ProposeRoomAsync("x", null, default);
+         Assert.Equal((ProposalStatus.Refused, "no", 9), (refused.Status, refused.Detail, refused.InputTokens));
+         handler.Reply = (HttpStatusCode.OK, """{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[],"usage":{"input_tokens":9,"output_tokens":1000}}""");
+@@ -247,7 +257,7 @@ public class AiTests : IDisposable
+         private int calls;
+         public int Calls => calls;
+         public string? Previous;
+-        public async Task<DesignProposal> ProposeRoomAsync(string prompt, string? previous, CancellationToken ct)
++        public async Task<DesignProposal> ProposeRoomAsync(string prompt, string? previous, CancellationToken ct, string[]? images = null)
+         {
+             Previous = previous;
+             Interlocked.Increment(ref calls);
