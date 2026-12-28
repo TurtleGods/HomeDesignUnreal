@@ -3,6 +3,7 @@
 // catalogue properties the application reads. Nothing here is taken on trust: a seat the AI
 // declares where there is no seat is a problem, as a wrong size is.
 import {run,check} from './modeler.mjs';
+import {crossings,shapeBrief,shapeProblems,measureBrief,measureProblems} from './shapes.mjs';
 
 export const Functions={
   sit:{label:'可以坐',task:`People sit on it. Call seatAt({kind:'chair'|'sofa'|'bed',height,back,front,width,tilt}): height of the seat's surface at its middle, z of the seat's rear edge where the back begins, z of its front edge, usable width between the arms, and the backward tilt of the seat in degrees (0 when level). For a bed give the last 450 mm at its foot end.`},
@@ -46,20 +47,9 @@ ${suggest(name).length?'# 依名稱推測可能需要：'+suggest(name).map(f=>F
 `;
 
 // The part of the request that tells the AI what the object must do.
-export const brief=need=>need.length?`\nIt must work in the application, not only look right. Required functions, each of which is checked:\n${need.map(f=>`- ${f}: ${Functions[f].task}`).join('\n')}`
-  :'\nIt needs no function: build it closed and still.';
+export const brief=(need,form={})=>shapeBrief(form)+measureBrief(form,need)+(need.length?`\nIt must work in the application, not only look right. Required functions, each of which is checked:\n${need.map(f=>`- ${f}: ${Functions[f].task}`).join('\n')}`
+  :'\nIt needs no function: build it closed and still.');
 
-// Where the vertical line through x, z crosses the model, from the top down. Metres.
-function crossings(meshes,x,z){
-  const out=[];
-  for(const m of meshes)for(let i=0;i<m.ind.length;i+=3){
-    const [a,b,c]=[m.pos[m.ind[i]],m.pos[m.ind[i+1]],m.pos[m.ind[i+2]]],d=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
-    if(Math.abs(d)<1e-12)continue;
-    const v=((z-a[2])*(c[0]-a[0])-(x-a[0])*(c[2]-a[2]))/d,w=((b[2]-a[2])*(x-a[0])-(b[0]-a[0])*(z-a[2]))/d;
-    if(v>=0&&w>=0&&v+w<=1)out.push({y:a[1]+v*(b[1]-a[1])+w*(c[1]-a[1]),up:d>0});
-  }
-  return out.sort((p,q)=>q.y-p.y);
-}
 const area=(a,b,c)=>{const u=b.map((x,k)=>x-a[k]),v=c.map((x,k)=>x-a[k]);return [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]].map(x=>x/2);};
 function levelArea(meshes,y){
   let sum=0;
@@ -157,7 +147,8 @@ function judge(need,raw,checked,others){
 }
 
 // Runs a script in every state it needs and checks all of it. The first result is the closed object.
-export async function construct(script,size,need=[]){
+// form adds the outline seen from above and sizes the user measured, such as the height of the seat.
+export async function construct(script,size,need=[],form={}){
   valid(need);
   const raw=await run(script),checked=check(raw,size),others=[];
   const all={raw,checked,problems:[...checked.problems],notes:checked.notes,others,properties:{type:'object',can_sit:false}};
@@ -171,7 +162,7 @@ export async function construct(script,size,need=[]){
     others.push({state,raw:r,checked:c});
   }
   const result=judge(need,raw,checked,others);
-  all.problems.push(...result.problems);all.properties=result.properties;
+  all.problems.push(...result.problems,...shapeProblems(form,checked),...measureProblems(form,need,raw,checked));all.properties=result.properties;
   return all;
 }
 

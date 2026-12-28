@@ -10,6 +10,7 @@ param(
     [ValidateSet('Development', 'Shipping')][string]$Configuration = 'Shipping',
     [string]$ArchiveDirectory = '',
     [switch]$SkipZip,
+    [string]$Node = '',
     [switch]$IterativeCook = $true
 )
 $ErrorActionPreference = 'Stop'
@@ -20,6 +21,11 @@ if (!$EngineRoot) {
     if (!$EngineRoot) { throw 'Unreal Engine 5.9 not found. Pass -EngineRoot with your installation path.' }
 }
 $project = Join-Path $root 'HomeformB09.uproject'
+# The application builds furniture with Scripts\AiLab, which runs in its own copy of Node.js 22 or later.
+if (!$Node) { $Node = (Get-Command node.exe -ErrorAction SilentlyContinue).Source }
+if (!$Node -or [int]((& $Node -v) -replace '^v(\d+).*', '$1') -lt 22) { throw 'Node.js 22 or later not found. Pass -Node with the path of node.exe.' }
+$lab = Join-Path $PSScriptRoot 'AiLab'
+if (!(Test-Path -LiteralPath (Join-Path $lab 'node_modules\@img\sharp-win32-x64'))) { throw 'Run npm ci in Scripts\AiLab first.' }
 $archive = if ($ArchiveDirectory) { [IO.Path]::GetFullPath((Join-Path $root $ArchiveDirectory)) } else { Join-Path $root 'Saved\Packaged' }
 $bundled = Join-Path $root 'Content\Homeform\Packs'
 # No pack travels with the application. Each one is a release of its own that
@@ -39,6 +45,24 @@ if ($IterativeCook) {
 if ($LASTEXITCODE -ne 0) { throw 'Packaging failed. See the UAT log above.' }
 $windows = Join-Path $archive 'Windows'
 if (!(Test-Path -LiteralPath (Join-Path $windows 'HomeformB09.exe'))) { throw "Packaged application not found in $windows." }
+
+$maker = Join-Path $windows 'HomeformB09\Content\Homeform\Maker'
+New-Item -ItemType Directory -Force -Path "$maker\AiLab", "$maker\AssetBuilders" | Out-Null
+Copy-Item -LiteralPath $Node -Destination "$maker\node.exe"
+Copy-Item -LiteralPath (Join-Path $lab 'NODE-LICENSE') -Destination $maker
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'AssetBuilders\furniture_assets.mjs') -Destination "$maker\AssetBuilders"
+foreach ($name in @('make.mjs', 'agent.mjs', 'ai.mjs', 'modeler.mjs', 'functions.mjs', 'shapes.mjs', 'library.mjs', 'surfaces.mjs', 'kit.js', 'package.json', 'examples')) {
+    Copy-Item -LiteralPath (Join-Path $lab $name) -Destination "$maker\AiLab" -Recurse
+}
+# Only what runs on Windows: robocopy because the paths are long.
+& robocopy (Join-Path $lab 'node_modules') "$maker\AiLab\node_modules" /E /XD sharp-wasm32 '@emnapi' /NFL /NDL /NJH /NJS /NP | Out-Null
+if ($LASTEXITCODE -ge 8) { throw 'Copying the furniture builder failed.' }
+$global:LASTEXITCODE = 0
+if ($Configuration -eq 'Development') { Copy-Item -LiteralPath (Join-Path $lab 'make-stand-in.mjs') -Destination "$maker\AiLab" }
+# It must start from where it was put, without anything from this repository.
+Push-Location "$maker\AiLab"
+try { & "$maker\node.exe" --input-type=module -e "for(const f of ['make','agent','ai','modeler','functions'])await import('./'+f+'.mjs')" } finally { Pop-Location }
+if ($LASTEXITCODE -ne 0) { throw 'The packaged furniture builder does not start.' }
 if ($SkipZip) { Write-Output "Packaged: $windows"; return }
 
 $release = Join-Path $root 'Saved\Release'

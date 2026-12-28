@@ -25,6 +25,8 @@
 #include "HomeformPanel.h"
 #include "HomeformAuth.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Engine/GameViewportClient.h"
+#include "Widgets/SViewport.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -545,7 +547,13 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             AiOwner = Auth->Account(); AiFolder = Dir;
             SelectChat({});
             break;
-        case 1: bAiMenu = true; break;
+        case 1:
+        {
+            const auto Screen = GetWorld()->GetGameViewport()->GetGameViewportWidget();
+            Check(Screen && Screen->HasKeyboardFocus(), TEXT("switching the view leaves the keyboard with the view, so Tab switches again"));
+            bAiMenu = true;
+            break;
+        }
         case 2:
             Check(Typing(), TEXT("opening the assistant puts the cursor in its input"));
             ToggleAi();
@@ -570,6 +578,105 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             return;
         }
         PendingCapture = FString::Printf(TEXT("ai-%d"), DesignStep++);
+        CaptureIn = .8f;
+        return;
+    }
+    // -HomeformMakeSmoke -HomeformMakePhoto=<image> -HomeformMakeScript=<make-stand-in.mjs> -HomeformPackRoot=<scratch folder>:
+    // furniture from the form to the room, a change, a cancel and a delete, with recorded answers instead of the AI.
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformMakeSmoke")))
+    {
+        using D = FHomeformDocument;
+        static FString Placed;
+        const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/Make"));
+        DesignElapsed += DeltaSeconds;
+        // The steps after a start wait for the run to end.
+        const bool bWait = (DesignStep == 4 || DesignStep == 8) && Maker.Busy();
+        if (bWait && DesignElapsed > 90) { Check(false, TEXT("the run ends")); Maker.Cancel(); }
+        static bool bShown = false;
+        if (bWait && !bShown && !Maker.Run.Preview.IsEmpty()) { bShown = true; PendingCapture = TEXT("make-progress"); CaptureIn = .3f; }
+        if (DesignElapsed < 1.6f || bWait) return;
+        DesignElapsed = 0;
+        switch (DesignStep)
+        {
+        case 0:
+        {
+            FString Photo, Tool, Packs;
+            Check(FParse::Value(FCommandLine::Get(), TEXT("HomeformMakePhoto="), Photo) && FParse::Value(FCommandLine::Get(), TEXT("HomeformMakeScript="), Tool)
+                && FParse::Value(FCommandLine::Get(), TEXT("HomeformPackRoot="), Packs), TEXT("the check has its photo, its recorded answers and a scratch folder"));
+            // Never without them: it would spend money, or touch the user's own furniture.
+            if (DesignFailures) { FPlatformMisc::RequestExitWithStatus(false, 1); return; }
+            IFileManager::Get().DeleteDirectory(*Dir, false, true);
+            RunProject(TEXT("new:empty"));
+            ShowOrbit();
+            AiOwner = Auth->Account(); AiFolder = Dir;
+            Maker.Open(Dir); ShowMake(true); bAiMenu = true;
+            Check(!Maker.Missing().IsEmpty() && !MakeFurniture({}), TEXT("an empty form cannot be started"));
+            AttachFiles({Photo});
+            Check(Maker.Photos.Num() == 1 && MakeStatus.IsEmpty(), TEXT("a photo joins the form"));
+            break;
+        }
+        case 1:
+            Maker.Name = TEXT("木紋圓桌"); Maker.Shape = TEXT("l");
+            Maker.Sizes = {{TEXT("w"), TEXT("90")}, {TEXT("h"), TEXT("74")}, {TEXT("d"), TEXT("90")}, {TEXT("main"), TEXT("95")}};
+            Maker.Toggle(TEXT("sit")); Maker.Toggle(TEXT("open")); Maker.Toggle(TEXT("left"));
+            Check(!Maker.Functions.Contains(TEXT("open")) && Maker.Functions.Contains(TEXT("left")), TEXT("opening out and to a side exclude each other"));
+            Check(Maker.Missing().Contains(TEXT("主體深度")), TEXT("the main part must be less deep than the whole"));
+            break;
+        case 2:
+            Maker.Shape = TEXT("round"); Maker.Toggle(TEXT("sit")); Maker.Toggle(TEXT("left")); Maker.Toggle(TEXT("support"));
+            Check(Maker.Fields().Num() == 2 && Maker.Missing().IsEmpty(), TEXT("a round table needs a diameter and a height"));
+            break;
+        case 3: Check(MakeFurniture({}) && Maker.Busy(), TEXT("start building")); break;
+        case 4:
+        {
+            Check(Maker.Run.bOk && Maker.Built == 1 && Maker.Run.Warning.IsEmpty(), *FString::Printf(TEXT("it is built: %s %s"), *Maker.Run.Text, *Maker.Run.Warning));
+            const auto* Entry = World->FindModel(Maker.ModelId());
+            Check(Entry && FMath::IsNearlyEqual(Entry->Size.X, 90, 1) && FMath::IsNearlyEqual(Entry->Size.Y, 90, 1) && FMath::IsNearlyEqual(Entry->Size.Z, 74, 1), TEXT("it is in the catalogue at its size"));
+            break;
+        }
+        case 5:
+            PlaceMade();
+            Check(!bAiMenu && ConfirmPlacementAt(FVector(0, 0, 0)), TEXT("put it in the room"));
+            Placed = SelectedId();
+            PlaceBuiltin(TEXT("chair"), TEXT("椅子")); ConfirmPlacementAt(FVector(90, 0, 0));
+            Select(TEXT(""));
+            Focus = FVector(0, 0, 40); OrbitDistance = 330; OrbitPitch = -22; OrbitYaw = -60;
+            break;
+        case 6: bAiMenu = true; break;
+        case 7: Check(MakeFurniture(TEXT("桌面換成深胡桃木色")), TEXT("ask for a change")); break;
+        case 8:
+        {
+            Check(Maker.Run.bOk && Maker.Built == 2, *FString::Printf(TEXT("the change is made: %s"), *Maker.Run.Text));
+            const auto Item = World->Document.Find(Placed);
+            const auto* Entry = Item ? World->FindModel(D::String(Item, TEXT("ModelId"))) : nullptr;
+            Check(Entry && Entry->Id == Maker.ModelId() && Entry->GlbPath.Contains(TEXT("1.0.2")), TEXT("the one in the room is the new version"));
+            break;
+        }
+        case 9: bAiMenu = false; Focus = FVector(0, 0, 40); OrbitDistance = 330; OrbitPitch = -22; OrbitYaw = -60; break;
+        case 10:
+            bAiMenu = true;
+            Check(MakeFurniture(TEXT("x")), TEXT("start another change"));
+            Maker.Cancel();
+            Check(!Maker.Busy() && Maker.Built == 2 && World->FindModel(Maker.ModelId()), TEXT("cancelling keeps the finished version"));
+            break;
+        case 11:
+        {
+            const FString Id = Maker.Id;
+            Maker.New();
+            Check(Maker.Past.Num() == 1 && Maker.Load(Id) && Maker.Run.bOk && Maker.Name == TEXT("木紋圓桌"), TEXT("it can be opened again"));
+            break;
+        }
+        case 12:
+            DeleteMade();
+            Check(!World->FindModel(TEXT("my-")) && !World->Installed.ContainsByPredicate([](const auto& Entry) { return FHomeformMaker::IsMine(Entry.Pack); }) && Maker.Past.IsEmpty(), TEXT("deleting removes it"));
+            break;
+        default:
+            IFileManager::Get().DeleteDirectory(*Dir, false, true);
+            UE_LOG(LogTemp, Display, TEXT("HOMEFORM_MAKE_COMPLETE failures=%d"), DesignFailures);
+            FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+            return;
+        }
+        PendingCapture = FString::Printf(TEXT("make-%d"), DesignStep++);
         CaptureIn = .8f;
         return;
     }

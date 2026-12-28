@@ -3,6 +3,7 @@
 #include "Async/Future.h"
 #include "Widgets/SCompoundWidget.h"
 #include "HomeformDocument.h"
+#include "HomeformMaker.h"
 
 class AB09Walker;
 class AHomeformWorld;
@@ -50,6 +51,23 @@ private:
     virtual FReply OnPreviewKeyDown(const FGeometry&, const FKeyEvent&) override;
     virtual FReply OnDrop(const FGeometry&, const FDragDropEvent&) override;
     virtual FReply OnDragOver(const FGeometry&, const FDragDropEvent&) override;
+    // Building furniture, in the assistant's window.
+    TSharedRef<SWidget> MakePanel();
+    void RefreshMake(AB09Walker& W);
+    void BuildMakeForm(FHomeformMaker& M);
+    void BuildMakeProgress(FHomeformMaker& M);
+    void BuildMakeResult(FHomeformMaker& M);
+    void BuildMakePast(FHomeformMaker& M);
+    TSharedPtr<struct FSlateDynamicImageBrush> MakePicture(const FString& Path);
+    TSharedRef<SWidget> MakeThumb(const FString& Path, float Width, float Height);
+    TSharedRef<SWidget> MakeChips(const TArray<TPair<FString, FString>>& Options, TFunction<bool(const FString&)> On, TFunction<void(FHomeformMaker&, const FString&)> Press);
+    TSharedRef<SWidget> MakeSizes(const TArray<FMakeField>& Fields);
+    TSharedPtr<SVerticalBox> MakeList;
+    TSharedPtr<class SScrollBox> MakeScroll;
+    TMap<FString, TSharedPtr<struct FSlateDynamicImageBrush>> MakeBrushes;
+    FString MakeShown, MakeFeedback;
+    int32 MakeSeen = -1;
+    bool bMakePast = false, bMakeDelete = false;
     TSharedPtr<SVerticalBox> Catalog;
     TSharedPtr<SVerticalBox> CatalogFilters;
     void BuildPacks(AHomeformWorld& World);

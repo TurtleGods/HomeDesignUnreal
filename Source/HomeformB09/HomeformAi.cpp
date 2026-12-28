@@ -308,6 +308,7 @@ void AB09Walker::OpenAi()
             }
     }
     bAiMenu = true;
+    if (bAiMake) ShowMake(true);
     if (bAiBusy) return;
     AiStatus = TEXT("正在取得本月額度…");
     AiRequest(TEXT("/usage"), {}, [this](int32 Code, FString Data)
@@ -382,6 +383,74 @@ void AB09Walker::AskAi(const FString& Prompt)
         AiStatus.Reset();
         SaveChat();
     });
+}
+
+// ---- Building furniture ----
+
+void AB09Walker::ShowMake(bool bShow)
+{
+    bAiMake = bShow;
+    if (bShow && !Maker.IsOpen()) Maker.Open(FString(FPlatformProcess::UserSettingsDir()) / TEXT("HomeformB09/Make"));
+    MakeStatus.Reset();
+}
+
+bool AB09Walker::MakeFurniture(const FString& Feedback)
+{
+    MakeStatus.Reset();
+    return World && Maker.Start(Feedback, World->Packs.SurfaceRoot());
+}
+
+void AB09Walker::TickMake()
+{
+    // Ctrl+V with the window open adds the picture on the clipboard, wherever the keyboard is. Inside a text box the
+    // window itself sees the key first.
+    if (const auto* PC = Cast<APlayerController>(GetController()); PC && AiShown() && PC->WasInputKeyJustPressed(EKeys::V)
+        && (PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl))) PasteImages();
+    if (!World || !Maker.IsOpen()) return;
+    const bool bWas = Maker.Busy();
+    const bool bBuilt = Maker.Tick();
+    if (bWas && !Maker.Busy() && !(AiShown() && bAiMake)) bAiUnread = true;
+    if (!bBuilt) return;
+    // The piece joins the catalogue at once; one already standing in the room takes on the new model.
+    FHomeformPack Pack; FString Error;
+    if (!World->Packs.Install(Maker.RunFolder(Maker.Built) / TEXT("pack"), Pack, Error)) { MakeStatus = TEXT("無法加入「我的家具」：") + Error; return; }
+    World->RefreshPacks();
+    Changed();
+    Notice = TEXT("「") + Maker.Name + TEXT("」建立完成，已加入「我的家具」。");
+}
+
+void AB09Walker::PlaceMade()
+{
+    if (!World) return;
+    if (!World->FindModel(Maker.ModelId()))
+    {
+        // Removed under "installed packs" since; it is still kept with the photos.
+        FHomeformPack Pack; FString Error;
+        if (!World->Packs.Install(Maker.RunFolder(Maker.Built) / TEXT("pack"), Pack, Error)) { MakeStatus = Error; return; }
+        World->RefreshPacks();
+    }
+    bAiMenu = false;
+    PlaceModel(Maker.ModelId());
+    Notice = TEXT("移動滑鼠選位置，左鍵放下，右鍵取消。");
+}
+
+void AB09Walker::DeleteMade()
+{
+    if (!World || Maker.Busy()) return;
+    FString Error;
+    if (!World->Packs.Remove(Maker.PackId(), Error)) { MakeStatus = Error; return; }
+    Maker.Delete();
+    CancelPlacement();
+    World->RefreshPacks();
+    Changed();
+    Notice = TEXT("已刪除這件家具。");
+}
+
+void AB09Walker::RemoveMakePhoto(const FString& File)
+{
+    if (Maker.Busy() || !Maker.Photos.Remove(File)) return;
+    IFileManager::Get().Delete(*(Maker.Folder() / File));
+    Maker.Save(); ++Maker.Revision;
 }
 
 void AB09Walker::BuildAiRoom()

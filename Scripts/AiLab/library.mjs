@@ -30,7 +30,8 @@ function found(){
   }
   // Of several installed versions of a pack, the newest.
   const latest=new Map();
-  for(const d of folders(path.join(root,'Saved/model-packs/.materials'))){
+  // The application says where it keeps its packs.
+  for(const d of folders(process.env.HOMEFORM_MATERIALS||path.join(root,'Saved/model-packs/.materials'))){
     const [id,version='0']=path.basename(d).split('@');
     if(fs.existsSync(path.join(d,'catalog.json'))&&(!latest.has(id)||newer(version,latest.get(id).version)))latest.set(id,{version,d});
   }

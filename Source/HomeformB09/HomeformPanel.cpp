@@ -484,6 +484,7 @@ void SHomeformPanel::Tick(const FGeometry& Geometry, const double Time, const fl
                 [ Button(TEXT("載入更多"), [](AB09Walker& W) { W.ListCloud(true); }) ];
     }
     if (AiList && AiSeen != Walker->AiRevision) RefreshAi(*Owner.Get());
+    if (MakeList && MakeSeen != Walker->Maker.Revision) RefreshMake(*Owner.Get());
     TickAi(*Owner.Get());
     if (AiDraftDue && FPlatformTime::Seconds() >= AiDraftDue)
     {
@@ -640,7 +641,7 @@ void SHomeformPanel::Rebuild()
         {
             const bool Active = (bRooms ? RoomFilter : KindFilter) == Option;
             Buttons.Add(SNew(SButton).IsFocusable(false)
-                .ButtonColorAndOpacity(Active ? PanelAccent : FLinearColor(.23f,.28f,.32f))
+                .ButtonStyle(&PanelChip()).ButtonColorAndOpacity(Active ? PanelAccent : PanelChipOff)
                 .OnClicked_Lambda([this,Option,bRooms]()
                 {
                     if (bRooms) { RoomFilter=Option; KindFilter.Reset(); }
@@ -655,7 +656,11 @@ void SHomeformPanel::Rebuild()
     };
     FilterHeading(TEXT("區域"));
     Choices({TEXT(""),TEXT("客廳"),TEXT("餐廳"),TEXT("主臥室"),TEXT("書房"),TEXT("廚房"),TEXT("玄關"),TEXT("陽台")},true);
+    // What the user built comes with its own filter, once there is something in it.
+    const FString Mine = TEXT("我的家具");
     TArray<FString> Kinds = {TEXT("")};
+    if (World.Installed.ContainsByPredicate([](const auto& Entry) { return FHomeformMaker::IsMine(Entry.Pack); })) Kinds.Add(Mine);
+    bool bMine = false;
     TArray<const FHomeformCatalogEntry*> Results;
     TArray<TSharedRef<SWidget>> Basic;
     TArray<FString> Terms;
@@ -663,9 +668,10 @@ void SHomeformPanel::Rebuild()
     auto Accept = [&](const FString& Name,const FString& Type,const FString& Id,const TSharedPtr<FJsonObject>& Props=nullptr)
     {
         const auto Group=Classify(Name,Type);
-        if (!RoomFilter.IsEmpty() && !Group.Rooms.Contains(RoomFilter)) return false;
+        if (KindFilter==Mine) { if (!bMine) return false; }
+        else if (!RoomFilter.IsEmpty() && !Group.Rooms.Contains(RoomFilter)) return false;
         Kinds.AddUnique(Group.Kind);
-        if (!KindFilter.IsEmpty() && KindFilter!=Group.Kind) return false;
+        if (!KindFilter.IsEmpty() && KindFilter!=Mine && KindFilter!=Group.Kind) return false;
         FString Search=Name+TEXT(" ")+Group.Kind+TEXT(" ")+Group.Rooms+TEXT(" ")+Id;
         TArray<FString> Tags;
         if (Props && Props->TryGetStringArrayField(TEXT("tags"),Tags)) Search+=TEXT(" ")+FString::Join(Tags,TEXT(" "));
@@ -674,12 +680,13 @@ void SHomeformPanel::Rebuild()
     };
     // An open shape is reached by opening its model, never placed on its own.
     for (const auto& Entry : World.Installed)
-        if (!AHomeformWorld::IsVariant(Entry) && Accept(Entry.Name,FHomeformDocument::String(Entry.Properties,TEXT("type")),Entry.Id,Entry.Properties)) Results.Add(&Entry);
+        if (bMine = FHomeformMaker::IsMine(Entry.Pack); !AHomeformWorld::IsVariant(Entry) && Accept(Entry.Name,FHomeformDocument::String(Entry.Properties,TEXT("type")),Entry.Id,Entry.Properties)) Results.Add(&Entry);
     const FPiece Furniture[] = {
         {TEXT("chair"),TEXT("椅子")},{TEXT("sofa"),TEXT("沙發")},{TEXT("bed"),TEXT("床")},{TEXT("table"),TEXT("桌子")},
         {TEXT("cabinet"),TEXT("廚櫃")},{TEXT("sink"),TEXT("水槽")},{TEXT("cooktop"),TEXT("爐台")},{TEXT("fridge"),TEXT("冰箱")},
         {TEXT("light"),TEXT("吸頂燈")},{TEXT("lightstrip"),TEXT("燈條")}
     };
+    bMine = false;
     for (const auto& Piece : Furniture) if (Accept(Piece.Name,Piece.Kind,Piece.Kind)) Basic.Add(PieceTile(Piece));
     if (!Kinds.Contains(KindFilter)) { KindFilter.Reset(); bStale=true; }
     FilterHeading(TEXT("家具別"));

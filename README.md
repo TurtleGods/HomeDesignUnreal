@@ -49,13 +49,22 @@
 | Q / E | 旋轉 15° |
 | Delete、Ctrl+D | 刪除、複製 |
 | Ctrl+Z / Ctrl+Y | 復原／重做 |
-| I、右下角的鴿子圓球 | 開啟／收起 AI 助理，Esc 也可收起。圓球發光表示 AI 正在設計，亮點表示有新回覆。攝影模式不顯示 |
+| I、右下角的鴿子圓球 | 開啟／收起 AI 助理（規劃房間、建立家具），Esc 也可收起。圓球發光表示 AI 正在設計或建立家具，亮點表示有新回覆。攝影模式不顯示 |
 | K、U | 鎖定選取物件、凍結／解除結構 |
 | F、M、N | 選取燈具開關（選到冰箱、窗簾時是開關它）、燈具總開關、日光／夜間 |
 | B | 漫遊照明：一般補光／僅燈光 |
 | G | 畫質：標準／高畫質（Lumen 全域光與反射），會記住 |
 
 結構預設凍結；凍結時點擊會穿過牆與地板選到後面的家具，要選結構請用左側「物件」分頁。
+
+### 建立家具
+
+在 AI 助理的視窗切到「建立家具」：加入 1 到 4 張照片，選從上方看的外形，填尺寸（圓形只要直徑和高）、勾選需要的功能，按「開始建立」。AI 看照片寫出做法，模型與材質在這台電腦上計算，完成後可對照照片，「放進房間」或寫下要修改的地方。
+
+- 需要自己的 OpenAI API key：把 key 單獨放在一行，存成 `%USERPROFILE%\.homeform\openai-key.txt`。照片、尺寸和說明會傳給 OpenAI，費用由這把 key 的帳戶支付；每次建立或修改最多 US$0.10，畫面會顯示實際花費。
+- 完成的家具在目錄「家具別」的「我的家具」。修改後，房間裡已放的同一件會一起更新。
+- 照片、填寫的內容和每一版模型存在 `%LOCALAPPDATA%\HomeformB09\Make`，只在這台電腦，不會同步到雲端。
+- 尺寸、外形（圓、橢圓、L 形）與功能會自動檢查；沒有通過的項目會列在成品下方。外觀像不像照片仍要自己看。
 
 ### 左側三個分頁
 
@@ -249,6 +258,9 @@ $editor = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor
 
 # AI 助理的圓球與視窗（不送出請求）：完成標記 HOMEFORM_AI_COMPLETE failures=0，截圖在 Saved\Screenshots
 & $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1600 -ResY=900 -HomeformDesignSmoke -HomeformAiSmoke -unattended
+
+# 建立家具（用錄好的回答代替 AI，不送出請求、不花錢）：完成標記 HOMEFORM_MAKE_COMPLETE failures=0，截圖在 Saved\Screenshots
+& $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1600 -ResY=900 -HomeformDesignSmoke -HomeformMakeSmoke "-HomeformMakePhoto=<任一張照片>" "-HomeformMakeScript=$PWD\Scripts\AiLab\make-stand-in.mjs" "-HomeformPackRoot=$PWD\Saved\Tests\MakePacks" -unattended
 
 # 資料層與更新邏輯的單元測試
 & $editor "$PWD\HomeformB09.uproject" '-ExecCmds=Automation RunTests Homeform.Document; Quit' -nullrhi -unattended

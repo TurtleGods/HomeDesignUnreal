@@ -180,6 +180,7 @@ void AB09Walker::EndPlay(const EEndPlayReason::Type Reason)
     if (LoginScreen && GEngine && GEngine->GameViewport)
         GEngine->GameViewport->RemoveViewportWidgetContent(LoginScreen.ToSharedRef());
     LoginScreen.Reset();
+    Maker.Stop();
     Auth.Reset();
     if (bPhoto) TogglePhoto();
     if (Panel.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Panel.ToSharedRef());
@@ -221,6 +222,7 @@ void AB09Walker::Tick(float DeltaSeconds)
         else Panel->SetVisibility(EVisibility::Visible);
     }
     TickStart();
+    TickMake();
     if (!Auth->Warning.IsEmpty())
     {
         Notice = Auth->Warning;

@@ -33,13 +33,14 @@ FReply SHomeformPanel::OnDragOver(const FGeometry&,const FDragDropEvent& Event)
 {
     auto Op=Event.GetOperationAs<FExternalDragOperation>();
     auto* W=Owner.Get();
-    return W && W->AiShown() && !bAiHistory && Op && Op->HasFiles() ? FReply::Handled() : FReply::Unhandled();
+    return W && W->AiShown() && (W->bAiMake || !bAiHistory) && Op && Op->HasFiles() ? FReply::Handled() : FReply::Unhandled();
 }
 
 FReply SHomeformPanel::OnDrop(const FGeometry& G,const FDragDropEvent& Event)
 {
     if (!OnDragOver(G,Event).IsEventHandled()) return FReply::Unhandled();
     Owner->AttachFiles(Event.GetOperationAs<FExternalDragOperation>()->GetFiles());
+    if (Owner->bAiMake) return FReply::Handled();
     return FReply::Handled().SetUserFocus(AiInput.ToSharedRef());
 }
 
@@ -49,6 +50,7 @@ FReply SHomeformPanel::OnPreviewKeyDown(const FGeometry&,const FKeyEvent& Key)
     if (!W || !W->AiShown()) return FReply::Unhandled();
     if (Key.GetKey()==EKeys::Escape && !AiZoomed.IsEmpty()) { AiZoomed.Reset(); return FReply::Handled(); }
     if (Key.GetKey()==EKeys::Escape && AiHost && AiHost->HasFocusedDescendants()) { W->bAiMenu=false; return FReply::Handled(); }
+    if (W->bAiMake) return Key.IsControlDown() && Key.GetKey()==EKeys::V && W->PasteImages() ? FReply::Handled() : FReply::Unhandled();
     if (bAiHistory || !AiZoomed.IsEmpty() || !AiInput || !(AiInput->HasKeyboardFocus() || AiInput->HasFocusedDescendants())) return FReply::Unhandled();
     if (Key.IsControlDown() && Key.GetKey()==EKeys::V && W->PasteImages()) return FReply::Handled();
     if (Key.IsControlDown() && Key.GetKey()==EKeys::Enter) { SendAi(); return FReply::Handled(); }
@@ -197,7 +199,7 @@ void SHomeformPanel::TickAi(AB09Walker& W)
     else if (bAiFocus)
     {
         bAiFocus=false;
-        FSlateApplication::Get().SetKeyboardFocus(AiInput,EFocusCause::SetDirectly);
+        if (!W.bAiMake) FSlateApplication::Get().SetKeyboardFocus(AiInput,EFocusCause::SetDirectly);
     }
 }
 
@@ -219,7 +221,7 @@ TSharedRef<SWidget> SHomeformPanel::AiOrb()
             + SOverlay::Slot()
             [
                 SNew(SImage).Image(&Halo)
-                .Visibility_Lambda([this](){return Owner.IsValid() && Owner->bAiBusy?EVisibility::HitTestInvisible:EVisibility::Collapsed;})
+                .Visibility_Lambda([this](){return Owner.IsValid() && (Owner->bAiBusy || Owner->Maker.Busy())?EVisibility::HitTestInvisible:EVisibility::Collapsed;})
                 .ColorAndOpacity_Lambda([](){return FSlateColor(Lavender.CopyWithNewOpacity(.65f+.25f*FMath::Sin(FPlatformTime::Seconds()*4)));})
             ]
             + SOverlay::Slot().Padding(6)
@@ -227,7 +229,7 @@ TSharedRef<SWidget> SHomeformPanel::AiOrb()
                 SNew(SButton).ButtonStyle(&Style).IsFocusable(false).ContentPadding(0).HAlign(HAlign_Center).VAlign(VAlign_Center)
                 .ToolTipText_Lambda([this](){
                     const auto* W=Owner.Get();
-                    return FText::FromString(!W?TEXT(""):W->bAiMenu?TEXT("收起 AI 助理 (Esc)"):W->bAiBusy?TEXT("AI 正在設計… (I)")
+                    return FText::FromString(!W?TEXT(""):W->bAiMenu?TEXT("收起 AI 助理 (Esc)"):W->Maker.Busy()?TEXT("AI 正在建立家具… (I)"):W->bAiBusy?TEXT("AI 正在設計… (I)")
                         :W->bAiUnread?TEXT("AI 有新回覆 (I)"):TEXT("AI 助理 (I)"));
                 })
                 .OnClicked_Lambda([this](){if (Owner.IsValid()) Owner->ToggleAi();return FReply::Handled();})
@@ -285,7 +287,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                     + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(10,0)[Note(TEXT("Ctrl + Enter 送出"))]
                     + SHorizontalBox::Slot().AutoWidth()
                     [
-                        SNew(SButton).ContentPadding(FMargin(14,5)).ButtonColorAndOpacity(Lavender)
+                        SNew(SButton).ContentPadding(FMargin(14,5)).ButtonStyle(&PanelChip()).ButtonColorAndOpacity(Lavender)
                         .IsEnabled_Lambda([this](){return Owner.IsValid() && !Owner->bAiBusy && (!Owner->AiAttachments.IsEmpty() || !Owner->AiDraft.TrimStartAndEnd().IsEmpty());})
                         .OnClicked_Lambda([this](){SendAi();return FReply::Handled();})
                         [SNew(STextBlock).Font(PanelFont(11)).ColorAndOpacity(FLinearColor::Black).Text(FText::FromString(TEXT("送出 ↑")))]
@@ -322,6 +324,19 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
             })]
         ];
 
+    const auto ForRooms=[this](){return Owner.IsValid() && !Owner->bAiMake?EVisibility::SelfHitTestInvisible:EVisibility::Collapsed;};
+    auto Mode=[this](const TCHAR* Label,bool bMake) -> TSharedRef<SWidget>
+    {
+        return SNew(SButton).IsFocusable(false).HAlign(HAlign_Center).ContentPadding(FMargin(6,5)).ButtonStyle(&PanelChip())
+            .ButtonColorAndOpacity_Lambda([this,bMake](){return Owner.IsValid() && Owner->bAiMake==bMake?Lavender:PanelChipOff;})
+            .OnClicked_Lambda([this,bMake](){
+                AiZoomed.Reset();
+                if (Owner.IsValid()) Owner->ShowMake(bMake);
+                return FReply::Handled();
+            })
+            [SNew(STextBlock).Font(PanelFont(12)).Text(FText::FromString(Label))
+                .ColorAndOpacity_Lambda([this,bMake](){return FSlateColor(Owner.IsValid() && Owner->bAiMake==bMake?FLinearColor::Black:PanelInk);})];
+    };
     return SAssignNew(AiHost,SBox).WidthOverride(420)
         .HeightOverride_Lambda([this](){return FOptionalSize(FMath::Clamp(GetCachedGeometry().GetLocalSize().Y-190,300.,760.));})
         .Visibility_Lambda([this](){return Owner.IsValid() && Owner->AiShown()?EVisibility::Visible:EVisibility::Collapsed;})
@@ -339,20 +354,28 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                         + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
                         [SNew(STextBlock).Font(PanelFont(14)).ColorAndOpacity(Lavender).Text(FText::FromString(TEXT("Homeform AI")))]
                         + SHorizontalBox::Slot().AutoWidth().Padding(2,0)
-                        [Button(TEXT("＋ 新對話"),[this](AB09Walker& W){ if (!W.bAiBusy) { W.SelectChat({}); bAiHistory=false; } })]
+                        [SNew(SBox).Visibility_Lambda(ForRooms)[Button(TEXT("＋ 新對話"),[this](AB09Walker& W){ if (!W.bAiBusy) { W.SelectChat({}); bAiHistory=false; } })]]
                         + SHorizontalBox::Slot().AutoWidth().Padding(2,0)
-                        [Button([this](AB09Walker&){return FString(bAiHistory?TEXT("返回"):TEXT("紀錄"));},[this](AB09Walker& W){
+                        [SNew(SBox).Visibility_Lambda(ForRooms)[Button([this](AB09Walker&){return FString(bAiHistory?TEXT("返回"):TEXT("紀錄"));},[this](AB09Walker& W){
                             if (W.bAiBusy) return;
                             bAiHistory=!bAiHistory;
                             bConfirmDelete=false;
                             HistoryAi();
-                        })]
+                        })]]
                         + SHorizontalBox::Slot().AutoWidth()[Button(TEXT("×"),[](AB09Walker& W){W.bAiMenu=false;})]
                     ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,8)
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().FillWidth(1).Padding(0,0,4,0)[Mode(TEXT("規劃房間"),false)]
+                        + SHorizontalBox::Slot().FillWidth(1)[Mode(TEXT("建立家具"),true)]
+                    ]
                     + SVerticalBox::Slot().AutoHeight()
-                    [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelMuted).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+                    [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelMuted).OverflowPolicy(ETextOverflowPolicy::Ellipsis).Visibility_Lambda(ForRooms)
                         .Text_Lambda([this](){return Owner.IsValid()?FText::FromString(Owner->AiTitle):FText::GetEmpty();})]
-                    + SVerticalBox::Slot().FillHeight(1)[SNew(SOverlay)+SOverlay::Slot()[Chat]+SOverlay::Slot()[History]]
+                    + SVerticalBox::Slot().FillHeight(1)[SNew(SOverlay)
+                        +SOverlay::Slot()[SNew(SOverlay).Visibility_Lambda(ForRooms)+SOverlay::Slot()[Chat]+SOverlay::Slot()[History]]
+                        +SOverlay::Slot()[MakePanel()]]
                 ]
                 + SOverlay::Slot()
                 [
@@ -360,7 +383,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                     .Visibility_Lambda([this](){return AiZoomed.IsEmpty()?EVisibility::Collapsed:EVisibility::Visible;})
                     [
                         SNew(SVerticalBox)
-                        + SVerticalBox::Slot().AutoHeight()[Button(TEXT("返回對話"),[this](AB09Walker&){AiZoomed.Reset();})]
+                        + SVerticalBox::Slot().AutoHeight()[Button(TEXT("返回"),[this](AB09Walker&){AiZoomed.Reset();})]
                         + SVerticalBox::Slot().FillHeight(1)[SAssignNew(AiZoom,SBox)]
                     ]
                 ]

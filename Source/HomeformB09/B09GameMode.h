@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/HUD.h"
 #include "HomeformPacks.h"
+#include "HomeformMaker.h"
 #include "HomeformUpdates.h"
 #include "B09GameMode.generated.h"
 
@@ -244,6 +245,16 @@ public:
     void OpenAi();
     void AskAi(const FString& Prompt);
     void BuildAiRoom();
+    // The other half of the assistant's window builds furniture from photos and sizes.
+    FHomeformMaker Maker;
+    bool bAiMake = false;
+    FString MakeStatus;
+    void ShowMake(bool bShow);
+    bool MakeFurniture(const FString& Feedback);
+    void PlaceMade();
+    void DeleteMade();
+    void RemoveMakePhoto(const FString& File);
+    void TickMake();
     void RequestProject(const FString& Action);
     void ConfirmProject(bool bSave);
     void CancelProject() { PendingProject.Reset(); }

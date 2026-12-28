@@ -106,6 +106,7 @@
 - `HomeformAssist.cpp`：物件清單分組、燈源清單、光源位置標示、拖曳箭頭、凍結時的點擊穿透。
 - `HomeformSeating.cpp`：座位幾何、坐下／站起來、坐著的人跟著座位移動。
 - `HomeformAi.cpp`：AI 設計助理。向 HomeDesignApi 發出請求、檢查回傳的房間描述，並用內建物件建成新設計稿（`AHomeformWorld::NewRoom`）。金鑰、權限與額度都在伺服器。
+- `HomeformMaker.*`：建立家具。每件家具一個資料夾（`job.json`、照片、`run-N`），在背景啟動 `Scripts/AiLab/make.mjs`，讀 `run-N/state.json` 的進度，取消時結束那個程序。成品是 `my-…` 套件，改版就是同一套件的新版本。畫面在 `HomeformMakerPanel.cpp`。打包版的工具在 `Content\Homeform\Maker`，由 `Scripts/package.ps1` 放入（含 Node.js）。
 - `HomeformUpdates.*`：版本清單篩選、網址與校驗檢查、SHA-256、更新器腳本（不依賴遊戲類別，可單元測試）。`HomeformUpdateFlow.cpp`：更新視窗的 HTTP 流程與打包版自我檢查。
 
 資料與資產：

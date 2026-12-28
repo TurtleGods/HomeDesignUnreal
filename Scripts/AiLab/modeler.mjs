@@ -109,7 +109,7 @@ export function check(raw,size){
   const bounds=list=>{const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const m of list)for(const p of m.pos)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k]);}return [lo,hi];};
   const [lo,hi]=bounds(meshes),actual=hi.map((v,k)=>v-lo[k]);
   if(size)['width (X)','height (Y)','depth (Z)'].forEach((label,k)=>{
-    if(Math.abs(actual[k]-size[k])>Math.max(2,size[k]*.01))problems.push(`The ${label} is ${actual[k].toFixed(1)} mm; it must be ${size[k]} mm.`);
+    if(size[k]!=null&&Math.abs(actual[k]-size[k])>Math.max(2,size[k]*.01))problems.push(`The ${label} is ${actual[k].toFixed(1)} mm; it must be ${size[k]} mm.`);
   });
   if(triangles>200000)problems.push(`${triangles} triangles; stay under 200000.`);
   // Parts whose boxes never come near the rest are probably floating.

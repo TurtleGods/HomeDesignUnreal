@@ -11,14 +11,15 @@ const library=new URL('../AssetBuilders/',import.meta.url),own=new URL('./exampl
 // Scripts for this kit, each checked by the tests.
 export const KitExamples=Object.fromEntries(fs.readdirSync(own).filter(f=>f.endsWith('.js')).sort().map(f=>[f.slice(0,-3),'kit: '+fs.readFileSync(new URL(f,own),'utf8').split('\n')[0].replace(/^\/\/\s*/,'')]));
 // Earlier objects worth learning from. They were written for other helpers, so they teach technique, not calls.
-export const Examples={...KitExamples,
+export const Examples=Object.fromEntries(Object.entries({...KitExamples,
   'build_rounded_oak_table':'table: superellipse top, splayed tapered legs, wood grain','build_tripod_table':'small round table with tripod legs','build_pedestal_table':'round pedestal table',
   'build_white_chrome_table':'low table with chrome frame','build_birch_cabinet':'two-door cabinet on bentwood legs','build_warm_wood_console':'wood TV console','console_veneer':'wood veneer surface',
   'build_tube_chairs':'chairs with bent tube frames and shaped seats','build_bentwood_chair':'bentwood lounge chair, laminated edges','build_corduroy':'corduroy swivel chair, ribbed fabric surface',
   'build_piped_sofa':'sofa with piping','build_teddy_sofa':'looped fleece sofa, very soft forms','upholstery':'deformed closed cushion forms','sofa_weave':'woven fabric surface with yarn relief, seam welts',
   'build_melange_weave':'melange woven fabric surface','build_wood_pack':'wood surfaces','build_black_fridge':'glass-front refrigerator, door gaps','build_silver_fridge':'metal refrigerator','build_robot_vacuum':'small appliance, rounded shells',
   'build_chrome_dome':'dome pendant lamp','build_layered_pendant':'layered pendant lamp','build_clock':'wall clock','build_curtains':'pleated curtains and blinds','build_hanging_clothes':'cloth folds'
-};
+  // The earlier objects are not delivered with the application.
+}).filter(([name])=>Object.hasOwn(KitExamples,name)||fs.existsSync(new URL(name+'.mjs',library))));
 
 const Instructions=`You model one piece of furniture or household object for a home design application, from the user's photos and exact overall size. You work like a careful modeller at a computer, with tools, until the result would convince someone who knows the object.
 
@@ -48,10 +49,10 @@ const Tools=[
   tool('edit_model','Change parts of the current script, run it, and get the checks and a sheet of views. Each old text must occur exactly once.',{edits:{type:'array',minItems:1,items:{type:'object',properties:{old:s,new:s},required:['old','new'],additionalProperties:false}}}),
   tool('view_model','Look at the current model. yaw 0 is the front, 90 the +X side, 180 the back; pitch is degrees above the horizon; zoom 1 fits the whole object; target is the point in mm at the middle of the picture. state is closed, or open, left or right when the object opens that way.',{state:{type:'string',enum:['closed','open','left','right']},yaw:n,pitch:n,zoom:n,target:{type:'array',items:n,minItems:3,maxItems:3}}),
   tool('finish','Hand in the model. checklist judges every planned item in order.',{summary:s,checklist:{type:'array',items:{type:'object',properties:{done:{type:'boolean'},seen:{type:'string',description:'what the picture shows'}},required:['done','seen'],additionalProperties:false}}}),
-  tool('decline','The photos do not show an object for a home.',{reason:s})
+  tool('decline','The photos do not show an object for a home.',{reason:{...s,description:'in Traditional Chinese'}})
 ];
 
-export async function work({key,model,request,size,photos,steps=30,effort='medium',maxOutput=16000,budget,fetcher,hide=[],functions=[],log=()=>{}}){
+export async function work({key,model,request,size,photos,steps=30,effort='medium',maxOutput=16000,budget,fetcher,hide=[],functions=[],form={},start,log=()=>{},onStep=()=>{},onModel=()=>{}}){
   const started=Date.now(),history=[],transcript=[];
   let plan=null,now=null,looked=null,seen=new Set(),best=null,declined=null,done=false,cost=0,input=0,output=0,taken=0,ending=null,warned=false;
   const text=t=>({type:'input_text',text:t}),clamp=v=>Math.max(0,Math.min(1,Number(v)||0));
@@ -64,11 +65,12 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
   const make=async script=>{
     const v={n:history.length+1,script,problems:[],notes:[]};history.push(v);now=v;looked=null;seen=new Set();let open=[];
     try{
-      const built=await construct(script,size,functions),c=built.checked;
+      const built=await construct(script,size,functions,form),c=built.checked;
       Object.assign(v,built,{triangles:c.triangles,actual:c.actual});
       if(c.meshes.length){v.open=open=await openViews(built);v.sheet=await preview(c,built.raw);}
     }catch(e){v.failure=e.message;return 'It failed:\n'+e.message;}
     if(v.sheet&&(!best||v.problems.length<=best.problems.length))best=v;
+    if(v.sheet)await onModel(v);
     log(`    model ${v.n}: ${v.problems.join(' ')||'ok'}`);
     const words=text(`Checks:\n${[...v.problems,...v.notes].join('\n')||'All passed.'}\n${v.triangles} triangles.\nThree-quarter front, front, +X side, three-quarter back${v.raw.textures.length?'; below, lit close-ups 150 mm wide of each textured material':''}.`);
     return v.sheet?[words,picture(v.sheet,'png'),...open.flatMap(o=>[text(`With state '${o.state}':`),picture(o.png,'png')])]:words.text;
@@ -107,6 +109,7 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
       return [text(`Model ${now.n}, ${state}, yaw ${a.yaw}, pitch ${a.pitch}, zoom ${a.zoom}.`),picture(looked,'png')];
     },
     finish:async a=>{
+      if(!plan)return 'Call plan first.';
       if(!now||now.failure)return 'There is no working model.';
       if(now.problems.length)return 'Not accepted. Fix:\n'+now.problems.join('\n');
       // Pointed out once: a few objects really are made of separate pieces.
@@ -120,9 +123,14 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
     },
     decline:async a=>{declined=a.reason;return 'Declined.';}
   };
-  const talk=[{role:'user',content:[text(`Object: ${request}\nOverall size: width ${size[0]} mm, height ${size[1]} mm, depth ${size[2]} mm.${brief(functions)}\nPhotos of the object:`),...photos.map(p=>picture(p,'jpeg'))]}];
+  const talk=[{role:'user',content:[text(`Object: ${request}\nOverall size: width ${size[0]} mm, height ${size[1]} mm, depth ${size[2]==null?'not measured: judge it from the photos':size[2]+' mm'}.${brief(functions,form)}\nPhotos of the object:`),...photos.map(p=>picture(p,'jpeg'))]}];
+  // Carry on from an earlier model, with what the user said about it.
+  if(start){
+    const checks=await make(start.script);
+    talk.push({role:'user',content:[text(`You built this object before, with this script, which is loaded as the current one:\n${start.script}\n\nThe user looked at it and asks for this change:\n${start.feedback}\n\nPlan the change, make it with edit_model, compare it with the photos and hand it in. Leave everything the user did not mention as it is.`),...(Array.isArray(checks)?checks:[text(checks)])]});
+  }
   while(!done&&!declined&&taken<steps){
-    taken++;
+    taken++;onStep({step:taken,steps,tool:null,cost});
     let reply;
     try{reply=await post({key,model,budget,fetcher,maxOutput,body:{instructions:Instructions,input:talk,tools:Tools,tool_choice:'required',include:['reasoning.encrypted_content'],reasoning:{effort}}});}
     catch(e){ending=e.message;log('  '+e.message);break;}
@@ -135,7 +143,7 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
     }
     ending=null;talk.push(...reply.data.output);
     for(const c of calls){
-      let result,args={};
+      let result,args={};onStep({step:taken,steps,tool:c.name,cost});
       try{args=JSON.parse(c.arguments);result=actions[c.name]?await actions[c.name](args):'There is no such tool.';}
       catch(e){result='Error: '+e.message;}
       transcript.push({step:taken,tool:c.name,args,result:typeof result==='string'?result.slice(0,3000):result[0].text});

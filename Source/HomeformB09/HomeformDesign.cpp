@@ -9,6 +9,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Widgets/SViewport.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GenericPlatform/GenericWindow.h"
@@ -165,6 +166,8 @@ void AB09Walker::SetView(EHomeView NewView)
         FInputModeGameAndUI Mode;
         Mode.SetHideCursorDuringCapture(false);
         Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        // The keyboard goes back to the view, or the next Tab would step through the panel's fields instead of switching again.
+        if (auto* Client = GetWorld()->GetGameViewport()) Mode.SetWidgetToFocus(Client->GetGameViewportWidget());
         PC->SetInputMode(Mode);
     }
     else PC->SetInputMode(FInputModeGameOnly());
