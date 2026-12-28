@@ -7,7 +7,10 @@ for(const x of [-200,200])for(const z of [-175,150])box({name:'post',material:bl
 box({name:'back',material:black,size:[382,1432,8],center:[0,795,-181],radius:.5});
 for(const s of [-1,1])box({name:'side glass',material:glass,size:[5,1432,306],center:[s*203,795,-12.5],radius:.5});
 for(const y of [440,800,1160])box({name:'glass shelf',material:glass,size:[378,6,318],center:[0,y,-14],radius:1});
+supportAt({kind:'cabinet',heights:[1550]});
 // The door is one frame with a window cut through it, and a pane set in the window.
-extrude({name:'door frame',material:black,outline:roundedRect(418,1430,2),holes:[roundedRect(378,1390,2)],depth:18,bevel:1.5,center:[0,795,169]});
-box({name:'door glass',material:glass,size:[380,1392,5],center:[0,795,169],radius:.5});
-box({name:'handle',material:black,size:[8,120,8],center:[183,795,181],radius:2});
+const door=[extrude({name:'door frame',material:black,outline:roundedRect(418,1430,2),holes:[roundedRect(378,1390,2)],depth:18,bevel:1.5,center:[0,795,169]}),
+box({name:'door glass',material:glass,size:[380,1392,5],center:[0,795,169],radius:.5}),
+box({name:'handle',material:black,size:[8,120,8],center:[183,795,181],radius:2})];
+// Hinged on the left, so it turns the other way from a door hinged on the right.
+if(state==='open')for(const p of door)p.rotate([0,-100,0],[-209,0,178]);

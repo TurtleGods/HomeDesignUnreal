@@ -2,7 +2,9 @@
 // Each object is a folder in Saved/AiLab/photos named with its size in cm, width x height x depth:
 //   Saved/AiLab/photos/灰色單椅 60x80x55/front.jpg
 // A details.txt beside the photos is passed on to the AI as well.
-//   node lab.mjs prepare                       list the objects found
+// 功能.txt beside the photos says what the object must do: sit, open, hold things and so on. "prepare" writes one to
+// fill in, and an object is not built until it is answered.
+//   node lab.mjs prepare                       list the objects found, and what is still to be answered
 //   node lab.mjs check                         verify the key and model names (free)
 //   node lab.mjs run --budget 0.2              build every object that has photos
 //     --models luna,sol,astra  --only 椅  --attempts 3  --effort medium  --max-output 16000
@@ -17,6 +19,7 @@ import sharp from 'sharp';
 import {Models,Budget,build} from './ai.mjs';
 import {work} from './agent.mjs';
 import {toGlb} from './modeler.mjs';
+import {Functions,parse,template,entries,None} from './functions.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url)),root=path.resolve(here,'../..'),lab=path.join(root,'Saved/AiLab');
 const KeyFile=path.join(os.homedir(),'.homeform','openai-key.txt');
@@ -29,6 +32,9 @@ const cases=folders.map((folder,i)=>{
 const [command,...rest]=process.argv.slice(2),option=(name,fallback)=>{const i=rest.indexOf('--'+name);return i<0?fallback:rest[i+1];};
 const stop=m=>{console.error(m);process.exit(1);};
 const photosOf=c=>fs.existsSync(c.photos)?fs.readdirSync(c.photos).filter(f=>/\.(jpe?g|png|webp)$/i.test(f)).sort().slice(0,4).map(f=>path.join(c.photos,f)):[];
+const answerOf=c=>path.join(c.photos,'功能.txt');
+const needsOf=c=>{const f=answerOf(c);if(!fs.existsSync(f))return null;try{return parse(fs.readFileSync(f,'utf8'));}catch(e){stop(f+'\n'+e.message);}};
+const say=need=>need.length?need.map(f=>Functions[f].label).join('、'):None;
 function readKey(){
   if(!fs.existsSync(KeyFile))stop('No key. Put the OpenAI API key, alone on one line, in '+KeyFile);
   const key=fs.readFileSync(KeyFile,'utf8').replace(/^\uFEFF/,'').trim();
@@ -39,7 +45,11 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 
 if(command==='prepare'){
   if(!cases.length)console.log('No objects yet. Add folders in '+photoRoot);
-  for(const c of cases)console.log(`${photosOf(c).length} photo(s)  ${c.size?`${c.name}  ${c.size.join(' x ')} mm`:'no usable size in the folder name'}  ${c.folder}`);
+  for(const c of cases){
+    if(c.name&&!fs.existsSync(answerOf(c)))fs.writeFileSync(answerOf(c),'\uFEFF'+template(c.name));
+    const need=c.name?needsOf(c):null;
+    console.log(`${photosOf(c).length} photo(s)  ${c.size?`${c.name}  ${c.size.join(' x ')} mm`:'no usable size in the folder name'}  ${need?'功能：'+say(need):'功能尚未填寫：'+answerOf(c)}`);
+  }
 }else if(command==='check'){
   const key=readKey();
   for(const m of Object.values(Models)){
@@ -53,6 +63,7 @@ if(command==='prepare'){
   if(!Number.isInteger(attempts)||attempts<1||attempts>5)stop('--attempts is 1 to 5');
   const chosen=cases.filter(c=>c.size&&(!wanted||c.folder.includes(wanted))&&photosOf(c).length);
   if(!chosen.length)stop('No object has both photos and a size. Run "node lab.mjs prepare" to see what was found.');
+  for(const c of chosen){c.need=needsOf(c);if(!c.need)stop(`「${c.name}」還沒說明需要哪些功能。請執行 node lab.mjs prepare，再填寫 ${answerOf(c)}`);}
   // One answer at a time is the older way; the agent chooses its own steps.
   const single=option('mode','agent')==='single';
   const from=option('from'),start=from&&{script:fs.readFileSync(from,'utf8'),feedback:option('feedback')};
@@ -64,7 +75,7 @@ if(command==='prepare'){
   const ledger=path.join(lab,'spent.json'),before=fs.existsSync(ledger)?JSON.parse(fs.readFileSync(ledger,'utf8')).usd:0;
   const budget=new Budget(limit,before,usd=>fs.writeFileSync(ledger,JSON.stringify({usd})));
   const rows=[],pack=[];
-  const report=()=>fs.writeFileSync(path.join(out,'index.html'),`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>AI 建模試作</title><style>body{font:15px/1.6 system-ui;margin:24px;background:#f5f5f3;color:#222}section{background:#fff;padding:16px;margin:0 0 20px;border-radius:8px}.r{display:flex;flex-wrap:wrap;gap:16px}figure{margin:0;width:360px}img{width:100%;border:1px solid #ddd}.p img{width:220px}</style><h1>AI 建模試作</h1><p>累計花費 US$${budget.spent.toFixed(3)}，上限 US$${limit}</p>${chosen.filter(c=>c.jpegs).map(c=>`<section><h2>${esc(c.name)}</h2><p>寬 ${c.size[0]} × 高 ${c.size[1]} × 深 ${c.size[2]} mm</p><p class="p">${c.jpegs.map((_,i)=>`<img src="${c.id}-photo${i}.jpg" alt="照片 ${i+1}">`).join(' ')}</p><div class="r">${rows.filter(r=>r.c===c).map(r=>`<figure>${r.best?`<img src="${c.id}-${r.m}.png" alt="${r.m}">`:'<p>沒有成功的模型</p>'}<figcaption><b>${Models[r.m].id}</b><br>US$${r.cost.toFixed(4)}，${r.seconds.toFixed(0)} 秒，${r.steps?r.steps+' 步，':''}${r.history.length} 版，輸出 ${r.output} token<br>${r.steps&&!r.finished?'<b>未完成檢查：'+esc(r.ending)+'</b><br>':''}${r.best?`採用第 ${r.best.n} 版，${r.best.triangles} 個三角形<br>${esc(r.best.problems.join(' ')||'尺寸檢查通過')}<br>${esc(r.best.notes.join(' '))}<br>${esc(r.best.summary)}`:esc(r.history.at(-1)?.failure)}</figcaption></figure>`).join('')}</div></section>`).join('')}</html>`);
+  const report=()=>fs.writeFileSync(path.join(out,'index.html'),`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>AI 建模試作</title><style>body{font:15px/1.6 system-ui;margin:24px;background:#f5f5f3;color:#222}section{background:#fff;padding:16px;margin:0 0 20px;border-radius:8px}.r{display:flex;flex-wrap:wrap;gap:16px}figure{margin:0;width:360px}img{width:100%;border:1px solid #ddd}.p img{width:220px}</style><h1>AI 建模試作</h1><p>累計花費 US$${budget.spent.toFixed(3)}，上限 US$${limit}</p>${chosen.filter(c=>c.jpegs).map(c=>`<section><h2>${esc(c.name)}</h2><p>寬 ${c.size[0]} × 高 ${c.size[1]} × 深 ${c.size[2]} mm　功能：${esc(say(c.need))}</p><p class="p">${c.jpegs.map((_,i)=>`<img src="${c.id}-photo${i}.jpg" alt="照片 ${i+1}">`).join(' ')}</p><div class="r">${rows.filter(r=>r.c===c).map(r=>`<figure>${r.best?`<img src="${c.id}-${r.m}.png" alt="${r.m}">${(r.best.open??[]).map(o=>`<img src="${c.id}-${r.m}-${o.state}.png" alt="${o.state}">`).join('')}`:'<p>沒有成功的模型</p>'}<figcaption><b>${Models[r.m].id}</b><br>US$${r.cost.toFixed(4)}，${r.seconds.toFixed(0)} 秒，${r.steps?r.steps+' 步，':''}${r.history.length} 版，輸出 ${r.output} token<br>${r.steps&&!r.finished?'<b>未完成檢查：'+esc(r.ending)+'</b><br>':''}${r.best?`採用第 ${r.best.n} 版，${r.best.triangles} 個三角形<br>${esc(r.best.problems.join(' ')||'尺寸檢查通過')}<br>${esc(r.best.notes.join(' '))}<br>${esc(r.best.summary)}`:esc(r.history.at(-1)?.failure)}</figcaption></figure>`).join('')}</div></section>`).join('')}</html>`);
   for(const c of chosen){
     // Upright, smaller, and without the location and camera data a phone adds.
     c.jpegs=await Promise.all(photosOf(c).map(f=>sharp(f).rotate().flatten({background:'#fff'}).resize(1280,1280,{fit:'inside',withoutEnlargement:true}).jpeg({quality:85}).toBuffer()));
@@ -72,14 +83,15 @@ if(command==='prepare'){
     console.log(c.name);
     for(const m of models){
       console.log(' '+Models[m].id);
-      const result=await (single?build:work)({key,model:Models[m],request:c.name+(fs.existsSync(path.join(c.photos,"details.txt"))?"\n"+fs.readFileSync(path.join(c.photos,"details.txt"),"utf8").trim():""),size:c.size,photos:c.jpegs,attempts,steps:Number(option('steps','30')),hide:(option('hide')??'').split(','),effort:option('effort','medium'),maxOutput:Number(option('max-output','16000')),start,budget,log:console.log});
+      const result=await (single?build:work)({key,model:Models[m],request:c.name+(fs.existsSync(path.join(c.photos,"details.txt"))?"\n"+fs.readFileSync(path.join(c.photos,"details.txt"),"utf8").trim():""),size:c.size,functions:c.need,photos:c.jpegs,attempts,steps:Number(option('steps','30')),hide:(option('hide')??'').split(','),effort:option('effort','medium'),maxOutput:Number(option('max-output','16000')),start,budget,log:console.log});
       if(result.transcript)fs.writeFileSync(path.join(out,`${c.id}-${m}-steps.json`),JSON.stringify({plan:result.plan,finished:result.finished,ending:result.ending,steps:result.transcript},null,1));
       rows.push({c,m,...result});
       for(const h of result.history)if(h.script)fs.writeFileSync(path.join(out,`${c.id}-${m}-${h.n}.js`),h.script);
       if(result.best){
-        const id=`${c.id}-${m}`,def={id,name:`${c.name}（${m}）`,file:`models/${id}.glb`,dimensions_m:result.best.actual.map(v=>Math.round(v*10)/1e4),properties:{type:'object',can_sit:false}};
+        const id=`${c.id}-${m}`;
         fs.writeFileSync(path.join(out,id+'.png'),result.best.sheet);
-        fs.writeFileSync(path.join(out,'pack',def.file),toGlb(def,result.best.checked,result.best.raw));pack.push(def);
+        for(const o of result.best.open??[])fs.writeFileSync(path.join(out,`${id}-${o.state}.png`),o.png);
+        for(const {def,part} of entries(id,`${c.name}（${m}）`,result.best)){fs.writeFileSync(path.join(out,'pack',def.file),toGlb(def,part.checked,part.raw));pack.push(def);}
         fs.writeFileSync(path.join(out,'pack/catalog.json'),JSON.stringify({format:'homeform-model-pack-v1',id:'homeform-ai-lab',version:'0.1.0',name:'AI 建模試作',models:pack},null,2));
       }
       report();

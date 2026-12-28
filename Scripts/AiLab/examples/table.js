@@ -1,5 +1,6 @@
 // Dining table: rounded top with soft edge, aprons and four splayed tapered legs, 1050 x 720 x 750
 const oak=material({name:'warm oak',texture:surface({kind:'wood',color:[.55,.36,.2],second:[.3,.17,.08],scale:9}),roughness:.43});
+supportAt({kind:'table',heights:[720]});
 const dark=material({name:'dark bolt',color:[.07,.033,.018],roughness:.28,metallic:.75});
 // A 21 mm top with a superellipse outline; extrude lies in XY, so it is turned flat.
 extrude({name:'top',material:oak,outline:superellipse(1050,750,4),depth:21,bevel:6}).rotate([90,0,0]).translate([0,709.5,0]).grain('x');

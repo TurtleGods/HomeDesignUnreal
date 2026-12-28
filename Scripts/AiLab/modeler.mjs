@@ -13,7 +13,7 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const unit=v=>{const l=Math.hypot(...v)||1;return [v[0]/l,v[1]/l,v[2]/l];};
 
 // The script sees the kit and plain JavaScript only. Time and memory are bounded.
-export async function run(script,{seconds=60,megabytes=512}={}){
+export async function run(script,{seconds=60,megabytes=512,state='closed'}={}){
   const engine=await getQuickJS(),runtime=engine.newRuntime();
   runtime.setMemoryLimit(megabytes*1024*1024);runtime.setMaxStackSize(1024*1024);
   const until=Date.now()+seconds*1000;
@@ -28,7 +28,7 @@ export async function run(script,{seconds=60,megabytes=512}={}){
     const value=vm.dump(result.value);result.value.dispose();return value;
   };
   try{
-    call(kit,'kit.js');
+    call(kit,'kit.js');call('globalThis.state='+JSON.stringify(state),'state.js');
     call('"use strict";{\n'+script+'\n}','model.js');
     const raw=JSON.parse(call('__finish()','finish.js'));
     raw.textures=raw.textures.map(bake);return raw;
@@ -70,7 +70,8 @@ function shrink(rgb,n){
   return levels;
 }
 
-// size is [width, height, depth] in mm. Problems are worth another attempt; notes are only told to the AI.
+// size is [width, height, depth] in mm, or null for an object standing open, which may be any size and
+// whose doors hang in the air. Problems are worth another attempt; notes are only told to the AI.
 export function check(raw,size){
   const problems=[],notes=[],meshes=[];
   if(!raw.meshes.length)return {problems:['The script made no parts.'],notes,meshes,triangles:0};
@@ -105,7 +106,7 @@ export function check(raw,size){
   if(!meshes.length)return {problems,notes,meshes,triangles};
   const bounds=list=>{const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const m of list)for(const p of m.pos)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k]);}return [lo,hi];};
   const [lo,hi]=bounds(meshes),actual=hi.map((v,k)=>v-lo[k]);
-  ['width (X)','height (Y)','depth (Z)'].forEach((label,k)=>{
+  if(size)['width (X)','height (Y)','depth (Z)'].forEach((label,k)=>{
     if(Math.abs(actual[k]-size[k])>Math.max(2,size[k]*.01))problems.push(`The ${label} is ${actual[k].toFixed(1)} mm; it must be ${size[k]} mm.`);
   });
   if(triangles>200000)problems.push(`${triangles} triangles; stay under 200000.`);
@@ -114,16 +115,16 @@ export function check(raw,size){
   while(queue.length){const a=boxes[queue.pop()];boxes.forEach((b,i)=>{if(!seen.has(i)&&[0,1,2].every(k=>a[0][k]-3<=b[1][k]&&b[0][k]-3<=a[1][k])){seen.add(i);queue.push(i);}});}
   if(seen.size<meshes.length)notes.push('Separate from the rest: '+meshes.filter((_,i)=>!seen.has(i)).slice(0,8).map(m=>`"${m.name}"`).join(', ')+'.');
   // Low parts need something under them that reaches further down, or a level neighbour that has it.
-  const held=boxes.map(([a,b],i)=>a[1]-lo[1]<=2||a[1]-lo[1]>=100||boxes.some(([c,d],j)=>j!==i&&c[1]<a[1]-1&&d[1]>a[1]-3&&[0,2].every(k=>Math.min(b[k],d[k])-Math.max(a[k],c[k])>2)));
+  const held=boxes.map(([a,b],i)=>a[1]-lo[1]<=2||a[1]-lo[1]>=100||boxes.some(([c,d],j)=>j!==i&&c[1]<a[1]-1&&d[1]>a[1]-3&&[0,2].every(k=>Math.min(b[k],d[k])-Math.max(a[k],c[k])>Math.min(2,(b[k]-a[k])/2))));
   for(let again=true;again;){
     again=false;
     boxes.forEach(([a,b],i)=>{if(!held[i]&&boxes.some(([c,d],j)=>held[j]&&Math.abs(c[1]-a[1])<=3&&[0,2].every(k=>a[k]-3<=d[k]&&c[k]-3<=b[k])))again=held[i]=true;});
   }
-  boxes.forEach(([a],i)=>{if(!held[i])problems.push(`Part "${meshes[i].name}" hangs ${(a[1]-lo[1]).toFixed(0)} mm above the floor with nothing under it.`);});
+  if(size)boxes.forEach(([a],i)=>{if(!held[i])problems.push(`Part "${meshes[i].name}" hangs ${(a[1]-lo[1]).toFixed(0)} mm above the floor with nothing under it.`);});
   // Origin at the floor centre, in metres, as every pack model must be.
   const origin=[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2];
   for(const m of meshes)m.pos=m.pos.map(p=>sub(p,origin).map(x=>x/1000));
-  return {problems,notes,meshes,triangles,actual};
+  return {problems,notes,meshes,triangles,actual,origin};
 }
 
 // Normals smooth across shallow angles and split at creases; UVs are metres, projected by facing.

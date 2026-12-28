@@ -5,6 +5,7 @@ const oval=(u,v,k)=>{const a=2*u-1,b=2*v-1;return [a*Math.sqrt(1-k*b*b),b*Math.s
 // The seat is a saddle with a rolled front; the back is hollowed to hold the sitter.
 sheet({name:'seat',material:oak,thickness:10,steps:[56,48],point:(u,v)=>{const [x,y]=oval(u,v,.35);return [294*x,375+33*x*x-17*y*y+5*y,55-230*y];}});
 sheet({name:'back',material:oak,thickness:10,steps:[56,48],point:(u,v)=>{const [x,y]=oval(u,v,.42);return [277*x,570+168.5*y,-222-51*y+64*x*x];}});
+seatAt({kind:'chair',height:380,back:-170,front:280,width:560});
 // Centre lines are cubic curves drawn in the side view, from the foot upwards.
 const curve=(parts,n=12)=>parts.flatMap(([a,b,c,d],k)=>Array.from({length:k<parts.length-1?n:n+1},(_,i)=>{const v=i/n,u=1-v;return a.map((x,j)=>x*u*u*u+3*b[j]*v*u*u+3*c[j]*u*v*v+d[j]*v*v*v);}));
 const front=curve([[[241,0,205],[224,108,188],[205,222,170],[190,316,155]],[[190,316,155],[185,350,150],[181,373,130],[178,373,90]],[[178,373,90],[172,373,20],[159,375,-90],[155,367,-132]],[[155,367,-132],[152,359,-148],[152,318,-149],[152,265,-170]]]);

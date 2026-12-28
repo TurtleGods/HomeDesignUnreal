@@ -9,5 +9,6 @@ upholstered({name:'back frame',material:cloth,size:[1804,686,145],center:[0,362,
 for(const s of [-1,1])upholstered({name:'arm',material:cloth,size:[240,532,950],center:[s*1020,285,0],axis:'x',corner:18,crown:5,bulge:4,piping:1});
 // Two seat cushions meet at a narrow joint. The seat is 450 mm high and 600 mm deep.
 for(const s of [-1,1])upholstered({name:'seat cushion',material:cloth,size:[898,168,600],center:[s*450.5,366,159],axis:'y',corner:23,crown:18,bulge:9,piping:1.3,wrinkle:5});
+seatAt({kind:'sofa',height:450,back:-141,front:459,width:1800});
 // Thick back cushions sink behind the seats and lean back 13 degrees.
 for(const s of [-1,1])upholstered({name:'back cushion',material:cloth,size:[898,460,270],center:[s*450.5,600,-225],axis:'z',corner:32,crown:56,bulge:21,piping:1.3,wrinkle:8}).map(([x,y,z])=>[x,y,z-(y-370)*.23]);

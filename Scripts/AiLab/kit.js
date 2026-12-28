@@ -380,6 +380,19 @@ const roundedRect=(w,h,r,n=8)=>{
 // power 2 is an ellipse; 4 is a soft rounded rectangle.
 const superellipse=(w,h,power=4,n=96)=>Array.from({length:n},(_,i)=>{const t=2*PI*i/n,c=Math.cos(t),s=Math.sin(t),r=(Math.abs(c)**power+Math.abs(s)**power)**(-1/power);return [w/2*r*c,h/2*r*s];});
 
-Object.assign(globalThis,{material,surface,texture,noise,fbm,box,cushion,upholstered,lathe,extrude,tube,sweep,sheet,mesh,roundedRect,superellipse});
-globalThis.__finish=()=>JSON.stringify({materials,textures,meshes:meshes.map(({name,material,pos,ind,along,rest})=>({name,material,pos,ind,along,rest}))});
+// What the object can do. The application reads these; they are checked against the geometry outside.
+const uses={},oneOf=(v,list,what)=>list.includes(v)?v:fail(what+' must be one of '+list.join(', '));
+function seatAt({kind='chair',height,back,front,width,tilt=0}){uses.seat={kind:oneOf(kind,['chair','sofa','bed'],'seatAt kind'),height:num(height,'height'),back:num(back,'back'),front:num(front,'front'),width:num(width,'width'),tilt:Math.max(0,Math.min(45,num(tilt,'tilt')))};}
+function supportAt({kind='table',heights}){
+  if(!Array.isArray(heights)||!heights.length||heights.length>30)fail('supportAt needs heights, a list of 1 to 30 numbers');
+  uses.support={kind:oneOf(kind,['table','cabinet','tvstand','storage','shelf'],'supportAt kind'),heights:heights.map(h=>num(h,'a height'))};
+}
+function railAt({length,top,z=0}){uses.rail={length:num(length,'length'),top:num(top,'top'),z:num(z,'z')};}
+function hookAt(p){uses.hook=vec(p,3,'hookAt');}
+function lightAt({kind='omni',at,angle=60,lumens=600,kelvin=3000,shade=null}){
+  uses.light={kind:oneOf(kind,['omni','spot'],'lightAt kind'),at:vec(at,3,'at'),angle:Math.max(5,Math.min(80,num(angle,'angle'))),lumens:Math.max(10,Math.min(5000,num(lumens,'lumens'))),kelvin:Math.max(1800,Math.min(7000,num(kelvin,'kelvin'))),shade:shade&&vec(shade,2,'shade')};
+}
+
+Object.assign(globalThis,{seatAt,supportAt,railAt,hookAt,lightAt,material,surface,texture,noise,fbm,box,cushion,upholstered,lathe,extrude,tube,sweep,sheet,mesh,roundedRect,superellipse});
+globalThis.__finish=()=>JSON.stringify({uses,materials,textures,meshes:meshes.map(({name,material,pos,ind,along,rest})=>({name,material,pos,ind,along,rest}))});
 })();

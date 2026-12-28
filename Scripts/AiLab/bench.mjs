@@ -14,6 +14,7 @@ import sharp from 'sharp';
 import {Models,Budget} from './ai.mjs';
 import {work,Examples,KitExamples} from './agent.mjs';
 import {toGlb,readGlb,view,compare} from './modeler.mjs';
+import {Functions,needOf} from './functions.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),packs=path.join(root,'SourceAssets/model-packs');
 export const home=path.join(root,'Saved/AiLab/bench');
@@ -35,15 +36,16 @@ const Ported={'charcoal-sofa-228':'sofa','oak-tube-chair-525':'chair','walnut-tu
 const hidden=Object.keys(Examples).filter(n=>!Object.hasOwn(KitExamples,n));
 
 export function cases(){
-  const found=new Map();
+  const found=new Map(),opens=new Set();
   for(const pack of fs.readdirSync(packs)){
     const file=path.join(packs,pack,'catalog.json');if(!fs.existsSync(file))continue;
-    for(const m of JSON.parse(fs.readFileSync(file,'utf8')).models)found.set(m.id,{id:m.id,name:m.name,size:m.dimensions_m.map(v=>Math.round(v*1e4)/10),glb:path.join(packs,pack,m.file)});
+    for(const m of JSON.parse(fs.readFileSync(file,'utf8')).models){if(m.properties?.variant_of)opens.add(m.properties.variant_of);found.set(m.id,{id:m.id,properties:m.properties,name:m.name,size:m.dimensions_m.map(v=>Math.round(v*1e4)/10),glb:path.join(packs,pack,m.file)});}
   }
   const out=[];
   for(let i=0;i<9;i++)for(const [kind,ids] of Object.entries(Kinds))if(ids[i]){
     const c=found.get(ids[i]);if(!c)throw new Error('The packs have no model '+ids[i]);
-    out.push({...c,kind,hide:[...hidden,...(Ported[c.id]?[Ported[c.id]]:[])],folder:path.join(home,'cases',c.id)});
+    // It must do what the pack model does.
+    out.push({...c,kind,need:needOf(c.properties,opens.has(c.id)),hide:[...hidden,...(Ported[c.id]?[Ported[c.id]]:[])],folder:path.join(home,'cases',c.id)});
   }
   return out;
 }
@@ -59,15 +61,16 @@ const photos=c=>[1,2,3,4].map(i=>path.join(c.folder,i+'.jpg'));
 
 // One case with one model. Its files go to out; the result is returned, or null when the budget ended it.
 export async function attempt(c,m,{out,key,budget,fetcher,steps=30,effort='medium',maxOutput=16000,log=()=>{}}){
-  const r=await work({key,model:Models[m],request:c.name,size:c.size,photos:photos(c).map(f=>fs.readFileSync(f)),hide:c.hide,steps,effort,maxOutput,budget,fetcher,log});
+  const r=await work({key,model:Models[m],request:c.name,size:c.size,functions:c.need,photos:photos(c).map(f=>fs.readFileSync(f)),hide:c.hide,steps,effort,maxOutput,budget,fetcher,log});
   if(/^Budget/.test(r.ending??''))return null;
-  const result={id:c.id,kind:c.kind,model:m,finished:r.finished,ending:r.ending,steps:r.steps,versions:r.history.length,cost:r.cost,input:r.input,output:r.output,seconds:r.seconds};
+  const result={id:c.id,kind:c.kind,model:m,need:c.need,finished:r.finished,ending:r.ending,steps:r.steps,versions:r.history.length,cost:r.cost,input:r.input,output:r.output,seconds:r.seconds};
   fs.mkdirSync(out,{recursive:true});
   if(r.best){
     const def={id:c.id,name:c.name,dimensions_m:r.best.actual.map(v=>v/1000)},glb=toGlb(def,r.best.checked,r.best.raw);
-    Object.assign(result,{problems:r.best.problems,notes:r.best.notes,triangles:r.best.triangles,summary:r.best.summary,...compare(await readGlb(fs.readFileSync(c.glb)),await readGlb(glb))});
+    Object.assign(result,{problems:r.best.problems,notes:r.best.notes,properties:r.best.properties,triangles:r.best.triangles,summary:r.best.summary,...compare(await readGlb(fs.readFileSync(c.glb)),await readGlb(glb))});
     fs.writeFileSync(path.join(out,c.id+'.glb'),glb);fs.writeFileSync(path.join(out,c.id+'.js'),r.best.script);
     fs.writeFileSync(path.join(out,c.id+'.jpg'),await jpeg(await view(r.best.checked,r.best.raw,{yaw:30,pitch:20,zoom:1,target:[0,0,0],N:768})));
+    for(const o of r.best.open??[])fs.writeFileSync(path.join(out,`${c.id}-${o.state}.jpg`),await jpeg(o.png));
   }
   fs.writeFileSync(path.join(out,c.id+'.json'),JSON.stringify(result,null,1));
   return result;
@@ -87,9 +90,9 @@ function report(){
   const rel=f=>path.relative(home,f).replaceAll('\\','/');
   fs.mkdirSync(home,{recursive:true});
   fs.writeFileSync(path.join(home,'index.html'),`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>AI 建模測試集</title><style>body{font:14px/1.6 system-ui;margin:24px;background:#f5f5f3;color:#222}table{border-collapse:collapse;background:#fff}td,th{border:1px solid #ddd;padding:6px 10px;text-align:right;vertical-align:top}td:first-child,th:first-child{text-align:left}img{width:200px;display:block}figure{margin:0}small{color:#666}</style>
-<h1>AI 建模測試集</h1><p>${all.length} 件。外形吻合度：AI 模型與原模型從五個方向看的輪廓重疊比例，100% 為完全重合。顏色差距：兩者重疊處的平均色差，0% 為相同。交付：AI 自行檢查後交出、且尺寸與結構檢查全數通過。</p>
+<h1>AI 建模測試集</h1><p>${all.length} 件。外形吻合度：AI 模型與原模型從五個方向看的輪廓重疊比例，100% 為完全重合。顏色差距：兩者重疊處的平均色差，0% 為相同。交付：AI 自行檢查後交出、且尺寸、結構與功能檢查全數通過。</p>
 <table><tr><th>模型</th><th>交付</th><th>外形吻合度</th><th>顏色差距</th><th>每件花費</th><th>每件交付成本</th><th>平均秒數</th><th>平均步數</th><th>合計</th></tr>${table.map(({m,s})=>`<tr><td>${Models[m].id}</td><td>${s.delivered}/${s.tried}</td><td>${pct(s.shape)}</td><td>${pct(s.colour)}</td><td>${usd(s.each)}</td><td>${usd(s.perDelivered)}</td><td>${s.seconds.toFixed(0)}</td><td>${s.steps.toFixed(0)}</td><td>${usd(s.cost)}</td></tr>`).join('')}</table>
-<h2>各件結果</h2><table><tr><th>物件</th><th>參考</th>${models.map(m=>`<th>${Models[m].id}</th>`).join('')}</tr>${all.map(c=>`<tr><td>${esc(c.name)}<br><small>${c.kind}　${c.size.join(' × ')} mm</small></td><td>${fs.existsSync(photos(c)[0])?`<img src="${rel(photos(c)[0])}" alt="參考">`:'尚未準備'}</td>${models.map(m=>{const r=rows[m].find(r=>r.id===c.id),pic=path.join(home,'results',m,c.id+'.jpg');return `<td>${!r?'':`<figure>${fs.existsSync(pic)?`<img src="${rel(pic)}" alt="${m}">`:''}<figcaption>${r.shape===undefined?'沒有模型':`外形 ${pct(r.shape)}　色差 ${pct(r.colour)}`}<br>${r.finished?'已交付':'未交付'}　${usd(r.cost)}　${r.seconds.toFixed(0)} 秒</figcaption></figure>`}</td>`;}).join('')}</tr>`).join('')}</table></html>`);
+<h2>各件結果</h2><table><tr><th>物件</th><th>參考</th>${models.map(m=>`<th>${Models[m].id}</th>`).join('')}</tr>${all.map(c=>`<tr><td>${esc(c.name)}<br><small>${c.kind}　${c.size.join(' × ')} mm<br>功能：${c.need.map(f=>Functions[f].label).join('、')||'無'}</small></td><td>${fs.existsSync(photos(c)[0])?`<img src="${rel(photos(c)[0])}" alt="參考">`:'尚未準備'}</td>${models.map(m=>{const r=rows[m].find(r=>r.id===c.id),pic=path.join(home,'results',m,c.id+'.jpg');return `<td>${!r?'':`<figure>${fs.existsSync(pic)?`<img src="${rel(pic)}" alt="${m}">`:''}${(r.need??[]).map(s=>path.join(home,'results',m,`${c.id}-${s}.jpg`)).filter(f=>fs.existsSync(f)).map(f=>`<img src="${rel(f)}" alt="打開">`).join('')}<figcaption>${r.shape===undefined?'沒有模型':`外形 ${pct(r.shape)}　色差 ${pct(r.colour)}`}<br>${r.finished?'已交付':'未交付'}　${usd(r.cost)}　${r.seconds.toFixed(0)} 秒</figcaption></figure>`}</td>`;}).join('')}</tr>`).join('')}</table></html>`);
   console.log(path.join(home,'index.html'));
 }
 

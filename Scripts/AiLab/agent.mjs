@@ -2,8 +2,9 @@
 // choosing each step itself. Every tool runs on this computer; only the conversation goes to OpenAI.
 import fs from 'node:fs';
 import sharp from 'sharp';
-import {Guide,post,picture} from './ai.mjs';
-import {run,check,preview,view} from './modeler.mjs';
+import {Guide,post,picture,openViews} from './ai.mjs';
+import {preview,view} from './modeler.mjs';
+import {construct,brief,states} from './functions.mjs';
 
 const library=new URL('../AssetBuilders/',import.meta.url),own=new URL('./examples/',import.meta.url);
 // Scripts for this kit, each checked by the tests.
@@ -22,10 +23,10 @@ const Instructions=`You model one piece of furniture or household object for a h
 
 How to work:
 1. Look first. Use view_photo to enlarge every region that matters: feet, edges, joints, handles, seams, surface. Use measure_color on evenly lit places.
-2. Call plan with every visible part and every distinguishing feature, each one something that can be checked in a picture: how many, where, how large, what material. Include feet or base, back and sides, gaps, edge shapes, piping and surface pattern.
+2. Call plan with every visible part and every distinguishing feature, each one something that can be checked in a picture: how many, where, how large, what material. Include feet or base, back and sides, gaps, edge shapes, piping and surface pattern, and one item for every required function. If it opens, plan the inside as well.
 3. Read one or two examples of the nearest kind. Those marked "kit" are scripts for the functions below and run as they are: borrow their construction and proportions. The others were written for other helpers and teach technique only.
 4. write_model with a complete script, then look at it with view_model from the same angle as each photo and close up. Name the differences to yourself and correct them with edit_model. Expect to do this several times. Correct the largest differences first.
-5. When nothing important differs, look once more, then call finish and judge every planned item honestly from what you saw. Items that are not right must be fixed, not explained.
+5. When nothing important differs, look once more, also in each state it opens to, then call finish and judge every planned item honestly from what you saw. Items that are not right must be fixed, not explained.
 Never assume a change worked: look. Do not undo something that was already right.
 
 The model script is JavaScript that builds the object by calling the functions below. It runs in a restricted interpreter: no imports, files, network, console or timers.
@@ -43,14 +44,14 @@ const Tools=[
   tool('read_example','Read the source of an earlier object or surface. Names:\n'+Object.entries(Examples).map(([k,v])=>k+': '+v).join('\n'),{name:s}),
   tool('write_model','Replace the whole script, run it, and get the checks and a sheet of views.',{script:s}),
   tool('edit_model','Change parts of the current script, run it, and get the checks and a sheet of views. Each old text must occur exactly once.',{edits:{type:'array',minItems:1,items:{type:'object',properties:{old:s,new:s},required:['old','new'],additionalProperties:false}}}),
-  tool('view_model','Look at the current model. yaw 0 is the front, 90 the +X side, 180 the back; pitch is degrees above the horizon; zoom 1 fits the whole object; target is the point in mm at the middle of the picture.',{yaw:n,pitch:n,zoom:n,target:{type:'array',items:n,minItems:3,maxItems:3}}),
+  tool('view_model','Look at the current model. yaw 0 is the front, 90 the +X side, 180 the back; pitch is degrees above the horizon; zoom 1 fits the whole object; target is the point in mm at the middle of the picture. state is closed, or open, left or right when the object opens that way.',{state:{type:'string',enum:['closed','open','left','right']},yaw:n,pitch:n,zoom:n,target:{type:'array',items:n,minItems:3,maxItems:3}}),
   tool('finish','Hand in the model. checklist judges every planned item in order.',{summary:s,checklist:{type:'array',items:{type:'object',properties:{done:{type:'boolean'},seen:{type:'string',description:'what the picture shows'}},required:['done','seen'],additionalProperties:false}}}),
   tool('decline','The photos do not show an object for a home.',{reason:s})
 ];
 
-export async function work({key,model,request,size,photos,steps=30,effort='medium',maxOutput=16000,budget,fetcher,hide=[],log=()=>{}}){
+export async function work({key,model,request,size,photos,steps=30,effort='medium',maxOutput=16000,budget,fetcher,hide=[],functions=[],log=()=>{}}){
   const started=Date.now(),history=[],transcript=[];
-  let plan=null,now=null,looked=null,seen=0,best=null,declined=null,done=false,cost=0,input=0,output=0,taken=0,ending=null,warned=false;
+  let plan=null,now=null,looked=null,seen=new Set(),best=null,declined=null,done=false,cost=0,input=0,output=0,taken=0,ending=null,warned=false;
   const text=t=>({type:'input_text',text:t}),clamp=v=>Math.max(0,Math.min(1,Number(v)||0));
   const crop=async(bytes,r)=>{
     const {width:w,height:h}=await sharp(bytes).metadata(),[a,b,c,d]=(r??[0,0,1,1]).map(clamp);
@@ -59,16 +60,16 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
   };
   const photo=i=>photos[i-1]??(()=>{throw new Error(`There are ${photos.length} photos.`);})();
   const make=async script=>{
-    const v={n:history.length+1,script,problems:[],notes:[]};history.push(v);now=v;looked=null;
+    const v={n:history.length+1,script,problems:[],notes:[]};history.push(v);now=v;looked=null;seen=new Set();let open=[];
     try{
-      const raw=await run(script),c=check(raw,size);
-      Object.assign(v,{raw,checked:c,problems:c.problems,notes:c.notes,triangles:c.triangles,actual:c.actual});
-      if(c.meshes.length)v.sheet=await preview(c,raw);
+      const built=await construct(script,size,functions),c=built.checked;
+      Object.assign(v,built,{triangles:c.triangles,actual:c.actual});
+      if(c.meshes.length){v.open=open=await openViews(built);v.sheet=await preview(c,built.raw);}
     }catch(e){v.failure=e.message;return 'It failed:\n'+e.message;}
     if(v.sheet&&(!best||v.problems.length<=best.problems.length))best=v;
     log(`    model ${v.n}: ${v.problems.join(' ')||'ok'}`);
     const words=text(`Checks:\n${[...v.problems,...v.notes].join('\n')||'All passed.'}\n${v.triangles} triangles.\nThree-quarter front, front, +X side, three-quarter back${v.raw.textures.length?'; below, lit close-ups 150 mm wide of each textured material':''}.`);
-    return v.sheet?[words,picture(v.sheet,'png')]:words.text;
+    return v.sheet?[words,picture(v.sheet,'png'),...open.flatMap(o=>[text(`With state '${o.state}':`),picture(o.png,'png')])]:words.text;
   };
   const actions={
     view_photo:async a=>[text(`Photo ${a.photo}, enlarged.`),picture(await (await crop(photo(a.photo),a.region)).resize(768,768,{fit:'inside'}).png().toBuffer(),'png')],
@@ -93,8 +94,11 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
     view_model:async a=>{
       if(!now?.checked?.meshes.length)return 'There is no working model to look at.';
       // Given in the script's millimetres; the checked model is in metres around the same origin.
-      looked=await view(now.checked,now.raw,{yaw:a.yaw,pitch:a.pitch,zoom:a.zoom,target:a.target.map(v=>v/1000),N:768});seen=now.n;
-      return [text(`Model ${now.n}, yaw ${a.yaw}, pitch ${a.pitch}, zoom ${a.zoom}.`),picture(looked,'png')];
+      const state=a.state??'closed',shown=state==='closed'?now:now.others.find(o=>o.state===state);if(!shown)return `This object has no state '${state}'.`;
+      // The point is given beside the closed object, which may have another centre.
+      const at=a.target.map((v,k)=>v/1000+(now.checked.origin[k]-shown.checked.origin[k])/1000);
+      looked=await view(shown.checked,shown.raw,{yaw:a.yaw,pitch:a.pitch,zoom:a.zoom,target:at,N:768});seen.add(state);
+      return [text(`Model ${now.n}, ${state}, yaw ${a.yaw}, pitch ${a.pitch}, zoom ${a.zoom}.`),picture(looked,'png')];
     },
     finish:async a=>{
       if(!now||now.failure)return 'There is no working model.';
@@ -102,14 +106,15 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
       // Pointed out once: a few objects really are made of separate pieces.
       const loose=now.notes.filter(t=>t.startsWith('Separate'));
       if(loose.length&&!warned){warned=true;return 'Not accepted yet. '+loose.join(' ')+' Join these to what holds them, or finish again if the photos show them standing apart.';}
-      if(seen!==now.n)return 'Not accepted. Look at the current model with view_model first.';
+      const unseen=['closed',...states(functions)].filter(s=>!seen.has(s));
+      if(unseen.length)return `Not accepted. Look at the current model with view_model first, in state ${unseen.join(' and ')}.`;
       if(a.checklist.length!==plan.length)return `Not accepted. Judge all ${plan.length} planned items in order.`;
       const open=plan.filter((_,i)=>!a.checklist[i].done);if(open.length)return 'Not accepted yet. Fix these:\n'+open.join('\n');
       now.summary=a.summary;best=now;done=true;return 'Accepted.';
     },
     decline:async a=>{declined=a.reason;return 'Declined.';}
   };
-  const talk=[{role:'user',content:[text(`Object: ${request}\nOverall size: width ${size[0]} mm, height ${size[1]} mm, depth ${size[2]} mm.\nPhotos of the object:`),...photos.map(p=>picture(p,'jpeg'))]}];
+  const talk=[{role:'user',content:[text(`Object: ${request}\nOverall size: width ${size[0]} mm, height ${size[1]} mm, depth ${size[2]} mm.${brief(functions)}\nPhotos of the object:`),...photos.map(p=>picture(p,'jpeg'))]}];
   while(!done&&!declined&&taken<steps){
     taken++;
     let reply;
