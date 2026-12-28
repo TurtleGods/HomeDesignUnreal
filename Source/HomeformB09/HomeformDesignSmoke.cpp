@@ -586,8 +586,23 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformMakeSmoke")))
     {
         using D = FHomeformDocument;
-        static FString Placed;
+        static FString Placed, Chair;
         const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/Make"));
+        // The left button goes down or up over a point of the room, through Slate as from a real mouse.
+        auto Mouse = [this](const FVector& Point, int32 Act)
+        {
+            const bool bDown = Act < 2;
+            FVector2D Screen;
+            Cast<APlayerController>(GetController())->ProjectWorldLocationToScreen(Point, Screen);
+            const FVector2D At = GetWorld()->GetGameViewport()->GetGameViewportWidget()->GetCachedGeometry().GetAbsolutePosition() + Screen;
+            auto& Slate = FSlateApplication::Get();
+            TSet<FKey> Held;
+            if (bDown) Held.Add(EKeys::LeftMouseButton);
+            Slate.SetCursorPos(At);
+            Slate.ProcessMouseMoveEvent(FPointerEvent(0, At, At, Held, EKeys::Invalid, 0, FModifierKeysState()));
+            const FPointerEvent Button(0, At, At, Held, EKeys::LeftMouseButton, 0, FModifierKeysState());
+            if (Act == 0) Slate.ProcessMouseButtonDownEvent(nullptr, Button); else if (Act == 2) Slate.ProcessMouseButtonUpEvent(Button);
+        };
         DesignElapsed += DeltaSeconds;
         // The steps after a start wait for the run to end.
         const bool bWait = (DesignStep == 4 || DesignStep == 8) && Maker.Busy();
@@ -639,6 +654,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             Check(!bAiMenu && ConfirmPlacementAt(FVector(0, 0, 0)), TEXT("put it in the room"));
             Placed = SelectedId();
             PlaceBuiltin(TEXT("chair"), TEXT("椅子")); ConfirmPlacementAt(FVector(90, 0, 0));
+            Chair = SelectedId();
             Select(TEXT(""));
             Focus = FVector(0, 0, 40); OrbitDistance = 330; OrbitPitch = -22; OrbitYaw = -60;
             break;
@@ -670,6 +686,26 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             DeleteMade();
             Check(!World->FindModel(TEXT("my-")) && !World->Installed.ContainsByPredicate([](const auto& Entry) { return FHomeformMaker::IsMine(Entry.Pack); }) && Maker.Past.IsEmpty(), TEXT("deleting removes it"));
             break;
+        case 13:
+            bAiMenu = false; ShowPlan();
+            // As after signing in from the assistant's button.
+            SetLoginVisible(true); SetLoginVisible(false);
+            Check(!GetWorld()->GetGameViewport()->HideCursorDuringCapture(), TEXT("signing in leaves the pointer visible while dragging"));
+            break;
+        case 14: Mouse(FVector(90, 0, 40), 0); break;
+        case 15:
+            Check(SelectedId() == Chair, TEXT("after building, a click in the plan still selects a piece"));
+            Mouse(FVector(150, 40, 40), 1);
+            break;
+        case 16:
+            Mouse(FVector(150, 40, 40), 2);
+            break;
+        case 17:
+        {
+            const auto Item = World->Document.Find(Chair);
+            Check(Item && AHomeDesignItem::PositionOf(Item).X > 120, TEXT("and a drag still moves it"));
+            break;
+        }
         default:
             IFileManager::Get().DeleteDirectory(*Dir, false, true);
             UE_LOG(LogTemp, Display, TEXT("HOMEFORM_MAKE_COMPLETE failures=%d"), DesignFailures);

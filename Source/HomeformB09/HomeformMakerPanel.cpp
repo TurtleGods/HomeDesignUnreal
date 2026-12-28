@@ -23,11 +23,9 @@
 // The half of the assistant's window that builds furniture: a form, the progress, and the finished piece.
 namespace
 {
-const FLinearColor Lavender(.70f,.60f,1.f);
-const FLinearColor Card(.054f,.058f,.08f);
-const FLinearColor Alarm(1.f,.62f,.5f);
-const FSlateBrush* Paper() { return FCoreStyle::Get().GetBrush("WhiteBrush"); }
-TSharedRef<SWidget> Words(const FString& Text, const FLinearColor& Color = PanelInk, int32 Size = 11)
+const FLinearColor MakeLavender(.70f,.60f,1.f);
+const FLinearColor MakeAlarm(1.f,.62f,.5f);
+TSharedRef<SWidget> MakeWords(const FString& Text, const FLinearColor& Color = PanelInk, int32 Size = 11)
 { return SNew(STextBlock).Font(PanelFont(Size)).ColorAndOpacity(Color).AutoWrapText(true).Text(FText::FromString(Text)); }
 }
 
@@ -71,7 +69,7 @@ TSharedRef<SWidget> SHomeformPanel::MakeChips(const TArray<TPair<FString, FStrin
         Wrap->AddSlot()
         [
             SNew(SButton).IsFocusable(false).ContentPadding(FMargin(9, 3)).ButtonStyle(&PanelChip())
-            .ButtonColorAndOpacity_Lambda([IsOn]() { return IsOn() ? Lavender : PanelChipOff; })
+            .ButtonColorAndOpacity_Lambda([IsOn]() { return IsOn() ? MakeLavender : PanelChipOff; })
             .OnClicked_Lambda([this, Press, Key = Option.Key]() { if (Owner.IsValid()) Press(Owner->Maker, Key); return FReply::Handled(); })
             [SNew(STextBlock).Font(PanelFont(11)).ColorAndOpacity_Lambda([IsOn]() { return FSlateColor(IsOn() ? FLinearColor::Black : PanelInk); }).Text(FText::FromString(Option.Value))]
         ];
@@ -142,7 +140,7 @@ void SHomeformPanel::BuildMakeForm(FHomeformMaker& M)
     // What went wrong last time stays above the form, which still holds everything that was filled in.
     if (M.Run.bDone && !M.Run.bOk && !M.Run.Text.IsEmpty())
     {
-        Add(4, Words(M.Run.Text, Alarm));
+        Add(4, MakeWords(M.Run.Text, MakeAlarm));
         if (M.Built) Add(6, Button(TEXT("回到上一個完成的版本"), [](AB09Walker& T) { const FString Id = T.Maker.Id; T.Maker.Load(Id); }));
     }
     Add(6, Caption(TEXT("1. 照片")));
@@ -187,7 +185,7 @@ void SHomeformPanel::BuildMakeForm(FHomeformMaker& M)
     MakeList->AddSlot().AutoHeight().Padding(0, 14, 6, 0)
     [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelAccent).AutoWrapText(true)
         .Text_Lambda([this]() { return Owner.IsValid() ? FText::FromString(Owner->Maker.Missing()) : FText::GetEmpty(); })];
-    Add(6, SNew(SButton).HAlign(HAlign_Center).ContentPadding(FMargin(14, 7)).ButtonStyle(&PanelChip()).ButtonColorAndOpacity(Lavender)
+    Add(6, SNew(SButton).HAlign(HAlign_Center).ContentPadding(FMargin(14, 7)).ButtonStyle(&PanelChip()).ButtonColorAndOpacity(MakeLavender)
         .IsEnabled_Lambda([this]() { return Owner.IsValid() && !Owner->Maker.Busy() && Owner->Maker.Missing().IsEmpty(); })
         .OnClicked_Lambda([this]() { if (Owner.IsValid()) Owner->MakeFurniture({}); return FReply::Handled(); })
         [SNew(STextBlock).Font(PanelFont(12)).ColorAndOpacity(FLinearColor::Black).Text(FText::FromString(M.Built ? TEXT("用這些資料重新建立") : TEXT("開始建立")))]);
@@ -200,12 +198,12 @@ void SHomeformPanel::BuildMakeForm(FHomeformMaker& M)
 void SHomeformPanel::BuildMakeProgress(FHomeformMaker& M)
 {
     auto Add = [this](float Top, TSharedRef<SWidget> Widget) { MakeList->AddSlot().AutoHeight().Padding(0, Top, 6, 0)[Widget]; };
-    Add(8, Words(M.Run.Feedback.IsEmpty() ? TEXT("正在建立「") + M.Name + TEXT("」") : TEXT("正在修改「") + M.Name + TEXT("」"), PanelInk, 15));
+    Add(8, MakeWords(M.Run.Feedback.IsEmpty() ? TEXT("正在建立「") + M.Name + TEXT("」") : TEXT("正在修改「") + M.Name + TEXT("」"), PanelInk, 15));
     MakeList->AddSlot().AutoHeight().Padding(0, 10, 6, 0)
-    [SNew(STextBlock).Font(PanelFont(12)).ColorAndOpacity(Lavender).AutoWrapText(true)
+    [SNew(STextBlock).Font(PanelFont(12)).ColorAndOpacity(MakeLavender).AutoWrapText(true)
         .Text_Lambda([this]() { return Owner.IsValid() ? FText::FromString(Owner->Maker.Run.Text + TEXT("…")) : FText::GetEmpty(); })];
     MakeList->AddSlot().AutoHeight().Padding(0, 8, 6, 0)
-    [SNew(SBox).HeightOverride(6)[SNew(SProgressBar).FillColorAndOpacity(Lavender)
+    [SNew(SBox).HeightOverride(6)[SNew(SProgressBar).FillColorAndOpacity(MakeLavender)
         // The number of steps is not known beforehand, so this only shows that it moves on.
         .Percent_Lambda([this]() -> TOptional<float> { return Owner.IsValid() ? 1.f - FMath::Exp(-Owner->Maker.Run.Step / 8.f) : 0.f; })]];
     MakeList->AddSlot().AutoHeight().Padding(0, 6, 6, 0)
@@ -229,7 +227,7 @@ void SHomeformPanel::BuildMakeResult(FHomeformMaker& M)
 {
     auto Add = [this](float Top, TSharedRef<SWidget> Widget) { MakeList->AddSlot().AutoHeight().Padding(0, Top, 6, 0)[Widget]; };
     const FString Dir = M.RunFolder(M.Built);
-    Add(6, Words(M.Name, PanelInk, 15));
+    Add(6, MakeWords(M.Name, PanelInk, 15));
     auto Pair = SNew(SHorizontalBox);
     auto Side = [&](const FString& Label, const FString& Path)
     {
@@ -246,10 +244,10 @@ void SHomeformPanel::BuildMakeResult(FHomeformMaker& M)
         Add(4, Note(TEXT("打開時")));
         Add(3, Row);
     }
-    if (!M.Run.Warning.IsEmpty()) Add(8, Words(M.Run.Warning, Alarm, 10));
-    if (!M.Run.Summary.IsEmpty()) Add(8, Words(M.Run.Summary, PanelInk, 11));
+    if (!M.Run.Warning.IsEmpty()) Add(8, MakeWords(M.Run.Warning, MakeAlarm, 10));
+    if (!M.Run.Summary.IsEmpty()) Add(8, MakeWords(M.Run.Summary, PanelInk, 11));
     Add(4, Note(FString::Printf(TEXT("第 %d 版 · 這次花 US$%.3f · 已加入目錄的「我的家具」"), M.Built, M.Run.Cost)));
-    Add(10, SNew(SButton).HAlign(HAlign_Center).ContentPadding(FMargin(14, 7)).ButtonStyle(&PanelChip()).ButtonColorAndOpacity(Lavender)
+    Add(10, SNew(SButton).HAlign(HAlign_Center).ContentPadding(FMargin(14, 7)).ButtonStyle(&PanelChip()).ButtonColorAndOpacity(MakeLavender)
         .OnClicked_Lambda([this]() { if (Owner.IsValid()) Owner->PlaceMade(); return FReply::Handled(); })
         [SNew(STextBlock).Font(PanelFont(12)).ColorAndOpacity(FLinearColor::Black).Text(FText::FromString(TEXT("放進房間")))]);
 

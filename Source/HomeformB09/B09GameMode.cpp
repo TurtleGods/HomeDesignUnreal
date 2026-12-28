@@ -105,6 +105,9 @@ void AB09Walker::SetLoginVisible(bool bVisible)
         {
             EnableInput(PC);
             PC->SetInputMode(FInputModeGameAndUI());
+            // Signing in from an open design returns to its view as it was: the engine's own mode hides the pointer
+            // while a button is held, and nothing could be dragged.
+            if (World) SetView(View);
         }
     }
 }
