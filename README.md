@@ -185,8 +185,11 @@
 ## 打包與發佈
 
 ```powershell
-# 打包 Windows 版（Shipping），並產生 Saved\Release\Homeform-Windows.zip 與 .sha256
+# Windows 預設 Shipping 搭配增量 Cook，亦可用 .\Start-B09.ps1 -Package
 .\Scripts\package.ps1
+
+# 完整 Cook
+.\Scripts\package.ps1 -IterativeCook:$false
 
 # 發佈前想看紀錄檔與自我檢查結果時，改打包 Development 版
 .\Scripts\package.ps1 -Configuration Development
@@ -194,6 +197,12 @@
 # 產生一個物件套件的發佈檔（含預先轉好的模型）：Saved\Release\homeform-<slug>-<版本>.zip 與 .sha256
 .\Scripts\build_pack.ps1 -Pack lounge
 ```
+
+Windows 主程式預設使用 Shipping。Shipping 和 Development 都預設啟用增量 Cook，讓 Unreal 重用 `Saved/Cooked` 的有效資產。第一次使用、切換資產格式或快取失效時可能完整重建。增量模式保留資產版本資訊，仍會建立完整的發布檔。升級引擎或變更序列化格式後建議加上 `-IterativeCook:$false` 執行完整 Cook。
+
+主程式與物件套件分開 Cook。主程式保留共用材質、人物、地圖、UI 與型錄，排除 `/Game/Homeform/Models`。更新主程式不會刷新套件的 Cook 快取。
+
+`build_pack.ps1 -Pack lounge` 只匯入該套件，在 `Saved/PackBuild/lounge/` 產生獨立的 `prepared.json`、`packages.txt` 與 `Cooked/Windows/`，不改寫全域型錄。首次建置請省略 `-SkipCook`。只有同一套件已完成 Cook 且輸入指紋相符時，才可用 `-SkipCook` 重用結果。要更新編輯器的完整型錄，請另行執行 `import_catalog.py`。
 
 打包出來的程式在 `Saved\Packaged\Windows`，可以整個資料夾複製到別處執行。
 

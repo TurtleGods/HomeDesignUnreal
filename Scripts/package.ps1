@@ -9,7 +9,8 @@ param(
     [string]$EngineRoot = '',
     [ValidateSet('Development', 'Shipping')][string]$Configuration = 'Shipping',
     [string]$ArchiveDirectory = '',
-    [switch]$SkipZip
+    [switch]$SkipZip,
+    [switch]$IterativeCook = $true
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -27,8 +28,14 @@ $bundled = Join-Path $root 'Content\Homeform\Packs'
 # script would be staged, so it is cleared first.
 if (Test-Path -LiteralPath $bundled) { Remove-Item -LiteralPath $bundled -Recurse -Force }
 if (Test-Path -LiteralPath (Join-Path $archive 'Windows')) { Remove-Item -LiteralPath (Join-Path $archive 'Windows') -Recurse -Force }
+# Without ZenStore, UE 5.9 uses legacy iteration. Keep serialization versions
+# in iterative output so changes to C++ types do not reuse unversioned assets.
+$cookArgs = @('-cook', '-AdditionalCookerOptions=-NeverCookDir=/Game/Homeform/Models')
+if ($IterativeCook) {
+    $cookArgs += @('-iterate', '-VersionCookedContent')
+}
 & (Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat') BuildCookRun "-project=$project" -noP4 -platform=Win64 "-clientconfig=$Configuration" `
-    -build -cook -stage -pak -archive "-archivedirectory=$archive" -utf8output -unattended -ubtargs=-NoHotReloadFromIDE
+    -build @cookArgs -stage -pak -archive "-archivedirectory=$archive" -utf8output -unattended -ubtargs=-NoHotReloadFromIDE
 if ($LASTEXITCODE -ne 0) { throw 'Packaging failed. See the UAT log above.' }
 $windows = Join-Path $archive 'Windows'
 if (!(Test-Path -LiteralPath (Join-Path $windows 'HomeformB09.exe'))) { throw "Packaged application not found in $windows." }

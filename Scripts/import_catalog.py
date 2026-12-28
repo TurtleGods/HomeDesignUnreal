@@ -185,12 +185,19 @@ def prepare(model, catalog, folder):
 def build():
     entries = []
     source = ROOT / "SourceAssets" / "model-packs"
-    catalogs = sorted(source.glob("*/catalog.json"), key=lambda path: (path.parent.name != "lounge", str(path)))
-    limit = int(os.environ.get("HF_MODEL_LIMIT", "10000"))
+    pack = os.environ.get("HF_BUILD_PACK")
+    if pack:
+        if not re.fullmatch(r"[a-z0-9-]+", pack):
+            raise ValueError("Invalid pack folder")
+        catalogs = [source / pack / "catalog.json"]
+        limit = None
+    else:
+        catalogs = sorted(source.glob("*/catalog.json"), key=lambda path: (path.parent.name != "lounge", str(path)))
+        limit = int(os.environ.get("HF_MODEL_LIMIT", "10000"))
     for catalog in catalogs:
         manifest = json.loads(catalog.read_text(encoding="utf-8-sig"))
         for model in manifest["models"]:
-            if len(entries) >= limit:
+            if limit is not None and len(entries) >= limit:
                 break
             key = manifest["id"] + "/" + model["id"]
             folder = "/Game/Homeform/Models/" + re.sub(r"[^A-Za-z0-9_]", "_", key)
@@ -200,6 +207,13 @@ def build():
                                 source=model["file"], pack=manifest["id"], version=manifest["version"],
                                 sha1=hashlib.sha1((catalog.parent / model["file"]).read_bytes()).hexdigest()))
             u.log("HOMEFORM_MODEL_READY %d %s" % (len(entries), key))
+    if pack:
+        # A partial import must never replace the editor's full lookup table.
+        output = ROOT / "Saved" / "PackBuild" / pack / "prepared.json"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(dict(version=1, models=entries), ensure_ascii=False, indent=2), encoding="utf-8")
+        u.log("HOMEFORM_PACK_READY %s %d models" % (pack, len(entries)))
+        return
     data = ROOT / "Content" / "Homeform" / "Data"
     data.mkdir(parents=True, exist_ok=True)
     (data / "catalog.json").write_text(json.dumps(dict(version=1, models=entries), ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")

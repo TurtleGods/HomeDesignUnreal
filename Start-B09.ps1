@@ -2,9 +2,11 @@ param(
     [string]$EngineRoot = '',
     [switch]$BuildScene,
     [switch]$Package,
+    [switch]$IterativeCook = $Package,
     [switch]$EditorOnly
 )
 $ErrorActionPreference = 'Stop'
+if ($IterativeCook -and !$Package) { throw '-IterativeCook requires -Package.' }
 if (!$EngineRoot) {
     # Look in the usual install locations before asking for -EngineRoot.
     $EngineRoot = @('F:\Epic\UE_5.9', (Join-Path $env:USERPROFILE 'Epic Games\UE_5.9'), (Join-Path $env:ProgramFiles 'Epic Games\UE_5.9')) |
@@ -38,7 +40,7 @@ if ($BuildScene -or !(Test-Path -LiteralPath $mapFile)) {
     if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $mapFile)) { throw 'Scene generation failed. See Saved\Logs\HomeformB09.log.' }
 }
 if ($Package) {
-    & (Join-Path $PSScriptRoot 'Scripts\package.ps1') -EngineRoot $EngineRoot
+    & (Join-Path $PSScriptRoot 'Scripts\package.ps1') -EngineRoot $EngineRoot -IterativeCook:$IterativeCook
 } else {
     $launchArgs = @(('"' + $projectFile + '"'), '/Game/B09/Maps/B09F14')
     if (!$EditorOnly) { $launchArgs += @('-game', '-windowed', '-ResX=1440', '-ResY=900') }

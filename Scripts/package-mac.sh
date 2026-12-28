@@ -15,10 +15,8 @@ engine="${1:-/Users/Shared/Epic Games/UE_5.9}"
 [ -x "$engine/Engine/Build/BatchFiles/RunUAT.sh" ] || { echo "Unreal Engine 5.9 not found at $engine" >&2; exit 1; }
 bundled="$root/Content/Homeform/Packs"
 rm -rf "$bundled"
-cp -R "$root/SourceAssets/model-packs" "$bundled"
-trap 'rm -rf "$bundled"' EXIT
 "$engine/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$root/HomeformB09.uproject" -noP4 -platform=Mac \
-    -clientconfig=Development -build -cook -stage -pak -archive -archivedirectory="$root/Saved/Packaged" -utf8output -unattended
+    -clientconfig=Development -build -cook -AdditionalCookerOptions=-NeverCookDir=/Game/Homeform/Models -stage -pak -archive -archivedirectory="$root/Saved/Packaged" -utf8output -unattended
 app="$(find "$root/Saved/Packaged/Mac" -maxdepth 1 -name '*.app' | head -n 1)"
 [ -n "$app" ] || { echo "No .app in Saved/Packaged/Mac" >&2; exit 1; }
 mkdir -p "$root/Saved/Release"

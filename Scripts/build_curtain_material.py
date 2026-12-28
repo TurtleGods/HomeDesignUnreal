@@ -1,10 +1,11 @@
-"""Build the adjustable sheer after importing the lounge catalogue."""
+"""Build the adjustable sheer using a standalone runtime texture."""
 import unreal as u
 
 lib = u.MaterialEditingLibrary
 folder = "/Game/Homeform/Materials"
 name = "M_CurtainVoile"
-texture = u.load_asset("/Game/Homeform/Models/homeform_lounge_ivory_wave_curtain_275/T_0_color")
+shared = folder + "/T_CurtainVoile"
+texture = u.load_asset(shared)
 assert texture
 mat = u.load_asset(folder + "/" + name) if u.EditorAssetLibrary.does_asset_exist(folder + "/" + name) else None
 if mat:
@@ -25,3 +26,4 @@ alpha.set_editor_property("default_value", .81)
 assert lib.connect_material_property(alpha, "", u.MaterialProperty.MP_OPACITY)
 lib.layout_material_expressions(mat)
 assert u.EditorAssetLibrary.save_loaded_asset(mat, False)
+u.log("HOMEFORM_VOILE_READY " + texture.get_path_name())
