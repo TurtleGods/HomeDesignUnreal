@@ -3,7 +3,7 @@
 // catalogue properties the application reads. Nothing here is taken on trust: a seat the AI
 // declares where there is no seat is a problem, as a wrong size is.
 import {run,check} from './modeler.mjs';
-import {crossings,shapeBrief,shapeProblems,measureBrief,measureProblems} from './shapes.mjs';
+import {crossings,measureBrief,measureProblems} from './shapes.mjs';
 
 export const Functions={
   sit:{label:'可以坐',task:`People sit on it. Call seatAt({kind:'chair'|'sofa'|'bed',height,back,front,width,tilt}): height of the seat's surface at its middle, z of the seat's rear edge where the back begins, z of its front edge, usable width between the arms, and the backward tilt of the seat in degrees (0 when level). For a bed give the last 450 mm at its foot end.`},
@@ -47,7 +47,7 @@ ${suggest(name).length?'# 依名稱推測可能需要：'+suggest(name).map(f=>F
 `;
 
 // The part of the request that tells the AI what the object must do.
-export const brief=(need,form={})=>shapeBrief(form)+measureBrief(form,need)+(need.length?`\nIt must work in the application, not only look right. Required functions, each of which is checked:\n${need.map(f=>`- ${f}: ${Functions[f].task}`).join('\n')}`
+export const brief=(need,form={})=>measureBrief(form,need)+(need.length?`\nIt must work in the application, not only look right. Required functions, each of which is checked:\n${need.map(f=>`- ${f}: ${Functions[f].task}`).join('\n')}`
   :'\nIt needs no function: build it closed and still.');
 
 const area=(a,b,c)=>{const u=b.map((x,k)=>x-a[k]),v=c.map((x,k)=>x-a[k]);return [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]].map(x=>x/2);};
@@ -147,7 +147,7 @@ function judge(need,raw,checked,others){
 }
 
 // Runs a script in every state it needs and checks all of it. The first result is the closed object.
-// form adds the outline seen from above and sizes the user measured, such as the height of the seat.
+// form adds sizes the user measured, such as the height of the seat.
 export async function construct(script,size,need=[],form={}){
   valid(need);
   const raw=await run(script),checked=check(raw,size),others=[];
@@ -162,7 +162,7 @@ export async function construct(script,size,need=[],form={}){
     others.push({state,raw:r,checked:c});
   }
   const result=judge(need,raw,checked,others);
-  all.problems.push(...result.problems,...shapeProblems(form,checked),...measureProblems(form,need,raw,checked));all.properties=result.properties;
+  all.problems.push(...result.problems,...measureProblems(form,need,raw,checked));all.properties=result.properties;
   return all;
 }
 

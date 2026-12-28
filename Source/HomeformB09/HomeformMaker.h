@@ -17,7 +17,7 @@ public:
     static constexpr double Limit = .10;
 
     // ---- What the user fills in ----
-    FString Id, Name, Shape = TEXT("box"), Corner = TEXT("left"), Details;
+    FString Id, Name, Details;
     TMap<FString, FString> Sizes;
     TArray<FString> Functions, Photos;
 
@@ -52,7 +52,6 @@ public:
     bool Delete();
     void Toggle(const FString& Function);
 
-    static const TArray<TPair<FString, FString>>& Shapes();
     static const TArray<TPair<FString, FString>>& AllFunctions();
     TArray<FMakeField> Fields() const;
     TArray<FMakeField> FunctionFields() const;

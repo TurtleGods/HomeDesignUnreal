@@ -161,18 +161,13 @@ void SHomeformPanel::BuildMakeForm(FHomeformMaker& M)
     }
     if (M.Photos.Num() < 4) Add(4, Button(TEXT("＋ 加入照片"), [](AB09Walker& T) { T.PickImages(); }));
 
-    Add(14, Caption(TEXT("2. 名稱與外形")));
+    Add(14, Caption(TEXT("2. 名稱")));
     Add(4, SNew(SEditableTextBox).Font(PanelFont(12)).Text(FText::FromString(M.Name)).HintText(FText::FromString(TEXT("例如 白色圓桌")))
         .OnTextChanged_Lambda([this](const FText& Text) { if (Owner.IsValid()) { Owner->Maker.Name = Text.ToString(); Owner->Maker.Touch(); } }));
-    Add(4, Note(TEXT("從正上方看下去是什麼形狀？鏡子、掛畫、窗簾選薄片。")));
-    Add(4, MakeChips(FHomeformMaker::Shapes(), [this](const FString& Key) { return Owner->Maker.Shape == Key; }, [](FHomeformMaker& T, const FString& Key) { T.Shape = Key; T.Touch(); }));
 
     Add(14, Caption(TEXT("3. 尺寸（公分）")));
-    Add(4, MakeSizes({{TEXT("w")}, {TEXT("d")}, {TEXT("h")}, {TEXT("main")}, {TEXT("t"), {}, true}}));
-    Add(0, SNew(SVerticalBox).Visibility_Lambda([this]() { return Owner.IsValid() && Owner->Maker.Shape == TEXT("l") ? EVisibility::Visible : EVisibility::Collapsed; })
-        + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)[Note(TEXT("主體深度是沒有轉角那一邊的深度。面對正面看，轉角在："))]
-        + SVerticalBox::Slot().AutoHeight().Padding(0, 3, 0, 0)
-        [MakeChips({{TEXT("left"), TEXT("左邊")}, {TEXT("right"), TEXT("右邊")}}, [this](const FString& Key) { return Owner->Maker.Corner == Key; }, [](FHomeformMaker& T, const FString& Key) { T.Corner = Key; T.Touch(); })]);
+    Add(2, Note(TEXT("填整體最外圍的大小。形狀由 AI 從照片判斷；深度量不到可以留空。")));
+    Add(4, MakeSizes({{TEXT("w")}, {TEXT("d"), {}, true}, {TEXT("h")}}));
 
     Add(14, Caption(TEXT("4. 需要的功能")));
     Add(2, Note(TEXT("可以複選；都不選就是純擺設。")));

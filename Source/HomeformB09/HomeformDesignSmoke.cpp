@@ -616,15 +616,15 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             break;
         }
         case 1:
-            Maker.Name = TEXT("木紋圓桌"); Maker.Shape = TEXT("l");
-            Maker.Sizes = {{TEXT("w"), TEXT("90")}, {TEXT("h"), TEXT("74")}, {TEXT("d"), TEXT("90")}, {TEXT("main"), TEXT("95")}};
+            Maker.Name = TEXT("木紋圓桌");
+            Maker.Sizes = {{TEXT("w"), TEXT("90")}, {TEXT("h"), TEXT("7400")}};
             Maker.Toggle(TEXT("sit")); Maker.Toggle(TEXT("open")); Maker.Toggle(TEXT("left"));
             Check(!Maker.Functions.Contains(TEXT("open")) && Maker.Functions.Contains(TEXT("left")), TEXT("opening out and to a side exclude each other"));
-            Check(Maker.Missing().Contains(TEXT("主體深度")), TEXT("the main part must be less deep than the whole"));
+            Check(Maker.Missing().Contains(TEXT("高")), TEXT("a size out of range is refused"));
             break;
         case 2:
-            Maker.Shape = TEXT("round"); Maker.Toggle(TEXT("sit")); Maker.Toggle(TEXT("left")); Maker.Toggle(TEXT("support"));
-            Check(Maker.Fields().Num() == 2 && Maker.Missing().IsEmpty(), TEXT("a round table needs a diameter and a height"));
+            Maker.Sizes.Add(TEXT("h"), TEXT("74")); Maker.Toggle(TEXT("sit")); Maker.Toggle(TEXT("left")); Maker.Toggle(TEXT("support")); ++Maker.Revision;
+            Check(Maker.Missing().IsEmpty(), TEXT("a round table needs a diameter and a height, and no depth"));
             break;
         case 3: Check(MakeFurniture({}) && Maker.Busy(), TEXT("start building")); break;
         case 4:

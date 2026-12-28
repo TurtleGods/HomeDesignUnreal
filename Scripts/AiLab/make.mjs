@@ -32,7 +32,7 @@ export function explain(e){
 }
 // The checks that a model did not pass, by kind.
 export function unmet(problems){
-  const kinds=problems.map(p=>/^The (width|height|depth)|Measured by the user/.test(p)?'尺寸':/outline|L-shaped|must be thin/.test(p)?'外形':/^(sit|open|left|right|support|rest|rail|hook|light)\b|^Function/.test(p)?'功能':/^Texture/.test(p)?'材質接縫':'結構');
+  const kinds=problems.map(p=>/^The (width|height|depth)|Measured by the user/.test(p)?'尺寸':/^(sit|open|left|right|support|rest|rail|hook|light)\b|^Function/.test(p)?'功能':/^Texture/.test(p)?'材質接縫':'結構');
   return [...new Set(kinds)];
 }
 
@@ -58,7 +58,7 @@ export async function make(run,{fetcher,key}={}){
     save({text:'AI 正在看照片與尺寸',total:before});
     const look=(part,N=640)=>view(part.checked,part.raw,{yaw:30,pitch:20,zoom:1,target:[0,0,0],N});
     const start=q.from?{script:fs.readFileSync(path.join(folder,q.from),'utf8'),feedback:q.feedback}:undefined;
-    const r=await work({key,model,request:q.name+(q.details?'\n'+q.details:''),size:q.size,functions:need,form:{shape:q.shape,...q.form},photos,steps:state.steps,effort:q.effort??'medium',budget,fetcher,start,
+    const r=await work({key,model,request:q.name+(q.details?'\n'+q.details:''),size:q.size,functions:need,form:q.form??{},photos,steps:state.steps,effort:q.effort??'medium',budget,fetcher,start,
       onStep:({step,tool,cost})=>save({step,text:tool?Doing[tool]??'正在處理':'AI 正在思考下一步',cost}),
       onModel:async v=>{const name=`preview-${v.n}.png`;fs.writeFileSync(path.join(run,name),await look(v));save({preview:name});}});
     fs.writeFileSync(path.join(run,'steps.json'),JSON.stringify({plan:r.plan,ending:r.ending,steps:r.transcript},null,1));

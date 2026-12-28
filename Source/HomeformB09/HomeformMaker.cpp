@@ -40,27 +40,18 @@ double Length(const TMap<FString, FString>& Sizes, const FString& Id)
 bool IsJob(const FString& Name) { FGuid Guid; return FGuid::ParseExact(Name, EGuidFormats::Digits, Guid); }
 }
 
-const TArray<TPair<FString, FString>>& FHomeformMaker::Shapes()
-{
-    static const TArray<TPair<FString, FString>> List = {{TEXT("box"),TEXT("方形")},{TEXT("round"),TEXT("圓形")},{TEXT("oval"),TEXT("橢圓形")},{TEXT("l"),TEXT("L 形")},{TEXT("flat"),TEXT("薄片")}};
-    return List;
-}
 const TArray<TPair<FString, FString>>& FHomeformMaker::AllFunctions()
 {
     static const TArray<TPair<FString, FString>> List = {{TEXT("sit"),TEXT("可以坐")},{TEXT("open"),TEXT("可以打開")},{TEXT("left"),TEXT("往左開")},{TEXT("right"),TEXT("往右開")},
-        {TEXT("support"),TEXT("可以放東西")},{TEXT("rest"),TEXT("放在桌面上")},{TEXT("rail"),TEXT("可以掛衣服")},{TEXT("hook"),TEXT("可以被掛起來")},{TEXT("light"),TEXT("可以發光")}};
+        {TEXT("support"),TEXT("上面可以放東西")},{TEXT("rest"),TEXT("是擺在桌上的小物")},{TEXT("rail"),TEXT("可以掛衣服")},{TEXT("hook"),TEXT("可以被掛起來")},{TEXT("light"),TEXT("可以發光")}};
     return List;
 }
 FString FHomeformMaker::KeyFile() { return FString(FPlatformProcess::UserHomeDir()) / TEXT(".homeform/openai-key.txt"); }
 
-// Only the sizes that mean something for the shape: a round table has a diameter, not a width and a depth.
+// The outline is the AI's to read from the photos. A round table has no depth to fill in, so the depth may be left out.
 TArray<FMakeField> FHomeformMaker::Fields() const
 {
-    if (Shape == TEXT("round")) return {{TEXT("w"),TEXT("直徑")},{TEXT("h"),TEXT("高")}};
-    if (Shape == TEXT("oval")) return {{TEXT("w"),TEXT("長")},{TEXT("d"),TEXT("寬")},{TEXT("h"),TEXT("高")}};
-    if (Shape == TEXT("l")) return {{TEXT("w"),TEXT("總寬")},{TEXT("d"),TEXT("總深")},{TEXT("h"),TEXT("高")},{TEXT("main"),TEXT("主體深度")}};
-    if (Shape == TEXT("flat")) return {{TEXT("w"),TEXT("寬")},{TEXT("h"),TEXT("高")},{TEXT("t"),TEXT("厚度"),true}};
-    return {{TEXT("w"),TEXT("寬")},{TEXT("d"),TEXT("深")},{TEXT("h"),TEXT("高")}};
+    return {{TEXT("w"),TEXT("寬（圓形填直徑）")},{TEXT("d"),TEXT("深"),true},{TEXT("h"),TEXT("高")}};
 }
 TArray<FMakeField> FHomeformMaker::FunctionFields() const
 {
@@ -92,7 +83,6 @@ FString FHomeformMaker::Missing() const
         if (!bEmpty && !Length(Sizes, Field.Id)) return FString::Printf(TEXT("%s請填 0.5 到 1000 公分的數字。"), *Field.Label);
     }
     if (Length(Sizes, TEXT("h")) > 8000) return TEXT("高度不能超過 800 公分。");
-    if (Shape == TEXT("l") && Length(Sizes, TEXT("main")) >= Length(Sizes, TEXT("d"))) return TEXT("主體深度要小於總深。");
     for (const FMakeField& Field : FunctionFields())
         if (!Sizes.FindRef(Field.Id).TrimStartAndEnd().IsEmpty())
         {
@@ -111,17 +101,15 @@ TSharedRef<FJsonObject> FHomeformMaker::Request(const FString& Feedback) const
     Json->SetStringField(TEXT("id"), TEXT("object"));
     Json->SetStringField(TEXT("pack"), PackId());
     Json->SetStringField(TEXT("name"), Name.TrimStartAndEnd().Left(60));
-    Json->SetStringField(TEXT("shape"), Shape);
     Json->SetStringField(TEXT("details"), Details.TrimStartAndEnd().Left(1000));
     Json->SetArrayField(TEXT("functions"), Strings(Functions));
     Json->SetArrayField(TEXT("photos"), Strings(Photos));
-    // Width, height, depth. A thickness that was not measured is null.
-    const double Width = Length(Sizes, TEXT("w")), Depth = Shape == TEXT("round") ? Width : Length(Sizes, Shape == TEXT("flat") ? TEXT("t") : TEXT("d"));
+    // Width, height, depth. A depth that was not measured is null.
+    const double Width = Length(Sizes, TEXT("w")), Depth = Length(Sizes, TEXT("d"));
     TArray<TSharedPtr<FJsonValue>> Size = {MakeShared<FJsonValueNumber>(Width), MakeShared<FJsonValueNumber>(Length(Sizes, TEXT("h")))};
     if (Depth) Size.Add(MakeShared<FJsonValueNumber>(Depth)); else Size.Add(MakeShared<FJsonValueNull>());
     Json->SetArrayField(TEXT("size"), Size);
     auto Form = MakeShared<FJsonObject>();
-    if (Shape == TEXT("l")) { Form->SetStringField(TEXT("corner"), Corner); Form->SetNumberField(TEXT("main"), Length(Sizes, TEXT("main"))); }
     for (const FMakeField& Field : FunctionFields()) if (const double Value = Length(Sizes, Field.Id)) Form->SetNumberField(Field.Id, Value);
     Json->SetObjectField(TEXT("form"), Form);
     Json->SetNumberField(TEXT("limit"), Limit);
@@ -165,7 +153,7 @@ void FHomeformMaker::New()
     if (Busy() || !IsOpen()) return;
     if (SaveDue) Save();
     Id = FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
-    Name.Reset(); Details.Reset(); Shape = TEXT("box"); Corner = TEXT("left");
+    Name.Reset(); Details.Reset();
     Sizes.Reset(); Functions.Reset(); Photos.Reset();
     Run = FRun(); Built = 0; bEditing = false; SaveDue = 0;
     List(); ++Revision;
@@ -177,8 +165,6 @@ void FHomeformMaker::Save()
     if (!IsOpen() || (Name.IsEmpty() && Photos.IsEmpty() && !Built)) return;
     auto Json = MakeShared<FJsonObject>();
     Json->SetStringField(TEXT("name"), Name);
-    Json->SetStringField(TEXT("shape"), Shape);
-    Json->SetStringField(TEXT("corner"), Corner);
     Json->SetStringField(TEXT("details"), Details);
     auto Lengths = MakeShared<FJsonObject>();
     for (const auto& Pair : Sizes) Lengths->SetStringField(Pair.Key, Pair.Value);
@@ -213,9 +199,6 @@ bool FHomeformMaker::Load(const FString& InId)
     New();
     Id = InId;
     Name = D::String(Json, TEXT("name")); Details = D::String(Json, TEXT("details"));
-    const FString Given = D::String(Json, TEXT("shape"));
-    if (Shapes().ContainsByPredicate([&](const auto& Pair) { return Pair.Key == Given; })) Shape = Given;
-    Corner = D::String(Json, TEXT("corner")) == TEXT("right") ? TEXT("right") : TEXT("left");
     if (const auto Lengths = D::Child(Json, TEXT("sizes")))
         for (const auto& Pair : Lengths->Values) Sizes.Add(FString(Pair.Key), Pair.Value->AsString());
     Json->TryGetStringArrayField(TEXT("functions"), Functions);
