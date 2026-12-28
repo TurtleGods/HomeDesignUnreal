@@ -62,7 +62,7 @@ FString SHomeformPanel::InspectorState(const AB09Walker& Walker)
             Parts += TEXT("|") + Group.Key + TEXT("=") + Walker.SelectedText(TEXT("PartFinishes.") + Group.Key + TEXT(".Surface.Material"));
     return Parts + FString::Printf(TEXT("%s|%s|%s|%s|%d%d%d%d|%d"), *Walker.SelectedId(), *D::String(Item, TEXT("Kind")), *D::String(D::Child(Item, TEXT("Surface")), TEXT("Material")),
         *D::String(Properties, TEXT("type")), D::Boolean(Properties, TEXT("can_sit")), Walker.SelectedHasLight(), D::Child(Properties, TEXT("hanging")).IsValid(),
-        Properties.IsValid(), Sides) + (Walker.CanOpen(Item) ? TEXT("|opens") : TEXT(""));
+        Properties.IsValid(), Sides) + (Walker.CanOpen(Item) ? TEXT("|opens") + FString::Join(Walker.OpenDirections(Item), TEXT("+")) : FString());
 }
 
 void SHomeformPanel::RebuildInspector()
@@ -212,8 +212,30 @@ void SHomeformPanel::RebuildInspector()
     if (Walker->CanOpen(Item))
     {
         Head(TEXT("開關"));
-        Row(Button([](AB09Walker& Target) { return Target.OpenLabel(Target.SelectedItem()) + TEXT(" (F)"); }, [](AB09Walker& Target) { Target.ToggleOpen(Target.SelectedId()); }));
-        Row(Note(TEXT("漫遊時看著它按 F 也可以開關。狀態會跟著專案儲存。")));
+        const TArray<FString> Directions = Walker->OpenDirections(Item);
+        if (Directions.Num() == 2)
+        {
+            // Both ways side by side, so that it can go straight from one to the other.
+            auto Way = [&](const FString& Direction)
+            {
+                const auto* Shape = Walker->World->OpenShape(Walker->World->ResolveModel(Item), Direction);
+                const FString Label = D::String(Shape->Properties, TEXT("open_label"), TEXT("打開"));
+                return Button([Label, Direction](AB09Walker& Target)
+                {
+                    const bool bNow = Target.SelectedFlag(TEXT("Open")) && Target.SelectedText(TEXT("OpenDirection")) == Direction;
+                    return bNow ? TEXT("✓ ") + Label : Label;
+                }, [Direction](AB09Walker& Target) { Target.OpenTowards(Target.SelectedId(), Direction); });
+            };
+            Row(Pair(Way(Directions[0]), Way(Directions[1])));
+            Row(Button([](AB09Walker& Target) { return Target.SelectedFlag(TEXT("Open")) ? TEXT("關上 (F)") : TEXT("✓ 已關上"); },
+                [](AB09Walker& Target) { if (Target.SelectedFlag(TEXT("Open"))) Target.ToggleOpen(Target.SelectedId()); }));
+            Row(Note(TEXT("左右以物件正面看為準。漫遊時看著左側或右側按 F，就往那一側開。")));
+        }
+        else
+        {
+            Row(Button([](AB09Walker& Target) { return Target.OpenLabel(Target.SelectedItem()) + TEXT(" (F)"); }, [](AB09Walker& Target) { Target.ToggleOpen(Target.SelectedId()); }));
+            Row(Note(TEXT("漫遊時看著它按 F 也可以開關。狀態會跟著專案儲存。")));
+        }
     }
     if (D::String(Item, TEXT("ModelId")) == TEXT("homeform-lounge/ivory-wave-curtain-275"))
     {

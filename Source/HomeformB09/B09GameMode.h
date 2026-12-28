@@ -70,10 +70,17 @@ public:
     TWeakObjectPtr<AHomeDesignItem> SitTarget;
     // Opening and closing: a fridge door, a curtain. OpenTarget is what the walker is looking at.
     TWeakObjectPtr<AHomeDesignItem> OpenTarget;
+    // Of something that opens to either side, the way that lies on the side being looked at, and whether it is seen from behind.
+    FString OpenAim;
+    bool bOpenFromBehind = false;
     bool CanOpen(const TSharedPtr<FJsonObject>& Item) const;
     // What using it would do now, e.g. 打開冰箱門 or 關上冰箱門.
-    FString OpenLabel(const TSharedPtr<FJsonObject>& Item) const;
-    bool ToggleOpen(const FString& Id);
+    FString OpenLabel(const TSharedPtr<FJsonObject>& Item, const FString& Direction = FString()) const;
+    // The directions it can open to; empty unless there is a choice.
+    TArray<FString> OpenDirections(const TSharedPtr<FJsonObject>& Item) const;
+    // Closes what is open; opens what is closed, the given way or else the way it was opened last.
+    bool ToggleOpen(const FString& Id, const FString& Direction = FString());
+    bool OpenTowards(const FString& Id, const FString& Direction);
     void UseKey();
     FString SelectedId() const;
     TArray<FString> SelectionIds() const;

@@ -268,15 +268,47 @@ void AB09Walker::TickWalk()
     }
     // What the view is aimed at, within arm's reach: something to open, or a seat.
     AHomeDesignItem* Aimed = nullptr;
+    FVector AimedAt = FVector::ZeroVector, AimedFrom = FVector::ZeroVector;
+    bool bAimHit = false;
     {
         FVector Eye; FRotator ViewRotation;
         PC->GetPlayerViewPoint(Eye, ViewRotation);
         FHitResult Hit;
         FCollisionQueryParams Query; Query.bTraceComplex = true; Query.AddIgnoredActor(this);
-        if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + ViewRotation.Vector() * 260, ECC_Visibility, Query)) Aimed = Cast<AHomeDesignItem>(Hit.GetActor());
+        bAimHit = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + ViewRotation.Vector() * 260, ECC_Visibility, Query);
+        if (bAimHit) Aimed = Cast<AHomeDesignItem>(Hit.GetActor());
         if (Aimed && !Aimed->Data) Aimed = nullptr;
+        AimedAt = Hit.ImpactPoint; AimedFrom = Eye;
     }
     OpenTarget = Aimed && !bPhoto && CanOpen(Aimed->Data) ? Aimed : nullptr;
+    OpenAim.Reset(); bOpenFromBehind = false;
+    if (!OpenTarget.IsValid() && !bPhoto)
+    {
+        // A sliding screen or a drawn curtain leaves a gap that the view goes through. Looking into the gap, within
+        // its frame and before whatever lies behind, still means the screen.
+        const FVector Look = PC->GetControlRotation().Vector();
+        double Nearest = bAimHit ? FVector::Dist(AimedFrom, AimedAt) : 260;
+        for (const auto& Value : World->Document.Items())
+        {
+            const auto Item = Value->AsObject();
+            auto* Actor = FHomeformDocument::String(Item, TEXT("Kind")) == TEXT("model") && !OpenDirections(Item).IsEmpty() ? World->FindActor(FHomeformDocument::String(Item, TEXT("Id"))) : nullptr;
+            if (!Actor || !Actor->Data) continue;
+            const FVector Size = AHomeDesignItem::SizeOf(Item), Eye = Actor->GetActorTransform().InverseTransformPosition(AimedFrom), Ray = Actor->GetActorTransform().InverseTransformVector(Look);
+            // Where the view crosses the plane through the item's middle, facing its front.
+            if (FMath::Abs(Ray.Y) < .05) continue;
+            const double Distance = -Eye.Y / Ray.Y;
+            const FVector At = Eye + Ray * Distance;
+            if (Distance <= 0 || Distance > Nearest || FMath::Abs(At.X) > Size.X / 2 || At.Z < 0 || At.Z > Size.Z) continue;
+            Nearest = Distance; OpenTarget = Actor; AimedAt = Actor->GetActorTransform().TransformPosition(At);
+        }
+    }
+    if (OpenTarget.IsValid() && !OpenDirections(OpenTarget->Data).IsEmpty())
+    {
+        // In the item's own frame its front is +Y, and its left, as seen from the front, is -X.
+        const FTransform& Frame = OpenTarget->GetActorTransform();
+        OpenAim = Frame.InverseTransformPosition(AimedAt).X < 0 ? TEXT("left") : TEXT("right");
+        bOpenFromBehind = Frame.InverseTransformPosition(AimedFrom).Y < 0;
+    }
     if (bFreeWalk)
     {
         const FVector Input = FVector(PanForward, PanRight, 0).GetClampedToMaxSize(1.);

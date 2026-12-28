@@ -158,11 +158,13 @@
 
 - 編輯時：選取後在右側「開關」按一下，或按 F。
 - 漫遊與人物視角：看著它（2.6 公尺內），狀態列出現「按 F 打開冰箱門」之類的提示時按 F。
+- 能往左也能往右開的物件（例如紗窗），右側會並列「往左打開」「往右打開」和「關上」，可以直接從一邊換到另一邊。左右以物件正面看為準。
+- 漫遊時看著這種物件的左半或右半邊按 F，就往那一側開；從背面看時，提示文字會照你看到的左右顯示。編輯時按 F 則往上次的方向開。方向存在物件的 `OpenDirection` 欄位。
 - 開關是直接換成另一個形狀，沒有過場動畫。狀態存在專案裡（物件的 `Open` 欄位），可以復原；鎖定的物件一樣能開關。
 - 冰箱開門後門板會佔掉前方約 40 公分，人物走不過去；內部是通用配置（左冷凍、右冷藏、玻璃層板、下方抽屜、門邊置物架），不是該型號的實際內部。
 - 波浪簾收到軌道左端，羅馬簾摺到上方；收起後陽光直接照進來，窗簾發亮的背光也跟著關掉。
 
-要讓其他模型也能開關，在同一個套件加一個「開啟狀態」的模型，其 `properties` 寫上 `variant_of`（原模型 ID）、`variant_offset_m`（它的底部中心相對原模型底部中心的位置，glTF 座標）與 `open_label`／`close_label`（按鈕文字）。這種模型不會出現在目錄裡。產生器的寫法見 `Scripts/AssetBuilders/variant.mjs` 與兩個冰箱、窗簾的產生器。
+要讓其他模型也能開關，在同一個套件加一個「開啟狀態」的模型，其 `properties` 寫上 `variant_of`（原模型 ID）、`variant_offset_m`（它的底部中心相對原模型底部中心的位置，glTF 座標）與 `open_label`／`close_label`（按鈕文字）。要能往兩側開，就加兩個，各自再寫上 `open_direction`（`left` 或 `right`）。這種模型不會出現在目錄裡。產生器的寫法見 `Scripts/AssetBuilders/variant.mjs` 與兩個冰箱、窗簾的產生器。
 
 **漫遊照明**：「一般補光」時，鏡頭帶一盞不投影的柔光，沒放燈的房間也看得清楚；「僅燈光」時只有放進去的燈具與日光，用來看實際的燈光效果。下照式吊燈打到地板、桌面後的反彈由 Lumen 計算，需在「高畫質」才有。
 
@@ -241,6 +243,9 @@ $editor = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor
 
 # 開關冰箱與窗簾：完成標記 HOMEFORM_OPEN_COMPLETE failures=0，截圖在 Saved\Tests\Open
 & $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1600 -ResY=900 -HomeformDesignSmoke -HomeformOpenSmoke -unattended
+
+# 家具功能（坐、開門、左右開、放東西、掛衣服、發光）：先執行 node Scripts/AiLab/functions-pack.mjs；完成標記 HOMEFORM_FUNCTION_COMPLETE failures=0，截圖在 Saved\Tests\Functions
+& $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1600 -ResY=900 -HomeformDesignSmoke -HomeformFunctionSmoke "-HomeformPackZip=$PWD\Saved\AiLab\functions-pack" -unattended
 
 # AI 助理的圓球與視窗（不送出請求）：完成標記 HOMEFORM_AI_COMPLETE failures=0，截圖在 Saved\Screenshots
 & $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1600 -ResY=900 -HomeformDesignSmoke -HomeformAiSmoke -unattended

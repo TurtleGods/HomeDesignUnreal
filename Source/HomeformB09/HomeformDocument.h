@@ -32,6 +32,8 @@ public:
     bool SetNumber(const FString& Id, const FString& Field, double Value);
     bool SetString(const FString& Id, const FString& Field, const FString& Value);
     bool SetBoolean(const FString& Id, const FString& Field, bool Value);
+    // Opens an item towards a direction, or closes it, as one undo step. Allowed on a locked item.
+    bool SetOpen(const FString& Id, bool bOpen, const FString& Direction = FString());
     bool SetRootBoolean(const FString& Field, bool Value);
     // One undo step around any change to an item (locks apply) or, with an empty Id, to the project itself.
     bool Edit(const FString& Id, TFunctionRef<void(const TSharedPtr<FJsonObject>&)> Change);

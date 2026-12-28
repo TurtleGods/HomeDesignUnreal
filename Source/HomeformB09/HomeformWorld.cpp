@@ -527,7 +527,7 @@ void AHomeformWorld::BuildVisual(AHomeDesignItem* Actor, const TSharedPtr<FJsonO
         // Aquarium geometry is assembled by the actor so its glass and fish can move independently.
         const bool bAquarium = Entry && FHomeformDocument::String(Entry->Properties, TEXT("type")) == TEXT("aquarium");
         // An opened fridge or a drawn-back curtain is the same item wearing its other shape.
-        const auto* Shape = Entry && !bAquarium && FHomeformDocument::Boolean(Item, TEXT("Open")) ? OpenShape(Entry) : nullptr;
+        const auto* Shape = Entry && !bAquarium && FHomeformDocument::Boolean(Item, TEXT("Open")) ? OpenShape(Item) : nullptr;
         const auto* Source = Shape ? Shape : Entry;
         Actor->BuildModel(Item, Entry, Source && !bAquarium && Source->MeshPath.IsEmpty() ? RuntimeMesh(*Source) : nullptr, Shape);
         return;
@@ -837,16 +837,37 @@ const FHomeformCatalogEntry* AHomeformWorld::ResolveModel(const TSharedPtr<FJson
 bool AHomeformWorld::IsVariant(const FHomeformCatalogEntry& Entry)
 { return Entry.Properties && Entry.Properties->HasTypedField<EJson::String>(TEXT("variant_of")); }
 
-const FHomeformCatalogEntry* AHomeformWorld::OpenShape(const FHomeformCatalogEntry* Model) const
+TArray<const FHomeformCatalogEntry*> AHomeformWorld::OpenShapes(const FHomeformCatalogEntry* Model) const
 {
+    TArray<const FHomeformCatalogEntry*> Shapes;
     FString Pack, Name;
-    if (!Model || IsVariant(*Model) || !Model->Id.Split(TEXT("/"), &Pack, &Name, ESearchCase::CaseSensitive, ESearchDir::FromEnd)) return nullptr;
+    if (!Model || IsVariant(*Model) || !Model->Id.Split(TEXT("/"), &Pack, &Name, ESearchCase::CaseSensitive, ESearchDir::FromEnd)) return Shapes;
     auto Opens = [&](const FHomeformCatalogEntry& Entry)
     { return Entry.Id.StartsWith(Pack + TEXT("/")) && FHomeformDocument::String(Entry.Properties, TEXT("variant_of")) == Name; };
+    auto Direction = [](const FHomeformCatalogEntry* Entry) { return FHomeformDocument::String(Entry->Properties, TEXT("open_direction")); };
+    auto Collect = [&](const TArray<FHomeformCatalogEntry>& Entries)
+    {
+        for (const auto& Entry : Entries)
+            if (Opens(Entry) && !Shapes.ContainsByPredicate([&](const auto* Other) { return Direction(Other) == Direction(&Entry); })) Shapes.Add(&Entry);
+    };
     // An installed pack first, then the models prepared with the application.
-    if (const auto* Found = Installed.FindByPredicate(Opens)) return Found;
-    return Catalog.Entries.FindByPredicate(Opens);
+    Collect(Installed);
+    if (Shapes.IsEmpty()) Collect(Catalog.Entries);
+    // Left comes before right, whatever order the pack lists them in.
+    Shapes.StableSort([&](const FHomeformCatalogEntry& A, const FHomeformCatalogEntry& B) { return Direction(&A) == TEXT("left") && Direction(&B) != TEXT("left"); });
+    return Shapes;
 }
+
+const FHomeformCatalogEntry* AHomeformWorld::OpenShape(const FHomeformCatalogEntry* Model, const FString& Direction) const
+{
+    const auto Shapes = OpenShapes(Model);
+    if (Shapes.IsEmpty()) return nullptr;
+    const auto* Found = Shapes.FindByPredicate([&](const auto* Entry) { return FHomeformDocument::String(Entry->Properties, TEXT("open_direction")) == Direction; });
+    return Found ? *Found : Shapes[0];
+}
+
+const FHomeformCatalogEntry* AHomeformWorld::OpenShape(const TSharedPtr<FJsonObject>& Item) const
+{ return OpenShape(ResolveModel(Item), FHomeformDocument::String(Item, TEXT("OpenDirection"))); }
 
 int32 AHomeformWorld::CountUsing(const FString& PackId) const
 {

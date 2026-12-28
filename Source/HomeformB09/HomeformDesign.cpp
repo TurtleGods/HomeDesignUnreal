@@ -57,7 +57,14 @@ FString AB09Walker::StatusText() const
     if (bPhoto) return FString::Printf(TEXT("攝影 · 高度 %.0f cm · H 隱藏面板 · 空白鍵拍照 · Esc 返回漫遊"), FreeHeight);
     // Looking at something that opens comes before the general hints.
     if (OpenTarget.IsValid() && OpenTarget->Data && CanOpen(OpenTarget->Data))
-        return FString::Printf(TEXT("按 F %s「%s」"), *OpenLabel(OpenTarget->Data), *FHomeformDocument::String(OpenTarget->Data, TEXT("Name")));
+    {
+        FString Label = OpenLabel(OpenTarget->Data, OpenAim);
+        const bool bChoice = !OpenAim.IsEmpty() && !FHomeformDocument::Boolean(OpenTarget->Data, TEXT("Open"));
+        // The pack names directions as seen from the front; from behind they are the other way round.
+        if (bChoice && bOpenFromBehind)
+            Label = Label.Contains(TEXT("左")) ? Label.Replace(TEXT("左"), TEXT("右")) : Label.Replace(TEXT("右"), TEXT("左"));
+        return FString::Printf(TEXT("按 F %s「%s」%s"), *Label, *FHomeformDocument::String(OpenTarget->Data, TEXT("Name")), bChoice ? TEXT(" · 看向另一側可換方向") : TEXT(""));
+    }
     if (bFreeWalk) return FString::Printf(TEXT("自由漫遊 · 高度 %.0f cm · WASD 移動 · 右鍵拖曳轉向 · 滾輪升降 · C 攝影 · Home 重設 · Esc 返回"), FreeHeight);
     if (WalkPersonId.IsEmpty()) return bSeated ? TEXT("按 X 起身") : TEXT("WASD 走動 · 滑鼠 視角 · X 坐下／起身");
     if (bSeated) return TEXT("X 起身 · 右鍵拖曳轉動視角 · Esc 結束");
@@ -473,28 +480,48 @@ void AB09Walker::ToggleSelectedLight()
 }
 bool AB09Walker::CanOpen(const TSharedPtr<FJsonObject>& Item) const
 { return World && Item && FHomeformDocument::String(Item, TEXT("Kind")) == TEXT("model") && World->OpenShape(Item); }
-FString AB09Walker::OpenLabel(const TSharedPtr<FJsonObject>& Item) const
+TArray<FString> AB09Walker::OpenDirections(const TSharedPtr<FJsonObject>& Item) const
 {
-    const auto* Shape = CanOpen(Item) ? World->OpenShape(Item) : nullptr;
+    TArray<FString> Directions;
+    if (CanOpen(Item))
+        for (const auto* Shape : World->OpenShapes(World->ResolveModel(Item))) Directions.Add(FHomeformDocument::String(Shape->Properties, TEXT("open_direction")));
+    if (Directions.Num() < 2) Directions.Reset();
+    return Directions;
+}
+FString AB09Walker::OpenLabel(const TSharedPtr<FJsonObject>& Item, const FString& Direction) const
+{
+    const bool bOpen = FHomeformDocument::Boolean(Item, TEXT("Open"));
+    const auto* Shape = !CanOpen(Item) ? nullptr : bOpen || Direction.IsEmpty() ? World->OpenShape(Item) : World->OpenShape(World->ResolveModel(Item), Direction);
     if (!Shape) return FString();
-    return FHomeformDocument::Boolean(Item, TEXT("Open")) ? FHomeformDocument::String(Shape->Properties, TEXT("close_label"), TEXT("關上"))
+    return bOpen ? FHomeformDocument::String(Shape->Properties, TEXT("close_label"), TEXT("關上"))
         : FHomeformDocument::String(Shape->Properties, TEXT("open_label"), TEXT("打開"));
 }
-bool AB09Walker::ToggleOpen(const FString& Id)
+bool AB09Walker::ToggleOpen(const FString& Id, const FString& Direction)
 {
     const auto Item = World ? World->Document.Find(Id) : nullptr;
     if (!CanOpen(Item)) return false;
-    const FString Done = OpenLabel(Item);
-    if (!World->Document.SetBoolean(Id, TEXT("Open"), !FHomeformDocument::Boolean(Item, TEXT("Open")))) { Notice = World->Document.Status; return false; }
+    const FString Done = OpenLabel(Item, Direction);
+    const bool bOpen = !FHomeformDocument::Boolean(Item, TEXT("Open"));
+    if (!World->Document.SetOpen(Id, bOpen, Direction.IsEmpty() ? FHomeformDocument::String(Item, TEXT("OpenDirection")) : Direction)) { Notice = World->Document.Status; return false; }
     Changed();
     Notice = TEXT("已") + Done + TEXT("。");
+    return true;
+}
+bool AB09Walker::OpenTowards(const FString& Id, const FString& Direction)
+{
+    const auto Item = World ? World->Document.Find(Id) : nullptr;
+    if (!OpenDirections(Item).Contains(Direction)) return false;
+    const FString Label = FHomeformDocument::String(World->OpenShape(World->ResolveModel(Item), Direction)->Properties, TEXT("open_label"), TEXT("打開"));
+    if (!World->Document.SetOpen(Id, true, Direction)) { Notice = World->Document.Status; return false; }
+    Changed();
+    Notice = TEXT("已") + Label + TEXT("。");
     return true;
 }
 // F: in a walk, use what is being looked at; while arranging, the selected piece, or else its light.
 void AB09Walker::UseKey()
 {
     if (!World) return;
-    if (!bDesign) { if (OpenTarget.IsValid() && OpenTarget->Data) ToggleOpen(OpenTarget->Id()); return; }
+    if (!bDesign) { if (OpenTarget.IsValid() && OpenTarget->Data) ToggleOpen(OpenTarget->Id(), OpenAim); return; }
     if (CanOpen(SelectedItem())) ToggleOpen(SelectedId()); else ToggleSelectedLight();
 }
 bool AB09Walker::LightsOnly() const { return World && World->LightsOnly(); }

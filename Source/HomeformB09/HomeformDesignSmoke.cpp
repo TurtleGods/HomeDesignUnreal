@@ -21,6 +21,7 @@
 #include "HAL/FileManager.h"
 #include "HomeDesignItem.h"
 #include "HomeformWorld.h"
+#include "HomeformHanging.h"
 #include "HomeformPanel.h"
 #include "HomeformAuth.h"
 #include "Framework/Application/SlateApplication.h"
@@ -217,6 +218,178 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             }
         }
         if (Frame % 70 == 60) FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("open-%d.png"), Step), false, false);
+        return;
+    }
+    // -HomeformPackShow -HomeformPackZip=<folder>: stands every model of a pack in a row in an empty room and uses it:
+    // a person sits on it, something is put on it, it opens. Pictures in Saved/Tests/PackShow.
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformPackShow")))
+    {
+        using D = FHomeformDocument;
+        static TArray<FString> Shown;
+        const FString Dir = FPaths::ProjectSavedDir() / TEXT("Tests/PackShow");
+        const int32 Frame = DesignStep++, Step = Frame / 120;
+        if (Frame == 0)
+        {
+            Shown.Reset();
+            IFileManager::Get().MakeDirectory(*Dir, true);
+            RunProject(TEXT("new:empty"));
+            ShowOrbit();
+            FString Folder, Error; FHomeformPack Pack;
+            FParse::Value(FCommandLine::Get(), TEXT("HomeformPackZip="), Folder);
+            Check(World->Packs.Install(Folder, Pack, Error), *FString::Printf(TEXT("Install the pack %s"), *Error));
+            World->RefreshPacks();
+            const FHomeformPackModel* Small = Pack.Models.FindByPredicate([](const auto& Model) { return D::Boolean(Model.Properties, TEXT("rests_on_surfaces")); });
+            double X = -270;
+            for (const auto& Model : Pack.Models)
+            {
+                if (Model.Properties->HasField(TEXT("variant_of")) || &Model == Small) continue;
+                PlaceModel(Pack.Id / Model.Id);
+                const FVector Where(X + Model.Size.X / 2, -60, 0);
+                X += Model.Size.X + 35;
+                Check(ConfirmPlacementAt(Where), *FString::Printf(TEXT("Place %s"), *Model.Id));
+                const FString Id = SelectedId();
+                Shown.Add(Id);
+                if (D::Boolean(Model.Properties, TEXT("can_sit")))
+                {
+                    BeginPlacement(World->NewBuiltinItem(TEXT("person"), TEXT("人物")));
+                    ConfirmPlacementAt(Where + FVector(-Model.Size.X * .2, Model.Size.Y / 2 + 40, 0));
+                    Check(SitPerson(SelectedId()) && D::String(SelectedItem(), TEXT("SeatId")) == Id, *FString::Printf(TEXT("Sit on %s"), *Model.Id));
+                }
+                if (Small && Model.Properties->HasField(TEXT("support_surface_height_m")))
+                {
+                    PlaceModel(Pack.Id / Small->Id);
+                    ConfirmPlacementAt(Where);
+                    Check(FMath::IsNearlyEqual(AHomeDesignItem::PositionOf(SelectedItem()).Z, D::Number(Model.Properties, TEXT("support_surface_height_m")) * 100, .5), *FString::Printf(TEXT("Put something on %s"), *Model.Id));
+                }
+            }
+            Select(TEXT(""));
+            Focus = FVector(-20, -40, 60); OrbitDistance = 520; OrbitPitch = -12; OrbitYaw = -90;
+        }
+        else if (Frame % 120 == 0 && Step == 1)
+        {
+            for (const FString& Id : Shown)
+                if (CanOpen(World->Document.Find(Id)))
+                {
+                    Check(ToggleOpen(Id), TEXT("Open it"));
+                    Focus = World->FindActor(Id)->GetActorLocation() + FVector(0, 20, 85); OrbitDistance = 330; OrbitPitch = -10; OrbitYaw = -105;
+                }
+        }
+        else if (Frame % 120 == 0 && Step - 2 < Shown.Num())
+        {
+            const auto* Actor = World->FindActor(Shown[Step - 2]);
+            Focus = Actor->GetActorLocation() + FVector(0, 0, AHomeDesignItem::SizeOf(Actor->Data).Z * .5);
+            OrbitDistance = 110 + AHomeDesignItem::SizeOf(Actor->Data).Size() * .75; OrbitPitch = -15; OrbitYaw = -65;
+        }
+        else if (Frame % 120 == 0)
+        {
+            UE_LOG(LogTemp, Display, TEXT("HOMEFORM_PACK_SHOW_COMPLETE failures=%d"), DesignFailures);
+            FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+            return;
+        }
+        if (Frame % 120 == 110) FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("show-%d.png"), Step), false, false);
+        return;
+    }
+    // -HomeformFunctionSmoke -HomeformPackZip=<folder>: the pack from Scripts/AiLab/functions-pack.mjs sits, opens,
+    // opens to either side, carries things and clothes, and gives light.
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformFunctionSmoke")))
+    {
+        static FString Screen, Cabinet;
+        const FString Dir = FPaths::ProjectSavedDir() / TEXT("Tests/Functions"), Pre = TEXT("homeform-ai-functions-test/");
+        const int32 Frame = DesignStep++, Step = Frame / 70;
+        auto Item = [this](const FString& Id) { return World->Document.Find(Id); };
+        // Where the drawn shape's middle lies along the item's width: what opens left goes to -X.
+        auto Side = [this](const FString& Id)
+        {
+            auto* Actor = World->FindActor(Id);
+            const auto* Mesh = Actor ? Actor->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+            const auto* Shape = World->OpenShape(World->Document.Find(Id));
+            const bool bOpen = FHomeformDocument::Boolean(World->Document.Find(Id), TEXT("Open"));
+            return !Mesh || Actor->bMissingModel ? FString(TEXT("missing")) : !bOpen ? FString(TEXT("closed")) : Mesh->GetStaticMesh() == World->RuntimeMesh(*Shape) ? FHomeformDocument::String(Shape->Properties, TEXT("open_direction")) : FString(TEXT("wrong"));
+        };
+        auto Place = [this, &Pre](const TCHAR* Name, const FVector& Where)
+        {
+            PlaceModel(Pre + Name);
+            Check(ConfirmPlacementAt(Where), *FString::Printf(TEXT("Place %s"), Name));
+            return SelectedId();
+        };
+        auto LookFrom = [this](const FVector& Eye, const FVector& At) { SetActorLocation(Eye - FVector(0, 0, 72)); Notice.Reset(); GetController()->SetControlRotation((At - Eye).Rotation()); };
+        if (Frame == 0)
+        {
+            IFileManager::Get().MakeDirectory(*Dir, true);
+            RunProject(TEXT("new:empty"));
+            ShowOrbit();
+            FString Folder, Error; FHomeformPack Pack;
+            FParse::Value(FCommandLine::Get(), TEXT("HomeformPackZip="), Folder);
+            Check(World->Packs.Install(Folder, Pack, Error), TEXT("Install the pack of functions"));
+            World->RefreshPacks();
+            const FString Chair = Place(TEXT("fn-chair"), FVector(-250, 0, 0));
+            BeginPlacement(World->NewBuiltinItem(TEXT("person"), TEXT("人物")));
+            Check(ConfirmPlacementAt(FVector(-250, 80, 0)), TEXT("Place a person"));
+            Check(SitPerson(SelectedId(), Chair) && SelectedSeated(), TEXT("The chair is sat on"));
+            Cabinet = Place(TEXT("fn-cabinet"), FVector(-120, 0, 0));
+            Check(CanOpen(SelectedItem()) && OpenDirections(SelectedItem()).IsEmpty(), TEXT("The cabinet opens one way only"));
+            Place(TEXT("fn-vase"), FVector(-120, 0, 0));
+            Check(FMath::IsNearlyEqual(AHomeDesignItem::PositionOf(SelectedItem()).Z, 76., .3), TEXT("The vase stands on the cabinet"));
+            const FString Rail = Place(TEXT("fn-clothes-rail"), FVector(20, -100, 0));
+            Place(TEXT("fn-hanger"), FVector(20, 100, 0));
+            const auto Hanger = SelectedItem();
+            Hanger->SetStringField(TEXT("HangParent"), Rail);
+            Check(HomeHanging::Apply(Hanger, Item(Rail)) && FMath::IsNearlyEqual(AHomeDesignItem::PositionOf(Hanger).Z + FHomeformDocument::Number(Hanger, TEXT("Height")) * 100, 151.6, 1.), TEXT("The hanger hangs from the rail"));
+            World->SyncItem(SelectedId());
+            Place(TEXT("fn-pendant"), FVector(-120, 120, 0));
+            Check(SelectedHasLight(), TEXT("The pendant gives light"));
+            Screen = Place(TEXT("fn-window-screen"), FVector(200, 0, 0));
+            Check(OpenDirections(SelectedItem()) == TArray<FString>({ TEXT("left"), TEXT("right") }) && Side(Screen) == TEXT("closed"), TEXT("The screen opens to either side"));
+            Check(OpenLabel(SelectedItem(), TEXT("right")).Contains(TEXT("右")), TEXT("Each way has its own label"));
+            Focus = FVector(0, 0, 90); OrbitDistance = 620; OrbitPitch = -12; OrbitYaw = -90;
+        }
+        else if (Frame % 70 == 0)
+        {
+            const FString Saved = Dir / TEXT("roundtrip.homeform.json");
+            const FVector At = World->FindActor(Screen)->GetActorLocation() + FVector(0, 0, 80);
+            switch (Step)
+            {
+            case 1:
+                Check(ToggleOpen(Cabinet) && FHomeformDocument::Boolean(Item(Cabinet), TEXT("Open")), TEXT("The cabinet opens"));
+                Select(Screen);
+                Check(OpenTowards(Screen, TEXT("left")) && Side(Screen) == TEXT("left"), TEXT("Open to the left"));
+                break;
+            case 2:
+                Check(OpenTowards(Screen, TEXT("right")) && Side(Screen) == TEXT("right"), TEXT("Straight over to the right"));
+                UndoEdit();
+                Check(Side(Screen) == TEXT("left"), TEXT("One undo returns to the left"));
+                OpenTowards(Screen, TEXT("right"));
+                Check(!OpenTowards(Screen, TEXT("up")), TEXT("A direction it does not have is refused"));
+                break;
+            case 3:
+                Check(World->Document.Save(Saved) && World->LoadProject(Saved) && Side(Screen) == TEXT("right"), TEXT("The direction survives saving and reloading"));
+                Check(World->Document.SetItemLocked(Screen, true) && ToggleOpen(Screen) && Side(Screen) == TEXT("closed") && ToggleOpen(Screen) && Side(Screen) == TEXT("right"), TEXT("Locked, it closes and opens the way it last did"));
+                ToggleOpen(Screen);
+                // Stand in front and look at its left side.
+                ToggleWalk();
+                LookFrom(At + FVector(0, 150, 0), At + FVector(-15, 0, 0));
+                break;
+            case 4:
+                Check(OpenTarget.Get() == World->FindActor(Screen) && OpenAim == TEXT("left") && StatusText().Contains(TEXT("往左")), TEXT("Looking at the mesh on the left offers to open left"));
+                LookFrom(At + FVector(0, 150, 0), At + FVector(35, 0, 0));
+                break;
+            case 5:
+                Check(OpenTarget.Get() == World->FindActor(Screen) && OpenAim == TEXT("right") && StatusText().Contains(TEXT("往右")), TEXT("Looking through the gap on the right offers to open right"));
+                UseKey();
+                Check(Side(Screen) == TEXT("right"), TEXT("F opens it to the side looked at"));
+                ToggleOpen(Screen);
+                LookFrom(At + FVector(0, -150, 0), At + FVector(35, 0, 0));
+                break;
+            case 6:
+                Check(OpenAim == TEXT("right") && bOpenFromBehind && StatusText().Contains(TEXT("往左")), TEXT("From behind, the words follow the viewer"));
+                break;
+            case 7:
+                UE_LOG(LogTemp, Display, TEXT("HOMEFORM_FUNCTION_COMPLETE failures=%d"), DesignFailures);
+                FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+                return;
+            }
+        }
+        if (Frame % 70 == 60) FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("function-%d.png"), Step), false, false);
         return;
     }
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformFixtureSmoke")))

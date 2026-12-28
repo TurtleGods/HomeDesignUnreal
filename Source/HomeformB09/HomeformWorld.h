@@ -74,9 +74,13 @@ public:
     const FHomeformCatalogEntry* FindModel(const FString& Id) const;
     const FHomeformCatalogEntry* ResolveModel(const TSharedPtr<FJsonObject>& Item) const;
     // A model that can be opened has a second shape in its pack, listed as a model whose variant_of names it.
+    // One that opens to either side has a shape for each, told apart by open_direction ("left" or "right").
     static bool IsVariant(const FHomeformCatalogEntry& Entry);
-    const FHomeformCatalogEntry* OpenShape(const FHomeformCatalogEntry* Model) const;
-    const FHomeformCatalogEntry* OpenShape(const TSharedPtr<FJsonObject>& Item) const { return OpenShape(ResolveModel(Item)); }
+    TArray<const FHomeformCatalogEntry*> OpenShapes(const FHomeformCatalogEntry* Model) const;
+    // The shape for a direction, or the first when the model has none for it.
+    const FHomeformCatalogEntry* OpenShape(const FHomeformCatalogEntry* Model, const FString& Direction = FString()) const;
+    // The shape an item wears when open: that of its own OpenDirection.
+    const FHomeformCatalogEntry* OpenShape(const TSharedPtr<FJsonObject>& Item) const;
     // A piece's furniture properties: its own once edited, otherwise its catalogue model's.
     TSharedPtr<FJsonObject> PropertiesOf(const TSharedPtr<FJsonObject>& Item) const;
     bool CanSitOn(const TSharedPtr<FJsonObject>& Item) const;
