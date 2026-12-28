@@ -115,13 +115,13 @@
 家具來自套件（`catalog.json`，`format: homeform-model-pack-v1`，模型為 GLB）。目錄下方：
 
 - 「可安裝的套件」列出隨程式附帶的套件，按「安裝」。
-- 「從檔案安裝套件…」可選套件 ZIP，或套件資料夾裡的 `catalog.json`。
+- 「安裝與管理套件」裡的「安裝物件、材質或環境套件…」可選套件 ZIP，或套件資料夾裡的 `catalog.json`。
 - 安裝前會顯示名稱、版本、物件數量與安裝位置；確認後才寫入 `model-packs\<id>\<版本>`。
 - 「已安裝的物件套件」可移除（需按兩次確認）。已放在場景裡的家具不會被刪除。
 
 套件、專案與設定存放的位置：打包後的程式放在程式所在資料夾（`model-packs`、`Projects`），開發執行時放在 `Saved`。
 
-隨附套件的模型已預先轉成 Unreal 網格。套件 ZIP 若帶有 `prepared.pak` 與 `prepared.json`（由 `Scripts\build_pack.ps1` 產生），打包後的程式會直接使用裡面預先轉好的模型；沒有的話就在執行時讀 GLB（只取基本色貼圖，且沒有 Lumen 距離場，間接光較粗略）。
+隨附套件的模型已預先轉成 Unreal 網格。套件 ZIP 若帶有 `prepared.pak` 與 `prepared.json`（由 `Scripts\build_pack.ps1` 產生），打包後的程式會直接使用裡面預先轉好的模型；沒有的話就在執行時讀 GLB，AI 建立的家具也是如此：顏色、凹凸、粗糙度、金屬與透明都會讀入，但沒有 Lumen 距離場，間接光較粗略。
 
 ### 自由漫遊
 

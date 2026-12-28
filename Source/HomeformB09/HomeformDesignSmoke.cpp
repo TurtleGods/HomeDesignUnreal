@@ -220,7 +220,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         if (Frame % 70 == 60) FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("open-%d.png"), Step), false, false);
         return;
     }
-    // -HomeformPackShow -HomeformPackZip=<folder>: stands every model of a pack in a row in an empty room and uses it:
+    // -HomeformPackShow -HomeformPackZip=<folder>[+<folder>...]: stands every model of the packs in a row in an empty room and uses it:
     // a person sits on it, something is put on it, it opens. Pictures in Saved/Tests/PackShow.
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformPackShow")))
     {
@@ -234,14 +234,18 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             IFileManager::Get().MakeDirectory(*Dir, true);
             RunProject(TEXT("new:empty"));
             ShowOrbit();
-            FString Folder, Error; FHomeformPack Pack;
-            FParse::Value(FCommandLine::Get(), TEXT("HomeformPackZip="), Folder);
-            Check(World->Packs.Install(Folder, Pack, Error), *FString::Printf(TEXT("Install the pack %s"), *Error));
+            FString Given, Error; TArray<FString> Folders;
+            FParse::Value(FCommandLine::Get(), TEXT("HomeformPackZip="), Given);
+            Given.ParseIntoArray(Folders, TEXT("+"));
+            TArray<FHomeformPack> Packs;
+            for (const FString& Folder : Folders)
+                Check(World->Packs.Install(Folder, Packs.AddDefaulted_GetRef(), Error), *FString::Printf(TEXT("Install the pack %s"), *Error));
             World->RefreshPacks();
-            const FHomeformPackModel* Small = Pack.Models.FindByPredicate([](const auto& Model) { return D::Boolean(Model.Properties, TEXT("rests_on_surfaces")); });
             double X = -270;
+            for (const auto& Pack : Packs)
             for (const auto& Model : Pack.Models)
             {
+                const FHomeformPackModel* Small = Pack.Models.FindByPredicate([](const auto& Other) { return D::Boolean(Other.Properties, TEXT("rests_on_surfaces")); });
                 if (Model.Properties->HasField(TEXT("variant_of")) || &Model == Small) continue;
                 PlaceModel(Pack.Id / Model.Id);
                 const FVector Where(X + Model.Size.X / 2, -60, 0);

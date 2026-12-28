@@ -83,7 +83,7 @@
 
 - `HomeformPacks`：套件商店（自帶 ZIP 讀取）與 GLB 執行時載入。
 - `HomeformDesign.cpp`／`HomeformWalk.cpp`／`HomeformDesignSmoke.cpp`：`AB09Walker` 的視圖與編輯、人物行走與尋路、自動檢查。`B09GameMode.cpp` 只留按鍵綁定、燈光與 HUD。
-- `Scripts/build_runtime_materials.py`：產生 `M_PackModel`、`M_Flat`、`M_Preview`。以 `SceneBuilder.uproject` 執行，**不可加 `-nullrhi`**（材質需要編譯）。
+- `Scripts/build_runtime_materials.py`：產生 `M_PackModel`、`M_PackGlass`（執行時讀 GLB 用的不透明與透明材質；加 `-packonly` 只重建這兩個）、`M_Flat`、`M_Preview`。以 `SceneBuilder.uproject` 執行，**不可加 `-nullrhi`**（材質需要編譯）。
 
 啟動參數：`-HomeformPackRoot=<資料夾>` 改套件安裝位置；`-HomeformRuntimeModels` 一律從套件 GLB 載入（不用預轉網格）；`-HomeformPackZip=<檔案>` 讓設計檢查另外測一次 ZIP 安裝。設計檢查使用 `Saved\Tests\model-packs`，不動使用者的套件。
 

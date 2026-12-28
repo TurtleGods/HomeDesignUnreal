@@ -1,6 +1,7 @@
 #include "HomeformPacks.h"
 #include "HomeformDocument.h"
 #include "HomeformUpdates.h"
+#include "Async/ParallelFor.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "HAL/FileManager.h"
@@ -630,7 +631,48 @@ struct FGlbFile
     }
 };
 
-UTexture2D* DecodeTexture(const TArray<uint8>& Bytes, UObject* Outer, bool bColor = true)
+enum class EMapUse { Color, Linear, Normal };
+
+// Half-size copies down to one pixel, so that a weave seen from across the room does not sparkle.
+// Colours are averaged as light; normals are made whole again.
+void AddMips(UTexture2D* Texture, const TArray64<uint8>& Raw, int32 Width, int32 Height, EMapUse Use)
+{
+    TArray64<uint8> Above = Raw;
+    while (Width > 1 || Height > 1)
+    {
+        const int32 W = FMath::Max(1, Width / 2), H = FMath::Max(1, Height / 2);
+        TArray64<uint8> Next; Next.SetNumUninitialized(static_cast<int64>(W) * H * 4);
+        const FColor* From = reinterpret_cast<const FColor*>(Above.GetData());
+        FColor* To = reinterpret_cast<FColor*>(Next.GetData());
+        ParallelFor(H, [&](int32 Y)
+        {
+            for (int32 X = 0; X < W; ++X)
+            {
+                FLinearColor Sum(0, 0, 0, 0);
+                for (int32 Corner = 0; Corner < 4; ++Corner)
+                {
+                    const FColor& Pixel = From[static_cast<int64>(FMath::Min(Height - 1, Y * 2 + Corner / 2)) * Width + FMath::Min(Width - 1, X * 2 + Corner % 2)];
+                    Sum += Use == EMapUse::Color ? FLinearColor(Pixel) : Pixel.ReinterpretAsLinear();
+                }
+                Sum *= .25f;
+                if (Use == EMapUse::Normal)
+                {
+                    const FVector3f Way = (FVector3f(Sum.R, Sum.G, Sum.B) * 2 - FVector3f::OneVector).GetSafeNormal(UE_SMALL_NUMBER, FVector3f::UpVector) * .5f + FVector3f(.5f);
+                    Sum = FLinearColor(Way.X, Way.Y, Way.Z, Sum.A);
+                }
+                To[static_cast<int64>(Y) * W + X] = Sum.ToFColor(Use == EMapUse::Color);
+            }
+        });
+        auto* Mip = new FTexture2DMipMap(W, H, 1);
+        Texture->GetPlatformData()->Mips.Add(Mip);
+        Mip->BulkData.Lock(LOCK_READ_WRITE);
+        FMemory::Memcpy(Mip->BulkData.Realloc(Next.Num()), Next.GetData(), Next.Num());
+        Mip->BulkData.Unlock();
+        Above = MoveTemp(Next); Width = W; Height = H;
+    }
+}
+
+UTexture2D* DecodeTexture(const TArray<uint8>& Bytes, UObject* Outer, EMapUse Use, bool bMips)
 {
     IImageWrapperModule& Module = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
     const EImageFormat Format = Module.DetectImageFormat(Bytes.GetData(), Bytes.Num());
@@ -646,7 +688,9 @@ UTexture2D* DecodeTexture(const TArray<uint8>& Bytes, UObject* Outer, bool bColo
     void* Pixels = Texture->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE);
     FMemory::Memcpy(Pixels, Raw.GetData(), Raw.Num());
     Texture->GetPlatformData()->Mips[0].BulkData.Unlock();
-    Texture->SRGB = bColor;
+    if (bMips) AddMips(Texture, Raw, Width, Height, Use);
+    Texture->SRGB = Use == EMapUse::Color;
+    Texture->NeverStream = true;
     Texture->UpdateResource();
     return Texture;
 }
@@ -855,6 +899,21 @@ UStaticMesh* FHomeformGlb::Load(const FString& Filename, UObject* Outer, UMateri
             SlotNames[Group] = FName(*FString::Printf(TEXT("mat_%d"), Part.Material));
             Groups.Add(Part.Material, Group); MaterialOrder.Add(Part.Material);
         }
+        // The directions a normal map is drawn in: along u and along v of the texture, from the triangles.
+        TArray<FVector3f> AlongU, AlongV;
+        AlongU.Init(FVector3f::ZeroVector, Part.Positions.Num()); AlongV.Init(FVector3f::ZeroVector, Part.Positions.Num());
+        for (int32 Corner = 0; Corner + 2 < Part.Indices.Num(); Corner += 3)
+        {
+            const uint32 V[3] = { Part.Indices[Corner], Part.Indices[Corner + 1], Part.Indices[Corner + 2] };
+            if (!Part.Positions.IsValidIndex(V[0]) || !Part.Positions.IsValidIndex(V[1]) || !Part.Positions.IsValidIndex(V[2])) continue;
+            const FVector3f P = Convert((Part.Positions[V[1]] - Part.Positions[V[0]]) * Stretch), Q = Convert((Part.Positions[V[2]] - Part.Positions[V[0]]) * Stretch);
+            const FVector2f A = Part.UVs[V[1]] - Part.UVs[V[0]], B = Part.UVs[V[2]] - Part.UVs[V[0]];
+            const float Area = A.X * B.Y - A.Y * B.X;
+            if (FMath::Abs(Area) < 1e-12f) continue;
+            // Larger triangles count for more, whichever way round their texture lies.
+            const FVector3f U = (P * B.Y - Q * A.Y) * FMath::Sign(Area), W = (Q * A.X - P * B.X) * FMath::Sign(Area);
+            for (const uint32 Vertex : V) { AlongU[Vertex] += U; AlongV[Vertex] += W; }
+        }
         TArray<FVertexInstanceID> Instances;
         Instances.Reserve(Part.Positions.Num());
         for (int32 Vertex = 0; Vertex < Part.Positions.Num(); ++Vertex)
@@ -864,8 +923,11 @@ UStaticMesh* FHomeformGlb::Load(const FString& Filename, UObject* Outer, UMateri
             const FVertexInstanceID Instance = Description.CreateVertexInstance(Id);
             const FVector3f Normal = Convert(Part.Normals[Vertex] / Stretch).GetSafeNormal(UE_SMALL_NUMBER, FVector3f::UpVector);
             Normals[Instance] = Normal;
-            Tangents[Instance] = FVector3f::CrossProduct(Normal, FMath::Abs(Normal.Z) < .9f ? FVector3f::UpVector : FVector3f::ForwardVector).GetSafeNormal();
-            Signs[Instance] = 1.f;
+            const FVector3f Any = FVector3f::CrossProduct(Normal, FMath::Abs(Normal.Z) < .9f ? FVector3f::UpVector : FVector3f::ForwardVector).GetSafeNormal();
+            const FVector3f Tangent = (AlongU[Vertex] - Normal * (AlongU[Vertex] | Normal)).GetSafeNormal(UE_SMALL_NUMBER, Any);
+            Tangents[Instance] = Tangent;
+            // glTF normal maps point their green up the picture, which is against v.
+            Signs[Instance] = (FVector3f::CrossProduct(Normal, Tangent) | AlongV[Vertex]) < 0 ? 1.f : -1.f;
             UVs.Set(Instance, 0, Part.UVs[Vertex]);
             Colors[Instance] = FVector4f(1, 1, 1, 1);
             Instances.Add(Instance);
@@ -883,39 +945,52 @@ UStaticMesh* FHomeformGlb::Load(const FString& Filename, UObject* Outer, UMateri
 
     UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer);
     Mesh->bAllowCPUAccess = true;
-    TMap<int32, UTexture2D*> Textures;
+    TMap<TPair<int32, EMapUse>, UTexture2D*> Textures;
+    // The picture a texture slot of the file names, decoded once for each use.
+    auto Picture = [&](const TSharedPtr<FJsonObject>& Owner, const TCHAR* Field, EMapUse Use) -> UTexture2D*
+    {
+        const TSharedPtr<FJsonObject>* Info = nullptr;
+        if (!Owner || !Owner->TryGetObjectField(Field, Info)) return nullptr;
+        const auto Texture = File.Object(TEXT("textures"), static_cast<int32>(FHomeformDocument::Number(*Info, TEXT("index"), -1)));
+        const TPair<int32, EMapUse> Key(static_cast<int32>(FHomeformDocument::Number(Texture, TEXT("source"), -1)), Use);
+        if (!Textures.Contains(Key))
+        {
+            TArray<uint8> Encoded;
+            Textures.Add(Key, File.ImageBytes(Key.Key, Encoded) ? DecodeTexture(Encoded, Mesh, Use, true) : nullptr);
+        }
+        return Textures[Key];
+    };
+    auto* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Homeform/Materials/M_PackGlass.M_PackGlass"));
     for (const int32 MaterialIndex : MaterialOrder)
     {
         UMaterialInterface* Material = Parent;
-        if (auto* Instance = Parent ? UMaterialInstanceDynamic::Create(Parent, Mesh) : nullptr)
+        const auto Source = File.Object(TEXT("materials"), MaterialIndex);
+        const bool bClear = Glass && FHomeformDocument::String(Source, TEXT("alphaMode")) == TEXT("BLEND");
+        if (auto* Instance = Parent ? UMaterialInstanceDynamic::Create(bClear ? Glass : Parent, Mesh) : nullptr)
         {
-            const auto Source = File.Object(TEXT("materials"), MaterialIndex);
             const TSharedPtr<FJsonObject>* Pbr = nullptr;
             const TSharedPtr<FJsonObject> Surface = Source && Source->TryGetObjectField(TEXT("pbrMetallicRoughness"), Pbr) ? *Pbr : nullptr;
             FLinearColor Tint = FLinearColor::White;
             const TArray<TSharedPtr<FJsonValue>>* Factor = nullptr;
             if (Surface && Surface->TryGetArrayField(TEXT("baseColorFactor"), Factor) && Factor->Num() >= 3)
                 Tint = FLinearColor((*Factor)[0]->AsNumber(), (*Factor)[1]->AsNumber(), (*Factor)[2]->AsNumber());
+            if (bClear) Instance->SetScalarParameterValue(TEXT("Opacity"), Factor && Factor->Num() >= 4 ? (*Factor)[3]->AsNumber() : 1);
             Instance->SetVectorParameterValue(TEXT("Tint"), Tint);
             Instance->SetScalarParameterValue(TEXT("Roughness"), FHomeformDocument::Number(Surface, TEXT("roughnessFactor"), 1));
             Instance->SetScalarParameterValue(TEXT("Metallic"), FHomeformDocument::Number(Surface, TEXT("metallicFactor"), 1));
             if (Source && Source->TryGetArrayField(TEXT("emissiveFactor"), Factor) && Factor->Num() >= 3)
-                Instance->SetVectorParameterValue(TEXT("Emissive"), FLinearColor((*Factor)[0]->AsNumber(), (*Factor)[1]->AsNumber(), (*Factor)[2]->AsNumber()));
-            const TSharedPtr<FJsonObject>* TextureInfo = nullptr;
-            if (Surface && Surface->TryGetObjectField(TEXT("baseColorTexture"), TextureInfo))
             {
-                const auto Texture = File.Object(TEXT("textures"), static_cast<int32>(FHomeformDocument::Number(*TextureInfo, TEXT("index"), -1)));
-                const int32 Image = static_cast<int32>(FHomeformDocument::Number(Texture, TEXT("source"), -1));
-                if (!Textures.Contains(Image))
-                {
-                    TArray<uint8> Encoded;
-                    Textures.Add(Image, File.ImageBytes(Image, Encoded) ? DecodeTexture(Encoded, Mesh) : nullptr);
-                }
-                if (UTexture2D* Decoded = Textures[Image]) Instance->SetTextureParameterValue(TEXT("BaseTexture"), Decoded);
+                const float Strength = FHomeformDocument::Number(FHomeformDocument::Child(FHomeformDocument::Child(Source, TEXT("extensions")), TEXT("KHR_materials_emissive_strength")), TEXT("emissiveStrength"), 1);
+                Instance->SetVectorParameterValue(TEXT("Emissive"), FLinearColor((*Factor)[0]->AsNumber() * Strength, (*Factor)[1]->AsNumber() * Strength, (*Factor)[2]->AsNumber() * Strength));
             }
+            if (auto* Map = Picture(Surface, TEXT("baseColorTexture"), EMapUse::Color)) Instance->SetTextureParameterValue(TEXT("BaseTexture"), Map);
+            if (auto* Map = Picture(Surface, TEXT("metallicRoughnessTexture"), EMapUse::Linear)) Instance->SetTextureParameterValue(TEXT("SurfaceMap"), Map);
+            if (auto* Map = Picture(Source, TEXT("normalTexture"), EMapUse::Normal)) Instance->SetTextureParameterValue(TEXT("NormalMap"), Map);
             Material = Instance;
         }
-        Mesh->GetStaticMaterials().Add(FStaticMaterial(Material, FName(*FString::Printf(TEXT("mat_%d"), MaterialIndex))));
+        auto& Slot = Mesh->GetStaticMaterials().Add_GetRef(FStaticMaterial(Material, FName(*FString::Printf(TEXT("mat_%d"), MaterialIndex))));
+        // Only the editor works this out by itself; a packaged build asks for it when it streams textures.
+        Slot.UVChannelData = FMeshUVChannelInfo(1.f);
     }
     UStaticMesh::FBuildMeshDescriptionsParams Params;
     Params.bBuildSimpleCollision = true;
@@ -937,7 +1012,7 @@ UTexture* FHomeformPackStore::SurfaceMap(const FString& Path, bool bColor)
     if (auto* Existing = Cache.FindRef(Key).Get()) return Existing;
     TArray<uint8> Bytes;
     if (!FFileHelper::LoadFileToArray(Bytes, *Path)) return nullptr;
-    UTexture2D* Map = DecodeTexture(Bytes, GetTransientPackage(), bColor);
+    UTexture2D* Map = DecodeTexture(Bytes, GetTransientPackage(), bColor ? EMapUse::Color : EMapUse::Linear, false);
     Cache.Add(Key, Map);
     return Map;
 }

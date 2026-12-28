@@ -92,6 +92,14 @@ function surface({name,kind,color=[.5,.5,.5],second,scale,relief,variation}={}){
   for(const [k,v] of Object.entries({scale,relief,variation}))if(v!==undefined){if(num(v,'surface '+k)<0)fail('surface '+k+' is negative');numbers[k]=k==='variation'?c(v):k==='relief'?Math.min(5,v):v;}
   textures.push({name:String(name??kind).slice(0,60),preset:{kind,color:color.map(c),second:second.map(c),...numbers}});return textures.length-1;
 }
+// One of the user's own materials, loaded outside the interpreter.
+function library({id,color,scale=1}={}){
+  if(!LibraryIds.includes(id))fail('there is no library material "'+id+'"');
+  if(color!==undefined){vec(color,3,"library color");color=color.map(c=>Math.max(0,Math.min(1,c)));}
+  if(!(num(scale,'library scale')>=.25&&scale<=4))fail('library scale must be 0.25 to 4');
+  if(textures.length>=6)fail('at most 6 textures');
+  textures.push({name:id,library:{id,color,scale}});return textures.length-1;
+}
 // A square repeating surface, sampled once per pixel.
 function texture({name='texture',size,pixels=512,pixel}){
   if(!(num(size,'texture size')>=5&&size<=4000))fail('texture size must be 5 to 4000 mm');
@@ -393,6 +401,6 @@ function lightAt({kind='omni',at,angle=60,lumens=600,kelvin=3000,shade=null}){
   uses.light={kind:oneOf(kind,['omni','spot'],'lightAt kind'),at:vec(at,3,'at'),angle:Math.max(5,Math.min(80,num(angle,'angle'))),lumens:Math.max(10,Math.min(5000,num(lumens,'lumens'))),kelvin:Math.max(1800,Math.min(7000,num(kelvin,'kelvin'))),shade:shade&&vec(shade,2,'shade')};
 }
 
-Object.assign(globalThis,{seatAt,supportAt,railAt,hookAt,lightAt,material,surface,texture,noise,fbm,box,cushion,upholstered,lathe,extrude,tube,sweep,sheet,mesh,roundedRect,superellipse});
+Object.assign(globalThis,{seatAt,supportAt,railAt,hookAt,lightAt,material,library,surface,texture,noise,fbm,box,cushion,upholstered,lathe,extrude,tube,sweep,sheet,mesh,roundedRect,superellipse});
 globalThis.__finish=()=>JSON.stringify({uses,materials,textures,meshes:meshes.map(({name,material,pos,ind,along,rest})=>({name,material,pos,ind,along,rest}))});
 })();

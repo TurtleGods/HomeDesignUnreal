@@ -1,8 +1,9 @@
 """Materials used by geometry that is created while the game runs.
 
 M_PackModel  lit surface for models loaded from installed packs and for
-             built-in furniture: Tint x BaseTexture, Roughness, Metallic,
-             Emissive x LightOn.
+             built-in furniture: Tint x BaseTexture, NormalMap, Roughness and
+             Metallic x SurfaceMap (green, blue), Emissive x LightOn.
+M_PackGlass  the same, see-through at Opacity, for glTF alphaMode BLEND.
 M_Flat       unlit workspace colour (ground, grid, backdrop): Tint x Glow.
 M_Preview    see-through placement preview: Tint x Glow at Opacity.
 M_Glass      clear glass for sliding door panels.
@@ -20,7 +21,10 @@ LIB = u.MaterialEditingLibrary
 def create(name):
     path = FOLDER + "/" + name
     if u.EditorAssetLibrary.does_asset_exist(path):
-        u.EditorAssetLibrary.delete_asset(path)
+        # Rebuilt in place: Windows may still hold the file of an asset that was only just loaded.
+        mat = u.load_asset(path)
+        LIB.delete_all_material_expressions(mat)
+        return mat
     return TOOLS.create_asset(name, FOLDER, u.Material, u.MaterialFactoryNew())
 
 
@@ -52,15 +56,31 @@ def finish(mat):
     u.EditorAssetLibrary.save_loaded_asset(mat)
 
 
-def pack_model():
-    mat = create("M_PackModel")
-    texture = LIB.create_material_expression(mat, u.MaterialExpressionTextureSampleParameter2D)
-    texture.set_editor_property("parameter_name", "BaseTexture")
-    texture.set_editor_property("texture", u.load_asset("/Engine/EngineResources/WhiteSquareTexture"))
+def map_parameter(mat, name, default="/Engine/EngineResources/WhiteSquareTexture", kind=u.MaterialSamplerType.SAMPLERTYPE_COLOR):
+    node = LIB.create_material_expression(mat, u.MaterialExpressionTextureSampleParameter2D)
+    node.set_editor_property("parameter_name", name)
+    node.set_editor_property("texture", u.load_asset(default))
+    node.set_editor_property("sampler_type", kind)
+    return node
+
+
+def pack_model(name="M_PackModel", glass=False):
+    mat = create(name)
+    if glass:
+        mat.set_editor_property("blend_mode", u.BlendMode.BLEND_TRANSLUCENT)
+        # Highlights on glass need the lighting of a surface, not of a volume.
+        mat.set_editor_property("translucency_lighting_mode", u.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    texture = map_parameter(mat, "BaseTexture")
     color = times(mat, texture, vector(mat, "Tint", (1, 1, 1, 1)), "RGB")
     assert LIB.connect_material_property(color, "", u.MaterialProperty.MP_BASE_COLOR)
-    assert LIB.connect_material_property(scalar(mat, "Roughness", .8), "", u.MaterialProperty.MP_ROUGHNESS)
-    assert LIB.connect_material_property(scalar(mat, "Metallic", 0), "", u.MaterialProperty.MP_METALLIC)
+    # A white map leaves the plain values, a flat map the plain surface.
+    masks = map_parameter(mat, "SurfaceMap")
+    assert LIB.connect_material_property(times(mat, masks, scalar(mat, "Roughness", .8), "G"), "", u.MaterialProperty.MP_ROUGHNESS)
+    assert LIB.connect_material_property(times(mat, masks, scalar(mat, "Metallic", 0), "B"), "", u.MaterialProperty.MP_METALLIC)
+    bump = map_parameter(mat, "NormalMap", "/Engine/EngineMaterials/FlatNormal", u.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    assert LIB.connect_material_property(bump, "RGB", u.MaterialProperty.MP_NORMAL)
+    if glass:
+        assert LIB.connect_material_property(times(mat, texture, scalar(mat, "Opacity", .25), "A"), "", u.MaterialProperty.MP_OPACITY)
     glow = times(mat, vector(mat, "Emissive", (0, 0, 0, 1)), scalar(mat, "LightOn", 1))
     assert LIB.connect_material_property(glow, "", u.MaterialProperty.MP_EMISSIVE_COLOR)
     mat.set_editor_property("two_sided", True)
@@ -223,11 +243,15 @@ return lerp(float3(0.46,0.53,0.60), Photo, weight);
     finish(mat)
 
 
-if "-panoramaonly" not in u.SystemLibrary.get_command_line().lower():
+ONLY = u.SystemLibrary.get_command_line().lower()
+if "-panoramaonly" not in ONLY:
     pack_model()
+    pack_model("M_PackGlass", True)
+if "-panoramaonly" not in ONLY and "-packonly" not in ONLY:
     surface()
     glass()
     flat("M_Flat", False)
     flat("M_Preview", True)
-panorama()
+if "-packonly" not in ONLY:
+    panorama()
 print("HOMEFORM_RUNTIME_MATERIALS_READY")

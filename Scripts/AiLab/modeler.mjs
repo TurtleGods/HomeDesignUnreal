@@ -5,8 +5,9 @@ import {getQuickJS} from 'quickjs-emscripten';
 import sharp from 'sharp';
 import {encodeGlb,png} from '../AssetBuilders/furniture_assets.mjs';
 import {makeSurface,SurfaceKinds} from './surfaces.mjs';
+import {Library,loadMaterial} from './library.mjs';
 
-const kit='const SurfaceKinds='+JSON.stringify(SurfaceKinds)+';'+fs.readFileSync(new URL('./kit.js',import.meta.url),'utf8');
+const kit='const SurfaceKinds='+JSON.stringify(SurfaceKinds)+',LibraryIds='+JSON.stringify(Library.map(m=>m.id))+';'+fs.readFileSync(new URL('./kit.js',import.meta.url),'utf8');
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -31,7 +32,7 @@ export async function run(script,{seconds=60,megabytes=512,state='closed'}={}){
     call(kit,'kit.js');call('globalThis.state='+JSON.stringify(state),'state.js');
     call('"use strict";{\n'+script+'\n}','model.js');
     const raw=JSON.parse(call('__finish()','finish.js'));
-    raw.textures=raw.textures.map(bake);return raw;
+    raw.textures=await Promise.all(raw.textures.map(bake));return raw;
   }finally{
     // An interrupted or exhausted interpreter may refuse to tidy up; it is discarded either way.
     try{vm.dispose();runtime.dispose();}catch{}
@@ -41,11 +42,12 @@ export async function run(script,{seconds=60,megabytes=512,state='closed'}={}){
 // Unpacks a script's surface into the three pictures a GLB needs.
 const encode=v=>Math.round(255*(v<=.0031308?12.92*Math.max(0,v):1.055*Math.min(1,v)**(1/2.4)-.055));
 const baked=new Map();
-function bake(t){
-  if(!t.preset)return bakeOne(t);
+async function bake(t){
+  if(!t.preset&&!t.library)return bakeOne(t);
   // A ready-made surface is the same every time a script is run again.
-  const key=JSON.stringify(t.preset);if(!baked.has(key)){if(baked.size>24)baked.clear();baked.set(key,bakeOne(t));}
-  return {...baked.get(key),name:t.name};
+  const key=JSON.stringify(t.preset??t.library);
+  if(!baked.has(key)){if(baked.size>24)baked.clear();baked.set(key,t.library?loadMaterial(t.library).then(m=>({...m,levels:shrink(m.rgb,m.n),seam:false})):bakeOne(t));}
+  return {...await baked.get(key),name:t.name};
 }
 function bakeOne({name,size,pixels:n,data,preset}){
   const made=preset&&makeSurface(preset);if(made)({size,n}=made);
@@ -204,16 +206,25 @@ export async function preview(model,raw,N=440){
   for(const m of list)for(const p of m.pos)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k]);}
   const mid=lo.map((v,k)=>(v+hi[k])/2);radius=Math.hypot(...hi.map((v,k)=>v-lo[k]))/2;
   for(const eye of [[.6,.45,1],[0,.03,1],[1,.03,0],[-.6,.45,-1]].map(unit))tiles.push(await draw(list,raw,eye,mid,W*.47/radius,W,N));
-  const swatches=materials.filter(m=>m.texture!=null).slice(0,4),L=N>>1,light=unit([-.5,.6,.65]),parts=tiles.map((input,i)=>({input,left:(i%2)*N,top:(i>>1)*N}));
+  const swatches=materials.filter(m=>m.texture!=null).slice(0,4),L=N>>1,parts=tiles.map((input,i)=>({input,left:(i%2)*N,top:(i>>1)*N}));
   for(const [i,m] of swatches.entries()){
-    const t=textures[m.texture],q=Buffer.alloc(L*L*3),per=150/t.size/L*t.n;
-    for(let y=0;y<L;y++)for(let x=0;x<L;x++){
-      const o=((Math.floor(y*per)%t.n)*t.n+Math.floor(x*per)%t.n)*3,v=[0,1,2].map(j=>t.normal[o+j]/127.5-1),l=.25+.95*Math.max(0,dot(unit(v),light));
-      for(let j=0;j<3;j++)q[(y*L+x)*3+j]=Math.round(255*Math.min(1,(m.color[j]*t.levels[0].c[o+j]*l+.012)**(1/2.2)));
-    }
-    parts.push({input:await sharp(q,{raw:{width:L,height:L,channels:3}}).png().toBuffer(),left:i*L,top:N*2});
+    parts.push({input:await swatch(textures[m.texture],m.color,L),left:i*L,top:N*2});
   }
   return sharp({create:{width:N*2,height:N*2+(swatches.length?L:0),channels:3,background:'#fff'}}).composite(parts).png().toBuffer();
+}
+// A lit close-up of a texture, wide millimetres across.
+async function swatch(t,color,L,wide=150){
+  const q=Buffer.alloc(L*L*3),per=wide/t.size/L*t.n,light=unit([-.5,.6,.65]);
+  for(let y=0;y<L;y++)for(let x=0;x<L;x++){
+    const o=((Math.floor(y*per)%t.n)*t.n+Math.floor(x*per)%t.n)*3,v=[0,1,2].map(j=>t.normal[o+j]/127.5-1),l=.25+.95*Math.max(0,dot(unit(v),light));
+    for(let j=0;j<3;j++)q[(y*L+x)*3+j]=Math.round(255*Math.min(1,(color[j]*t.levels[0].c[o+j]*l+.012)**(1/2.2)));
+  }
+  return sharp(q,{raw:{width:L,height:L,channels:3}}).png().toBuffer();
+}
+// Library materials side by side, three to a row, each 150 mm wide.
+export async function materialSheet(ids,L=256){
+  const tiles=await Promise.all(ids.map(async(id,i)=>({input:await swatch(await bake({name:id,library:{id}}),[1,1,1],L),left:i%3*L,top:Math.floor(i/3)*L})));
+  return sharp({create:{width:Math.min(3,ids.length)*L,height:Math.ceil(ids.length/3)*L,channels:3,background:'#fff'}}).composite(tiles).png().toBuffer();
 }
 // One picture from any side. target is in metres; zoom 1 fits the whole object.
 export async function view(model,raw,{yaw=30,pitch=20,zoom=1,target,N=768}){

@@ -1,6 +1,7 @@
 // Asks a model to write and correct modelling scripts, never spending past the given budget.
 import {preview,view} from './modeler.mjs';
 import {construct,brief} from './functions.mjs';
+import {LibraryGuide} from './library.mjs';
 
 // US dollars per million tokens, looked up 2026-12-24. Sol's is from a third party: check it before relying on the totals.
 export const Models={
@@ -12,7 +13,7 @@ export const Models={
 // What a script may call, and what a good model needs. Shared by the single-answer and the agent way of working.
 export const Guide=`Units are millimetres. Y is up, the floor is Y=0, the front faces +Z, and the object is centred on X=0 and Z=0. The finished model must measure exactly the given width (X), height (Y) and depth (Z), including handles and feet.
 
-surface({name,kind,color:[r,g,b],second:[r,g,b],scale,relief,variation}) returns a texture number for a ready-made, finely detailed surface. It costs you almost nothing to write, so use it wherever a kind fits:
+${LibraryGuide}surface({name,kind,color:[r,g,b],second:[r,g,b],scale,relief,variation}) returns a texture number for a ready-made, finely detailed surface. It costs you almost nothing to write, so use it wherever a kind fits:
   'weave' woven upholstery, curtains and rugs; scale is the thread spacing, 0.6 fine to 3 coarse; second is the colour of scattered contrasting threads.
   'corduroy' ribbed cloth; scale is the distance between ribs, 2 to 8; the ribs run along u.
   'fleece' boucle, teddy, sherpa and wool; scale is the size of a loop, 3 to 10.
@@ -23,7 +24,7 @@ surface({name,kind,color:[r,g,b],second:[r,g,b],scale,relief,variation}) returns
 color is the average colour the surface will have. Leave scale, relief and variation out for typical values.
 texture({name,size,pixels,pixel:(u,v)=>({color:[r,g,b],height,roughness})}) is for surfaces no kind fits, such as stripes, checks, prints, tiles and cane. It makes a square surface that repeats every size mm and returns a texture number. pixel is called once per pixel with u and v from 0 to 1; height is in mm and becomes the relief. pixels is 256, 512 or 1024. It must repeat seamlessly: use whole numbers of waves, threads or boards across the tile, and noise(u,v,cellsU,cellsV,seed) or fbm(u,v,cellsU,cellsV,octaves,seed), which repeat by themselves and return 0 to 1.
 material({name,color:[r,g,b],roughness,metallic,texture,opacity,glow}) returns a material number. opacity below 1 makes glass (clear glass about 0.25 with roughness 0.05); glow above 0 makes it shine in its colour, for lamp shades and bulbs (1 soft, 5 bright). Colours are linear 0 to 1, so mid grey is about 0.2. With a texture, leave color out unless you want to tint it; the texture then gives colour and roughness.
-Match the real surface seen in the photos: thread size, weave and colour variation of fabric, grain of wood, veins of stone. Every fabric, wood, leather and stone part needs a surface or texture; painted, glass and plain plastic or metal parts do not. Typical scales when writing your own texture: upholstery threads 0.6 to 3 mm with 0.1 to 0.5 mm relief on a tile of 60 to 240 mm; wood grain on a tile of 400 to 1200 mm, running along u. Each thread needs at least 4 pixels. Keep the pixel function short, since it runs up to a million times, and at most 3 textures.
+Match the real surface seen in the photos: thread size, weave and colour variation of fabric, grain of wood, veins of stone. Every fabric, wood, leather and stone part needs a library material, surface or texture; painted, glass and plain plastic or metal parts do not. Typical scales when writing your own texture: upholstery threads 0.6 to 3 mm with 0.1 to 0.5 mm relief on a tile of 60 to 240 mm; wood grain on a tile of 400 to 1200 mm, running along u. Each thread needs at least 4 pixels. Keep the pixel function short, since it runs up to a million times, and at most 3 textures.
 box({name,material,size:[x,y,z],center:[x,y,z],radius}) a box with rounded edges.
 cushion({name,material,size,center,radius,crown,front}) a padded form; crown swells the top and front swells the front, inside the given size.
 upholstered({name,material,size,center,axis,corner,crown,bulge,piping}) a sewn, stuffed form with piping along both seams, inside the given size. axis is its thickness: 'y' for a seat cushion, 'z' for a back cushion, 'x' for a padded arm. corner is the outline's corner radius, crown how far each panel domes, bulge how far the sides swell, piping the cord radius (0 for none), wrinkle the depth in mm of slack folds in the panels (0 taut, 4 to 10 loose covers and feather cushions). Prefer it to cushion and box for anything covered in fabric or leather: loose back cushions crown 30 to 60, seat cushions 10 to 25, firm arms and frames 2 to 5; piping that can be seen in the photos 3 to 5.

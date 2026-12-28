@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import sharp from 'sharp';
 import {Guide,post,picture,openViews} from './ai.mjs';
-import {preview,view} from './modeler.mjs';
+import {preview,view,materialSheet} from './modeler.mjs';
+import {Library} from './library.mjs';
 import {construct,brief,states} from './functions.mjs';
 
 const library=new URL('../AssetBuilders/',import.meta.url),own=new URL('./examples/',import.meta.url);
@@ -41,6 +42,7 @@ const Tools=[
   tool('view_photo','Enlarge part of a photo.',{photo:{type:'integer',description:'1 is the first photo'},region}),
   tool('measure_color','Average colour of a region, in the linear values materials use. source is "photo1", "photo2", ... or "model" for the last view_model picture. Light in a photo changes colours, so compare the same surface in both.',{source:s,region}),
   tool('plan','List the parts and features to build. Required before write_model.',{items:{type:'array',items:s,minItems:3,maxItems:30}}),
+  ...(Library.length?[tool('view_materials','See library materials enlarged, 150 mm wide each, three to a row in the order given. Compare their structure with a close look at the photo before choosing.',{ids:{type:'array',items:{type:'string',enum:Library.map(m=>m.id)},minItems:1,maxItems:6}})]:[]),
   tool('read_example','Read the source of an earlier object or surface. Names:\n'+Object.entries(Examples).map(([k,v])=>k+': '+v).join('\n'),{name:s}),
   tool('write_model','Replace the whole script, run it, and get the checks and a sheet of views.',{script:s}),
   tool('edit_model','Change parts of the current script, run it, and get the checks and a sheet of views. Each old text must occur exactly once.',{edits:{type:'array',minItems:1,items:{type:'object',properties:{old:s,new:s},required:['old','new'],additionalProperties:false}}}),
@@ -83,6 +85,10 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
       if(!Object.hasOwn(Examples,a.name)||hide.includes(a.name))return 'There is no such example.';
       if(Object.hasOwn(KitExamples,a.name))return 'Reference only. A script for this kit, in millimetres.\n'+fs.readFileSync(new URL(a.name+'.js',own),'utf8');
       return 'Reference only. Written for other helpers and sometimes metres.\n'+fs.readFileSync(new URL(a.name+'.mjs',library),'utf8');
+    },
+    view_materials:async a=>{
+      const ids=a.ids.filter(id=>Library.some(m=>m.id===id)).slice(0,6);if(!ids.length)return 'There are no such materials.';
+      return [text(ids.join(', ')),picture(await materialSheet(ids),'png')];
     },
     write_model:async a=>plan?make(String(a.script)):'Call plan first.',
     edit_model:async a=>{

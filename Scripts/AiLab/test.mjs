@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {run,check,toGlb,readGlb,preview} from './modeler.mjs';
-import {Models,Budget,ask,build} from './ai.mjs';
+import {Models,Budget,ask,build,Guide} from './ai.mjs';
+import {Library} from './library.mjs';
 import {work,Examples,KitExamples} from './agent.mjs';
 import {compare} from './modeler.mjs';
 import {cases,prepare,attempt,summary} from './bench.mjs';
@@ -63,6 +64,16 @@ test('a script can design its own surface, and a tile that does not repeat is re
   assert.equal(g.images.length,3);assert.equal(g.materials[0].normalTexture.index,1);assert.equal(g.materials[0].pbrMetallicRoughness.metallicRoughnessTexture.index,2);
   fs.writeFileSync(new URL('../../Saved/AiLab/selftest-texture.png',import.meta.url),await preview(c,raw));
   assert.match(check(await run(cloth('+u*.5')),[400,300,200]).problems.join(),/does not repeat/);
+});
+test('a library material is used at its true size and dyed to the colour asked for',{skip:!Library.length},async()=>{
+  const id=(Library.find(m=>m.id==='olive-weave')??Library[0]).id,box="box({name:'cloth',material:material({name:'cloth',texture:t}),size:[400,300,200],center:[0,150,0]});";
+  const own=await run(`const t=library({id:'${id}'});`+box),dyed=await run(`const t=library({id:'${id}',color:[.05,.1,.2],scale:.5});`+box);
+  const mean=t=>t.levels.at(-1).c;
+  assert.equal(own.textures[0].size,dyed.textures[0].size*2);
+  [.05,.1,.2].forEach((v,j)=>assert(Math.abs(mean(dyed.textures[0])[j]-v)<v*.15,'channel '+j+' is '+mean(dyed.textures[0])[j]));
+  assert.deepEqual(check(own,[400,300,200]).problems,[]);
+  await assert.rejects(run("library({id:'nothing'})"),/no library material/);
+  assert.match(Guide,new RegExp("'"+id+"'"));
 });
 test('wrong sizes and floating parts are reported',async()=>{
   const c=check(await run(`const m=material();box({name:'a',material:m,size:[100,100,100],center:[0,50,0]});box({name:'far',material:m,size:[10,10,10],center:[0,300,0]});`),[100,100,100]);
