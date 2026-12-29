@@ -34,6 +34,8 @@ public:
     TArray<FHomeformCatalogEntry> Installed;
     int32 CatalogRevision = 0;
     FString SourcePath, SavePath;
+    // Where a design without a file of its own is offered to be saved: the user's folder, under its own name.
+    FString SuggestedSave() const;
     // Set before Initialize to keep installed packs somewhere other than Saved/model-packs.
     FString PackRootOverride;
     // Diagnostic: load every model from its pack file even when a prepared asset exists.

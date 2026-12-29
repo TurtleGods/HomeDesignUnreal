@@ -263,7 +263,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
         + SVerticalBox::Slot().AutoHeight().Padding(0,4)
         [
             SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->AiRoom.IsEmpty()?EVisibility::Visible:EVisibility::Collapsed;})
-            [Button(TEXT("使用提案建立新設計稿"),[](AB09Walker& W){W.BuildAiRoom();})]
+            [Button([](AB09Walker& W){return FString(AB09Walker::IsFurnish(W.AiRoom)?TEXT("套用到目前的設計稿"):TEXT("使用提案建立新設計稿"));},[](AB09Walker& W){W.BuildAiRoom();})]
         ]
         + SVerticalBox::Slot().AutoHeight().Padding(0,4)
         [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelAccent).AutoWrapText(true)

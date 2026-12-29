@@ -295,6 +295,14 @@ bool AHomeformWorld::NewProject(const FString& Kind)
     return true;
 }
 
+FString AHomeformWorld::SuggestedSave() const
+{
+    const FString Shipped = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Homeform/Data"));
+    if (!SavePath.IsEmpty() && !SavePath.Contains(TEXT("/Projects/Cloud/"))) return SavePath;
+    const FString Name = SourcePath.StartsWith(Shipped) ? FPaths::GetCleanFilename(SourcePath) : FPaths::MakeValidFileName(ProjectName()) + TEXT(".homeform.json");
+    return FPaths::ConvertRelativePathToFull(FHomeformUpdates::UserRoot() / TEXT("Projects") / Name);
+}
+
 bool AHomeformWorld::SaveAs(const FString& Filename)
 {
     if (!Document.Save(Filename)) return false;
@@ -306,9 +314,10 @@ bool AHomeformWorld::LoadProject(const FString& Filename)
 {
     if (!Document.Load(Filename)) return false;
     SourcePath = FPaths::ConvertRelativePathToFull(Filename);
-    // The examples shipped with the program are never written over: they save into the user's folder.
+    // The examples shipped with the program are never written over, and have no file of the user's yet:
+    // the first save asks for a name, as it does for a new room.
     const FString Shipped = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Homeform/Data"));
-    SavePath = SourcePath.StartsWith(Shipped) ? FPaths::ConvertRelativePathToFull(FHomeformUpdates::UserRoot() / TEXT("Projects") / FPaths::GetCleanFilename(Filename)) : SourcePath;
+    SavePath = SourcePath.StartsWith(Shipped) ? FString() : SourcePath;
     const FString AssetDirectory = FPaths::GetPath(SourcePath);
     for (const auto& Value : Document.Items())
     {

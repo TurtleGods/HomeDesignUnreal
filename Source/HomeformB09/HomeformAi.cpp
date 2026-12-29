@@ -277,12 +277,15 @@ void AB09Walker::ToggleAi()
 
 void AB09Walker::OpenAi()
 {
-    if (IsOffline()) { AccountAction(); return; }
-    if (!Auth || !Auth->CanSync()) { Notice = TEXT("登入後才能使用 AI 設計助理。"); return; }
-    if (AiOwner != Auth->Account() || AiChat.IsEmpty())
+    const bool bLocal = AiLocal();
+    if (!bLocal && IsOffline()) { AccountAction(); return; }
+    if (!bLocal && (!Auth || !Auth->CanSync())) { Notice = TEXT("登入後才能使用 AI 設計助理。"); return; }
+    // Conversations held without an account are kept apart from every account's.
+    const FString Account = Auth && !IsOffline() ? Auth->Account() : FString(TEXT("local"));
+    if (AiOwner != Account || AiChat.IsEmpty())
     {
         ResetChats();
-        AiOwner = Auth->Account();
+        AiOwner = Account;
         AiFolder = FString(FPlatformProcess::UserSettingsDir()) / TEXT("HomeformB09/Ai") / AiOwner;
         auto& Files = IFileManager::Get();
         Files.MakeDirectory(*AiFolder,true);
@@ -312,6 +315,12 @@ void AB09Walker::OpenAi()
     bAiMenu = true;
     if (bAiMake) ShowMake(true);
     if (bAiBusy) return;
+    if (bLocal)
+    {
+        AiStatus.Reset();
+        AiQuota = FString::Printf(TEXT("開發版本機直連：不經伺服器，用這台電腦的 API key。本次開啟累計 US$%.4f"), AiLocalSpent);
+        return;
+    }
     AiStatus = TEXT("正在取得本月額度…");
     AiRequest(TEXT("/usage"), {}, [this](int32 Code, FString Data)
     {
@@ -328,15 +337,17 @@ void AB09Walker::AskAi(const FString& Prompt)
 {
     FString Text = Prompt.TrimStartAndEnd();
     if (Text.IsEmpty() && !AiAttachments.IsEmpty()) Text = TEXT("請依照參考圖片規劃房間。");
-    if (AiChat.IsEmpty() || bAiBusy || Text.IsEmpty() || !Auth || !Auth->CanSync()) return;
+    if (AiChat.IsEmpty() || bAiBusy || Text.IsEmpty() || (!AiLocal() && (!Auth || !Auth->CanSync()))) return;
     if (Text.Len() > 2000) { AiStatus = TEXT("描述請在 2000 字以內。"); return; }
     TArray<TSharedPtr<FJsonValue>> Images;
+    TArray<FString> Pictures;
     for (const auto& File : AiAttachments)
     {
         TArray<uint8> Data;
         if (!FFileHelper::LoadFileToArray(Data, *(AiFolder / File)) || Data.IsEmpty())
         { AiStatus = TEXT("找不到附件，請移除後再加入。"); return; }
-        Images.Add(MakeShared<FJsonValueString>(FBase64::Encode(Data)));
+        Pictures.Add(FBase64::Encode(Data));
+        Images.Add(MakeShared<FJsonValueString>(Pictures.Last()));
     }
     if (AiLines.IsEmpty() && AiTitle == TEXT("新對話")) AiTitle = Text.Left(26).Replace(TEXT("\n"),TEXT(" "));
     AiLines.Add(FAiLine{true,Text,AiAttachments});
@@ -355,24 +366,35 @@ void AB09Walker::AskAi(const FString& Prompt)
     // A follow-up changes the room already on the table.
     if (const auto Previous = ReadJson(AiRoom)) Request->SetObjectField(TEXT("previous"), Previous);
     if (!Images.IsEmpty()) Request->SetArrayField(TEXT("images"), Images);
-    AiRequest(Images.IsEmpty() ? TEXT("/rooms") : TEXT("/rooms-with-images"), D::ToString(Request), [this](int32 Code, FString Data)
+    const TFunction<void(int32, FString)> Done = [this](int32 Code, FString Data)
     {
         const auto Json = ReadJson(Data);
         const FString Reason = D::String(Json, TEXT("code"));
 #if !UE_BUILD_SHIPPING // Dollar amounts are for development; customers do not see them.
         const TSharedPtr<FJsonObject>* Usage = nullptr;
-        if (Json && Json->TryGetObjectField(TEXT("usage"), Usage))
+        if (Json && Json->TryGetObjectField(TEXT("usage"), Usage) && D::Boolean(*Usage, TEXT("local")))
+            AiQuota = FString::Printf(TEXT("開發版本機直連：這次 %s，本次開啟累計 US$%.4f"), *Dollars(*Usage, TEXT("costUsd")), AiLocalSpent);
+        else if (Json && Json->TryGetObjectField(TEXT("usage"), Usage))
             AiQuota = FString::Printf(TEXT("這次 %s，本月剩餘 %s"), *Dollars(*Usage, TEXT("costUsd")), *Dollars(*Usage, TEXT("remainingUsd")));
 #endif
         const TSharedPtr<FJsonObject>* Room = nullptr;
         FAiRoom Plan;
         FString Answer;
-        if (Code == 200 && Json && Json->TryGetObjectField(TEXT("room"), Room) && ReadRoom(D::ToString(*Room), Plan))
+        // A plan for the open design is told apart by its shape; it is carried out here, not in a new project.
+        if (Code == 200 && Json && Json->TryGetObjectField(TEXT("room"), Room) && IsFurnish(D::ToString(*Room)))
+        {
+            const auto& Wanted = (*Room)->GetArrayField(TEXT("items"));
+            const FString Colours = D::String(*Room, TEXT("wallColour")) + D::String(*Room, TEXT("floorColour")) + D::String(*Room, TEXT("ceilingColour"));
+            Answer = DescribeFurnish(D::ToString(*Room));
+            if (Wanted.IsEmpty() && Colours.IsEmpty()) AiRoom.Reset();
+            else { AiRoom = D::ToString(*Room); Answer += TEXT("\n\n按「套用到目前的設計稿」擺進去，或繼續描述要調整的地方。"); }
+        }
+        else if (Code == 200 && Json && Json->TryGetObjectField(TEXT("room"), Room) && ReadRoom(D::ToString(*Room), Plan))
         {
             if (Plan.Pieces.IsEmpty() && !Plan.Note.IsEmpty()) Answer = Plan.Note;
             else { AiRoom = D::ToString(*Room); Answer = Describe(Plan) + TEXT("\n按「使用提案建立新設計稿」開啟，或繼續描述要調整的地方。"); }
         }
-        else Answer = Code == 404 ? TEXT("伺服器尚未支援圖片，請更新 AI 服務後重試。")
+        else Answer = !D::String(Json, TEXT("local")).IsEmpty() ? D::String(Json, TEXT("local")) : Code == 404 ? TEXT("伺服器尚未支援圖片，請更新 AI 服務後重試。")
             : Code == 0 ? TEXT("沒有收到回覆，請檢查網路後再試。若這次已完成，用量會算在本月額度內。")
             : Code == 200 ? TEXT("AI 回傳的房間無法建立，請換個說法再試。")
             : Code == 401 ? TEXT("請重新登入後再試。")
@@ -388,7 +410,10 @@ void AB09Walker::AskAi(const FString& Prompt)
         ++AiRevision;
         AiStatus.Reset();
         SaveChat();
-    });
+    };
+    // Asked directly, the assistant works on the design that is open. The server still only draws a new plain room.
+    if (AiLocal()) AskLocalRoom(FurnishBody(Text, DesignBrief(), IsFurnish(AiRoom) ? AiRoom : FString(), Pictures), Done);
+    else AiRequest(Images.IsEmpty() ? TEXT("/rooms") : TEXT("/rooms-with-images"), D::ToString(Request), Done);
 }
 
 // ---- Building furniture ----
@@ -462,6 +487,15 @@ void AB09Walker::RemoveMakePhoto(const FString& File)
 void AB09Walker::BuildAiRoom()
 {
     if (bAiBusy || AiRoom.IsEmpty()) return;
+    if (IsFurnish(AiRoom))
+    {
+        // Placed once: what stands in the room afterwards is part of the design the next request describes.
+        AiLines.Add(FAiLine{false, ApplyFurnish(AiRoom), {}});
+        AiRoom.Reset();
+        ++AiRevision;
+        SaveChat();
+        return;
+    }
     bAiMenu = false;
     RequestProject(TEXT("ai:room"));
 }

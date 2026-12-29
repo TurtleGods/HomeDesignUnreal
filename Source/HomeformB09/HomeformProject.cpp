@@ -11,6 +11,7 @@
 #include "HomeformWorld.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
+#include "Misc/MessageDialog.h"
 #include "Widgets/SWindow.h"
 #if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"
@@ -38,7 +39,13 @@ FString BrowseProject(bool bSave, const FString& Suggested)
     Dialog.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY | (bSave ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
     if (!(bSave ? GetSaveFileNameW(&Dialog) : GetOpenFileNameW(&Dialog))) return FString();
     FString Chosen = FString(File).Replace(TEXT("\\"), TEXT("/"));
-    if (bSave && !Chosen.EndsWith(TEXT(".json"))) Chosen += TEXT(".homeform.json");
+    if (bSave && !Chosen.EndsWith(TEXT(".json")))
+    {
+        Chosen += TEXT(".homeform.json");
+        // Windows checked the name before the extension was added.
+        if (FPaths::FileExists(Chosen) && FMessageDialog::Open(EAppMsgType::YesNo,
+            FText::FromString(FString::Printf(TEXT("檔案已存在，要覆寫「%s」嗎？"), *Chosen))) != EAppReturnType::Yes) return {};
+    }
     return Chosen;
 #elif PLATFORM_MAC
     FString Chosen = FHomeformUpdates::MacChooseFile(bSave, bSave ? TEXT("另存專案") : TEXT("開啟專案"), FPaths::GetCleanFilename(Suggested));
@@ -121,23 +128,28 @@ bool AB09Walker::SaveProjectNow(bool bUpload)
 {
     if (!World || !World->Document.Root) return false;
     if (bCloudBusy) { Notice = TEXT("正在處理雲端檔案，完成後請再儲存。"); return false; }
-    if (World->SavePath.IsEmpty()) { SaveProjectAs(bUpload); return !World->SavePath.IsEmpty(); }
+    if (World->SavePath.IsEmpty()) return SaveProjectAs(bUpload);
     const bool bSaved = World->Save();
     Notice = World->Document.Status;
     if (bSaved && bUpload) UploadCloud(false);
     return bSaved;
 }
 
-void AB09Walker::SaveProjectAs(bool bUpload)
+bool AB09Walker::SaveProjectAs(bool bUpload)
 {
-    if (!World || !World->Document.Root) return;
-    if (bCloudBusy) { Notice = TEXT("請等雲端操作完成後再另存。"); return; }
-    const FString File = BrowseProject(true, World->ProjectName() + TEXT(".homeform.json"));
-    if (File.IsEmpty()) return;
-    if (!World->SaveAs(File)) { Notice = World->Document.Status; return; }
+    if (!World || !World->Document.Root) return false;
+    if (bCloudBusy) { Notice = TEXT("請等雲端操作完成後再另存。"); return false; }
+    // The dialog opens in the user's project folder with the design's own name filled in. An automated run has nobody to ask.
+    const FString Suggested = bDesignSmoke ? FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/design-smoke.homeform.json")) : World->SuggestedSave();
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(Suggested), true);
+    const FString File = bDesignSmoke ? Suggested : BrowseProject(true, Suggested.Replace(TEXT("/"), TEXT("\\")));
+    if (File.IsEmpty()) return false;
+    const bool bSameFile = !World->SavePath.IsEmpty() && FPaths::IsSamePath(File, World->SavePath);
+    if (!World->SaveAs(File)) { Notice = World->Document.Status; return false; }
     Notice = World->Document.Status;
-    if (bUpload) UploadCloud(true);
+    if (bUpload) UploadCloud(!bSameFile);
     if (!bDesignSmoke) { GConfig->SetString(TEXT("Homeform"), TEXT("LastProject"), *World->SourcePath, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); }
+    return true;
 }
 
 double AB09Walker::RoomValue(const FString& Field) const

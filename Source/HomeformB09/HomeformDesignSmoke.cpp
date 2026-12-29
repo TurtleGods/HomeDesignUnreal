@@ -837,6 +837,67 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         CaptureIn=.8f;
         return;
     }
+    // -HomeformViewSmoke -HomeformProject=<file>: pictures of a design as it was saved, from above and in 3D.
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformViewSmoke")))
+    {
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 3.f) return;
+        DesignElapsed = 0;
+        if (DesignStep == 0) ShowPlan(); else if (DesignStep == 1) ShowOrbit();
+        else { UE_LOG(LogTemp, Display, TEXT("HOMEFORM_VIEW_COMPLETE")); FPlatformMisc::RequestExitWithStatus(false, 0); return; }
+        PendingCapture = FString::Printf(TEXT("view-%d"), DesignStep++);
+        CaptureIn = 1.5f;
+        return;
+    }
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformFurnishSmoke")))
+    {
+        using D = FHomeformDocument;
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 2.5f) return;
+        DesignElapsed = 0;
+        static int32 Before = 0;
+        static FString Living;
+        switch (DesignStep)
+        {
+        case 0: RunProject(TEXT("new:b9")); ShowPlan(); break;
+        case 1:
+        {
+            Check(World->SavePath.IsEmpty() && World->SuggestedSave().EndsWith(TEXT("B9.homeform.json")), TEXT("new B9 suggests a name without selecting a save destination"));
+            const FString Brief = DesignBrief();
+            FFileHelper::SaveStringToFile(Brief, *(FPaths::ProjectSavedDir() / TEXT("Tests/furnish-brief.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+            Check(Brief.Contains(TEXT("ROOMS")) && Brief.Contains(TEXT("CATALOGUE")) && Brief.Contains(TEXT("door |")), TEXT("the brief lists rooms, openings and the catalogue"));
+            FVector2D Centre(0, 0);
+            for (const auto& Value : World->Document.Items())
+                if (D::String(Value->AsObject(), TEXT("Name")).Contains(TEXT("B9 客餐廳地板")))
+                { Living = D::String(Value->AsObject(), TEXT("Id")).Left(6); Centre = FVector2D(D::Number(Value->AsObject(), TEXT("X")), D::Number(Value->AsObject(), TEXT("Z"))) * 100; }
+            auto First = [this](const TCHAR* Type) { for (const auto& Entry : World->Installed) if (!AHomeformWorld::IsVariant(Entry) && D::String(Entry.Properties, TEXT("type")) == Type) return Entry.Id; return FString(); };
+            const FString Sofa = First(TEXT("sofa")), Table = First(TEXT("table")), Rug = First(TEXT("rug"));
+            Check(!Living.IsEmpty() && !Sofa.IsEmpty() && !Table.IsEmpty(), TEXT("the living room and furniture to try are there"));
+            Before = World->Document.Items().Num();
+            const FString Spec = FString::Printf(TEXT("{\"room\":\"%s\",\"items\":[{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":180},{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":0},{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":0},{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":180},{\"model\":\"no-such-model\",\"xCm\":0,\"yCm\":0,\"rotation\":0}],\"wallColour\":\"#c9d3c0\",\"floorColour\":\"\",\"ceilingColour\":\"\",\"missing\":[{\"name\":\"TV wall\",\"widthCm\":300,\"depthCm\":40,\"heightCm\":240,\"reason\":\"none\"}],\"note\":\"n\"}"),
+                *Living, *Sofa, int32(Centre.X), int32(Centre.Y) + 5000, *Table, int32(Centre.X), int32(Centre.Y), *Rug, int32(Centre.X), int32(Centre.Y), *Sofa, int32(Centre.X), int32(Centre.Y) + 5000);
+            Check(IsFurnish(Spec) && DescribeFurnish(Spec).Contains(TEXT("TV wall")), TEXT("the plan is read and names what the catalogue lacks"));
+            const FString Done = ApplyFurnish(Spec);
+            UE_LOG(LogTemp, Display, TEXT("HOMEFORM_FURNISH %s"), *Done.Replace(TEXT("\n"), TEXT(" / ")));
+            Check(Done.Contains(TEXT("與其他家具重疊")) && World->FindModel(Sofa) && Done.Contains(World->FindModel(Sofa)->Name), TEXT("a skipped piece is named and its conflict explained"));
+            // Sofa kept inside the room, table, rug under it; the second sofa on the same spot and the unknown model are left out.
+            Check(World->Document.Items().Num() == Before + (Rug.IsEmpty() ? 2 : 3), TEXT("what fits is placed, what overlaps or is unknown is not"));
+            break;
+        }
+        case 2: ShowOrbit(); break;
+        case 3:
+            Check(World->Document.Undo() && World->Document.Items().Num() == Before, TEXT("one undo takes the whole plan back"));
+            Changed();
+            break;
+        default:
+            UE_LOG(LogTemp, Display, TEXT("HOMEFORM_FURNISH_COMPLETE failures=%d"), DesignFailures);
+            FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+            return;
+        }
+        PendingCapture = FString::Printf(TEXT("furnish-%d"), DesignStep++);
+        CaptureIn = 1.2f;
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformPaintSmoke")))
     {
         DesignElapsed += DeltaSeconds;

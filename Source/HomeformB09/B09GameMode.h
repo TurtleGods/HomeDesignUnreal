@@ -238,6 +238,20 @@ public:
     void PickImages();
     bool PasteImages();
     FString AiRoom, AiStatus, AiQuota;
+    // Development builds can ask the provider directly, with the key on this computer; see HomeformAiLocal.cpp.
+    bool AiLocal() const;
+    static FString LocalRoomBody(const FString& Prompt, const FString& Previous, const TArray<FString>& Images);
+    static int32 LocalRoomReply(int32 Http, const FString& Body, FString& Out, double& Cost);
+    void AskLocalRoom(const FString& Body, TFunction<void(int32, FString)> Reply);
+    static FString LocalRequest(const FString& Instructions, const FString& Schema, const FString& Name, const FString& Text,
+        const TArray<FString>& Images, const FString& Thought, const FString& Detail, int32 MostOutput);
+    // Furnishing the open design: see HomeformAiFurnish.cpp.
+    FString DesignBrief() const;
+    static FString FurnishBody(const FString& Prompt, const FString& Brief, const FString& Previous, const TArray<FString>& Images);
+    static bool IsFurnish(const FString& Spec);
+    FString DescribeFurnish(const FString& Spec) const;
+    FString ApplyFurnish(const FString& Spec);
+    double AiLocalSpent = 0;
     // Unread: an answer arrived while the conversation was closed.
     bool bAiMenu = false, bAiBusy = false, bAiUnread = false;
     // Photo mode puts the conversation away without closing it.
@@ -260,7 +274,7 @@ public:
     void RequestProject(const FString& Action);
     void ConfirmProject(bool bSave);
     void CancelProject() { PendingProject.Reset(); }
-    void SaveProjectAs(bool bUpload = true);
+    bool SaveProjectAs(bool bUpload = true);
     double RoomValue(const FString& Field) const;
     void SetRoomValue(const FString& Field, double Centimetres);
     void SetProjectName(const FString& Name);
