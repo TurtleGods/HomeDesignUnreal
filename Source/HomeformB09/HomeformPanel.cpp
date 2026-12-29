@@ -369,7 +369,7 @@ FString SHomeformPanel::ListState(const AB09Walker& Walker) const
     {
         const auto Item = Value->AsObject();
         State += FHomeformDocument::String(Item, TEXT("Id")).Left(6) + FHomeformDocument::String(Item, TEXT("Name")) + FHomeformDocument::String(Item, TEXT("LightSwitchName"))
-            + (FHomeformDocument::Boolean(Item, TEXT("LightEnabled"), true) ? TEXT("1") : TEXT("0")) + (Walker.World->Document.IsLocked(Item) ? TEXT("L") : TEXT("-"));
+            + (Walker.World->LightSwitchOn(Item) ? TEXT("1") : TEXT("0")) + (Walker.World->Document.IsLocked(Item) ? TEXT("L") : TEXT("-"));
         if (LeftTab == 1) State += FString::Printf(TEXT("%.2f,%.2f"), FHomeformDocument::Number(Item, TEXT("X")), FHomeformDocument::Number(Item, TEXT("Z")));
     }
     return State + (Walker.World->MasterLights() ? TEXT("M") : TEXT("m")) + (Walker.LightsOnly() ? TEXT("O") : TEXT("o"));
@@ -426,6 +426,9 @@ void SHomeformPanel::BuildLights(AB09Walker& Walker)
     [ Button([](AB09Walker& Target) { return Target.LightsOnly() ? FString(TEXT("僅燈光照明：開 (B)")) : FString(TEXT("僅燈光照明：關 (B)")); }, [](AB09Walker& Target) { Target.ToggleLightsOnly(); }) ];
     TArray<TSharedPtr<FJsonObject>> Lights;
     Walker.LightItems(Lights);
+    if (Walker.World && !Walker.World->MasterLights())
+        Catalog->AddSlot().AutoHeight().Padding(0, 2, 0, 6)
+        [ Note(TEXT("可單獨開燈，按 M 將全部開啟。")) ];
     if (Lights.IsEmpty()) Catalog->AddSlot().AutoHeight().Padding(0, 2) [ Note(TEXT("還沒有燈具。從目錄的「燈光」加入吸頂燈、燈條或燈具模型。")) ];
     const FString Selected = Walker.SelectedId();
     for (const auto& Item : Lights)
@@ -434,7 +437,7 @@ void SHomeformPanel::BuildLights(AB09Walker& Walker)
         FString Name = FHomeformDocument::String(Item, TEXT("LightSwitchName"));
         if (Name.TrimStartAndEnd().IsEmpty()) Name = FHomeformDocument::String(Item, TEXT("Name"), TEXT("燈具"));
         if (!Query.IsEmpty() && !Name.Contains(Query)) continue;
-        const bool bOn = FHomeformDocument::Boolean(Item, TEXT("LightEnabled"), true);
+        const bool bOn = Walker.World->LightSwitchOn(Item);
         Catalog->AddSlot().AutoHeight().Padding(0, 1)
         [
             SNew(SHorizontalBox)

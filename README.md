@@ -80,7 +80,7 @@
 
 - **目錄**：結構（地板區域、天花板、牆、柱子、橫樑、門、拉門、窗）、家具、廚房、燈光、人物，可收合與搜尋。點選後半透明預覽跟著滑鼠，左鍵放下，右鍵／Esc 取消。
 - **物件**：場景裡所有物件，依所在房間（地板區域）分組，可篩選；點一下就選取並把鏡頭帶過去。
-- **燈源**：所有燈具的開關清單，上方是總開關與「僅燈光照明」。燈具可在右側取名（開關名稱）。
+- **燈源**：所有燈具的開關清單，上方是總開關與「僅燈光照明」。燈具可在右側取名（開關名稱）。按 M 全開或全關所有燈具、燈面發光及 3D 與漫遊補光，並同步改寫每盞燈的開關。日光、2D 平面圖照明及各燈亮度保持不變。全關後可單獨開一盞燈，下次按 M 仍會全開。先前單獨關閉的燈也會一起開啟。
 
 ### 掛衣服與多選
 
@@ -185,7 +185,9 @@
 
 要讓其他模型也能開關，在同一個套件加一個「開啟狀態」的模型，其 `properties` 寫上 `variant_of`（原模型 ID）、`variant_offset_m`（它的底部中心相對原模型底部中心的位置，glTF 座標）與 `open_label`／`close_label`（按鈕文字）。要能往兩側開，就加兩個，各自再寫上 `open_direction`（`left` 或 `right`）。這種模型不會出現在目錄裡。產生器的寫法見 `Scripts/AssetBuilders/variant.mjs` 與兩個冰箱、窗簾的產生器。
 
-**漫遊照明**：「一般補光」時，鏡頭帶一盞不投影的柔光，沒放燈的房間也看得清楚；「僅燈光」時只有放進去的燈具與日光，用來看實際的燈光效果。下照式吊燈打到地板、桌面後的反彈由 Lumen 計算，需在「高畫質」才有。
+**B03 上照式間接燈槽**會依長度、每公尺流明及調光百分比計算總流明。上方須留出天花板反射空間。標準畫質依房間高度、燈槽位置和照射範圍模擬反射，高畫質使用 Lumen。要單獨觀察燈槽，請開啟總開關與燈槽，選擇夜間和僅燈光模式。
+
+**漫遊照明**：總開關開啟且選擇「一般補光」時，鏡頭帶一盞不投影的柔光，沒放燈的房間也看得清楚；「僅燈光」時只有放進去的燈具與日光，用來看實際的燈光效果。下照式吊燈打到地板、桌面後的反彈由 Lumen 計算，需在「高畫質」才有。
 
 ## 線上更新
 
@@ -271,6 +273,11 @@ $editor = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor
 
 # 建立家具（用錄好的回答代替 AI，不送出請求、不花錢）：完成標記 HOMEFORM_MAKE_COMPLETE failures=0，截圖在 Saved\Screenshots
 & $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1600 -ResY=900 -HomeformDesignSmoke -HomeformMakeSmoke "-HomeformMakePhoto=<任一張照片>" "-HomeformMakeScript=$PWD\Scripts\AiLab\make-stand-in.mjs" "-HomeformPackRoot=$PWD\Saved\Tests\MakePacks" -unattended
+
+# B03 標準與高畫質間接光。需要 Saved/model-packs 中的 homeform-b03 及 Scripts/AiLab 的 sharp。
+# Unreal 結束後再執行畫面檢查，對照燈具開關及只有直接上照的基準畫面。
+& $editor "$PWD\HomeformB09.uproject" -game -RenderOffscreen -ResX=1280 -ResY=720 -HomeformDesignSmoke -HomeformUplightSmoke -HomeformRuntimeModels "-HomeformProject=$PWD\SourceAssets\Projects\B03F07-Bedroom-Updated.homeform.json" "-HomeformPackRoot=$PWD\Saved\model-packs" -unattended -nosound
+node Scripts/check_b03_lighting.mjs
 
 # 資料層與更新邏輯的單元測試
 & $editor "$PWD\HomeformB09.uproject" '-ExecCmds=Automation RunTests Homeform.Document; Quit' -nullrhi -unattended

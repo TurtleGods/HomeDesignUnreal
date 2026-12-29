@@ -251,18 +251,21 @@ void SHomeformPanel::RebuildInspector()
     if (Walker->SelectedHasLight() || Kind == TEXT("light") || Kind == TEXT("lightstrip"))
     {
         Head(TEXT("燈具"));
-        Row(Button([](AB09Walker& Target) { return Target.SelectedFlag(TEXT("LightEnabled"), true) ? FString(TEXT("關燈 (F)")) : FString(TEXT("開燈 (F)")); }, [](AB09Walker& Target) { Target.ToggleSelectedLight(); }));
+        Row(Button([](AB09Walker& Target) { return Target.World && Target.World->LightSwitchOn(Target.SelectedItem()) ? FString(TEXT("關燈 (F)")) : FString(TEXT("開燈 (F)")); }, [](AB09Walker& Target) { Target.ToggleSelectedLight(); }));
         Row(TextRow(TEXT("開關名稱"), TEXT("LightSwitchName"), D::String(Item, TEXT("Name"))));
-        if (Kind == TEXT("lightstrip"))
+        const bool bUpChannel = AHomeDesignItem::IsB03Uplight(Item);
+        if (Kind == TEXT("lightstrip") || bUpChannel)
         {
-            Row(Field(TEXT("燈珠密度"), TEXT("StripLedsPerMeter"), TEXT("顆/m")));
-            Row(Field(TEXT("每公尺流明"), TEXT("StripLumensPerMeter"), TEXT("lm")));
+            if (!bUpChannel) Row(Field(TEXT("燈珠密度"), TEXT("StripLedsPerMeter"), TEXT("顆/m")));
+            Row(Field(TEXT("每公尺流明"), TEXT("StripLumensPerMeter"), TEXT("lm/m")));
             Row(Field(TEXT("調光"), TEXT("StripDimmer"), TEXT("%")));
             Row(SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelMuted).AutoWrapText(true).Text_Lambda([this]()
             {
                 auto* Target = Owner.Get();
                 if (!Target || !Target->SelectedItem()) return FText::GetEmpty();
                 const double Metres = Target->SelectedValue(TEXT("Width")) / 100;
+                if (AHomeDesignItem::IsB03Uplight(Target->SelectedItem()))
+                    return FText::FromString(FString::Printf(TEXT("上照總光通量 %.0f lm"), Metres * Target->SelectedValue(TEXT("StripLumensPerMeter")) * Target->SelectedValue(TEXT("StripDimmer")) / 100));
                 return FText::FromString(FString::Printf(TEXT("共 %d 顆燈珠 · 總光通量 %.0f lm"), FMath::Max(1, FMath::RoundToInt32(Metres * Target->SelectedValue(TEXT("StripLedsPerMeter")))),
                     Metres * Target->SelectedValue(TEXT("StripLumensPerMeter")) * Target->SelectedValue(TEXT("StripDimmer")) / 100));
             }));

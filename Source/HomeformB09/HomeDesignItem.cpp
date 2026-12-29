@@ -32,6 +32,7 @@ FVector AHomeDesignItem::PositionOf(const TSharedPtr<FJsonObject>& Item)
 { return FVector(Doc::Number(Item, TEXT("X")), Doc::Number(Item, TEXT("Z")), Doc::Number(Item, TEXT("Y"))) * 100; }
 void AHomeDesignItem::ClearGeometry()
 {
+    if (CeilingBounce) { CeilingBounce->DestroyComponent(); CeilingBounce = nullptr; }
     if (CurtainBack) { CurtainBack->DestroyComponent(); CurtainBack = nullptr; }
     if (CurtainTop) { CurtainTop->DestroyComponent(); CurtainTop = nullptr; }
     for (UStaticMeshComponent* Component : Geometry) if (Component) Component->DestroyComponent();
@@ -343,6 +344,17 @@ void AHomeDesignItem::SetPhotoEmitters(bool bEnabled)
     CreateFixture(bEnabled);
 }
 
+bool AHomeDesignItem::IsB03Uplight(const TSharedPtr<FJsonObject>& Item)
+{
+    return Doc::String(Item, TEXT("ModelId")) == TEXT("homeform-b03/b03-uplight");
+}
+
+double AHomeDesignItem::UplightDensity(const TSharedPtr<FJsonObject>& Item)
+{
+    // Older copies stored total output at the catalogue length of 2.4 m.
+    return FMath::Clamp(Doc::Number(Item, TEXT("StripLumensPerMeter"), Doc::Number(Item, TEXT("Brightness"), .85) * 800 / 2.4), 0., 5000.);
+}
+
 void AHomeDesignItem::CreateFixture(bool bIndividual)
 {
     const TSharedPtr<FJsonObject>* Definition;
@@ -370,23 +382,31 @@ void AHomeDesignItem::CreateFixture(bool bIndividual)
     const bool bDownChannel = bLine && Doc::String(Data, TEXT("ModelId")) == TEXT("homeform-lounge/light-channel-down-corner-100");
     // The project stores brightness as energy; the original app shows it as 800 lm per unit.
     Lumens = Data->HasTypedField<EJson::Number>(TEXT("Brightness")) ? Doc::Number(Data, TEXT("Brightness")) * 800 : Doc::Number(Light, TEXT("lumens"), 1000);
-    // Only built-in strips expose lm/m. A catalogue line fixture uses total lm.
+    const bool bUpChannel = IsB03Uplight(Data);
+    if (bUpChannel)
+        Lumens = UplightDensity(Data) * Size.X / 100 * FMath::Clamp(Doc::Number(Data, TEXT("StripDimmer"), 1.), 0., 1.);
     if (Kind == TEXT("lightstrip"))
         Lumens = Doc::Number(Data, TEXT("StripLumensPerMeter"), 800) * Size.X / 100 * Doc::Number(Data, TEXT("StripDimmer"), 1);
     const double RangeCm = Doc::Number(Light, TEXT("range_m"), Doc::Number(Data, TEXT("LightRange"), 5)) * 100;
     // Keep neighboring emitters overlapping at short throws and bound the cost of long runs.
     const double Step = FMath::Clamp(RangeCm / 3., 10., 30.);
-    const int32 Count = !bDownChannel ? 1 : bIndividual ? FMath::Max(1, FMath::RoundToInt(Size.X * .6))
+    const int32 Count = !bDownChannel && !bUpChannel ? 1 : bIndividual ? FMath::Max(1, FMath::RoundToInt(Size.X * .6))
         : FMath::Clamp(FMath::CeilToInt(Size.X / Step), 1, 24);
     const double Pitch = Size.X / Count;
-    const double Aperture = bDownChannel ? Size.Y * (18.0 / 110.201) : FMath::Max(2., Size.Y);
+    const double Aperture = bUpChannel ? Size.Y * .2125 : bDownChannel ? Size.Y * (18.0 / 110.201) : FMath::Max(2., Size.Y);
     for (int32 Index = 0; Index < Count; ++Index)
     {
         auto* Source = bLine ? static_cast<ULightComponent*>(NewObject<URectLightComponent>(this))
             : bOmni ? static_cast<ULightComponent*>(NewObject<UPointLightComponent>(this)) : static_cast<ULightComponent*>(NewObject<USpotLightComponent>(this));
         Source->SetupAttachment(GetRootComponent());
         Source->SetMobility(EComponentMobility::Movable);
-        if (bDownChannel)
+        if (bUpChannel)
+        {
+            // Keep the aperture above the rim and the long edge parallel to local X.
+            Position = FVector((Index + .5) * Pitch - Size.X * .5, 0, Size.Z + 1.);
+            Source->SetRelativeRotation(FRotationMatrix::MakeFromXY(FVector::UpVector, FVector::ForwardVector).Rotator());
+        }
+        else if (bDownChannel)
         {
             Position = FVector((Index + .5) * Pitch - Size.X * .5, -Size.Y * (42.6 / 110.201), -.2);
             // Keep the rectangle's width along the channel even when pointing straight down.
@@ -467,7 +487,7 @@ void AHomeDesignItem::ApplyCurtainLights(bool bEnabled, bool bHasChannel)
     if (CurtainTop) CurtainTop->SetIntensity(Wash);
 }
 
-void AHomeDesignItem::ApplyLightState(bool bMasterEnabled, float OutputScale)
+void AHomeDesignItem::ApplyLightState(bool bMasterEnabled, float OutputScale, double BounceCeilingCm)
 {
     const bool bEnabled = bMasterEnabled && Doc::Boolean(Data, TEXT("LightEnabled"), true);
     const TSharedPtr<FJsonObject>* Definition;
@@ -479,14 +499,61 @@ void AHomeDesignItem::ApplyLightState(bool bMasterEnabled, float OutputScale)
         Source->SetUseTemperature(true); Source->SetTemperature(Temperature);
     }
     if (Sources.IsEmpty()) return;
-    const float Glow = Light && Doc::Boolean(Light, TEXT("line"))
-        ? Lumens / FMath::Max(1.f, static_cast<float>(Doc::Number(Light, TEXT("lumens"), 800))) : 1.f;
+    const FString Kind = Doc::String(Data, TEXT("Kind"));
+    if (IsB03Uplight(Data))
+    {
+        // Standard quality has no diffuse GI. Approximate the illuminated ceiling patch
+        // just beyond the room-facing lip, never count it on top of Lumen.
+        const FVector Size = SizeOf(Data);
+        const double Ceiling = BounceCeilingCm - GetActorLocation().Z;
+        const double Gap = Ceiling - Size.Z - 1.;
+        const double Range = Doc::Number(Light, TEXT("range_m"), 2.8) * 100;
+        const bool bBounce = bEnabled && BounceCeilingCm > 0 && Gap > 2 && Gap < Range && Lumens > 0;
+        if (bBounce && !CeilingBounce)
+        {
+            CeilingBounce = NewObject<URectLightComponent>(this);
+            CeilingBounce->SetupAttachment(GetRootComponent());
+            CeilingBounce->SetMobility(EComponentMobility::Movable);
+            CeilingBounce->SetRelativeRotation(FRotationMatrix::MakeFromXY(-FVector::UpVector, FVector::ForwardVector).Rotator());
+            CeilingBounce->SetIntensityUnits(ELightUnits::Lumens);
+            CeilingBounce->SetIntensity(0);
+            CeilingBounce->SetUseTemperature(true);
+            CeilingBounce->SetCastShadows(true);
+            CeilingBounce->SetIndirectLightingIntensity(0);
+            CeilingBounce->SetSpecularScale(0);
+            CeilingBounce->RegisterComponent();
+            AddInstanceComponent(CeilingBounce);
+        }
+        if (CeilingBounce)
+        {
+            if (bBounce)
+            {
+                const double Spread = FMath::Clamp(Gap, 8., 45.);
+                CeilingBounce->SetRelativeLocation(FVector(0, Size.Y * .5 + Spread, Ceiling - 2));
+                CeilingBounce->SetSourceWidth(Size.X);
+                CeilingBounce->SetSourceHeight(Spread * 2);
+                CeilingBounce->SetAttenuationRadius(Range * 1.6);
+                CeilingBounce->SetTemperature(Temperature);
+            }
+            CeilingBounce->SetIntensity(bBounce ? Lumens * .32f * FMath::Square(1. - Gap / Range) : 0.);
+        }
+    }
+    const bool bBuiltin = Kind == TEXT("light") || Kind == TEXT("lightstrip");
+    float Glow = 1.f;
+    if (IsB03Uplight(Data))
+        Glow = Lumens / FMath::Max(1., SizeOf(Data).X / 100. * (680. / 2.4));
+    else if (Light && Doc::Boolean(Light, TEXT("line")))
+        Glow = Lumens / FMath::Max(1.f, static_cast<float>(Doc::Number(Light, TEXT("lumens"), 800)));
     for (UStaticMeshComponent* Component : Geometry)
         for (int32 Slot = 0; Slot < Component->GetNumMaterials(); ++Slot)
         {
             auto* Material = Cast<UMaterialInstanceDynamic>(Component->GetMaterial(Slot));
             if (!Material) Material = Component->CreateAndSetMaterialInstanceDynamic(Slot);
-            if (Material) Material->SetScalarParameterValue(TEXT("LightOn"), bEnabled ? Glow * OutputScale : 0);
+            if (!Material) continue;
+            // M_LED uses Glow (default 2), imported materials use a LightOn multiplier.
+            const float Strength = bEnabled && Lumens > 0 ? Glow * OutputScale : 0.f;
+            if (bBuiltin) Material->SetScalarParameterValue(TEXT("Glow"), 2.f * Strength);
+            else Material->SetScalarParameterValue(TEXT("LightOn"), Strength);
         }
 }
 bool AHomeDesignItem::LightPosition(FVector& Out) const

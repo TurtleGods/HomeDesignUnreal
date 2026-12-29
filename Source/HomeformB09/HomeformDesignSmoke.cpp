@@ -523,9 +523,90 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
     if (!PendingCapture.IsEmpty() && (CaptureIn -= DeltaSeconds) <= 0)
     {
         const bool LightingTest = FParse::Param(FCommandLine::Get(), TEXT("HomeformPlanLightSmoke"))
+            || FParse::Param(FCommandLine::Get(), TEXT("HomeformUplightSmoke"))
             || FParse::Param(FCommandLine::Get(), TEXT("HomeformSheerSmoke"));
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (PendingCapture + TEXT(".png")), !LightingTest, false);
         PendingCapture.Reset();
+    }
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformUplightSmoke")))
+    {
+        DesignElapsed += DeltaSeconds;
+        // Allow Lumen's temporal history to clear before measuring the dark frame.
+        if (DesignElapsed < (DesignStep == 7 ? 14.f : 4.f) || !PendingCapture.IsEmpty()) return;
+        DesignElapsed = 0;
+        static FString LampId;
+        if (DesignStep == 0)
+        {
+            for (const auto& Value : World->Document.Items())
+            {
+                const auto Item = Value->AsObject();
+                if (AHomeDesignItem::IsB03Uplight(Item)) LampId = FHomeformDocument::String(Item, TEXT("Id"));
+                else { Item->SetBoolField(TEXT("LightEnabled"), false); Item->SetBoolField(TEXT("CurtainGlow"), false); }
+            }
+            World->Document.Root->SetBoolField(TEXT("LightsOnly"), true);
+            World->Document.Root->SetBoolField(TEXT("RoomLightsEnabled"), true);
+            World->Sync();
+            bDay = bCove = bDirect = false;
+            SetView(EHomeView::Walk);
+            ApplyLighting();
+            auto* Cam = GetWorld()->SpawnActor<ACameraActor>(FVector(193,-121,154), FRotator(13,90,0));
+            Cam->GetCameraComponent()->FieldOfView = 90;
+            Cam->GetCameraComponent()->bConstrainAspectRatio = false;
+            CastChecked<APlayerController>(GetController())->SetViewTarget(Cam);
+        }
+        auto* Lamp = World->FindActor(LampId);
+        if (!Lamp || Lamp->bMissingModel || !Lamp->HasLight())
+        {
+            Check(false, TEXT("B03 uplight model required"));
+            FPlatformMisc::RequestExitWithStatus(false, 1);
+            return;
+        }
+        if (DesignStep >= 7)
+        {
+            UE_LOG(LogTemp, Display, TEXT("HOMEFORM_UPLIGHT_COMPLETE failures=%d"), DesignFailures);
+            FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+            return;
+        }
+        const bool High = DesignStep >= 4;
+        const bool DirectOnly = DesignStep == 1;
+        const bool On = DirectOnly || DesignStep == 2 || DesignStep == 5;
+        SetHighQuality(High, false);
+        if (DirectOnly) World->SetUplightBounce(false);
+        if (World->MasterLights() != On)
+        {
+            ToggleMasterLights();
+            TArray<TSharedPtr<FJsonObject>> Fixtures;
+            LightItems(Fixtures);
+            for (const auto& Fixture : Fixtures)
+            {
+                Check(World->LightSwitchOn(Fixture) == On && FHomeformDocument::Boolean(Fixture, TEXT("LightEnabled"), !On) == On,
+                    TEXT("Master overwrites every B03 fixture switch"));
+                // Isolate the channel for the pixel comparison only after verifying the global command.
+                const FString Id = FHomeformDocument::String(Fixture, TEXT("Id"));
+                if (On && Id != LampId) ToggleLight(Id);
+            }
+        }
+        Check(World->LightSwitchOn(Lamp->Data) == On, TEXT("B03 uplight follows master"));
+        World->ApplyLights();
+        TInlineComponentArray<URectLightComponent*> Lights(Lamp);
+        double Output = 0, Bounce = 0;
+        int32 Segments = 0;
+        for (auto* Light : Lights)
+        {
+            if (Light->GetForwardVector().Z < 0) { Bounce += Light->Intensity; continue; }
+            ++Segments;
+            Output += Light->Intensity;
+            Check(Light->GetForwardVector().Z > .999 && FMath::Abs(Light->GetRightVector().X) > .999
+                && FMath::IsNearlyEqual(Light->GetComponentLocation().Z,311.,.1), TEXT("Upward along B03 channel above rim"));
+        }
+        Check(WalkFillIntensity() == 0 && LightsOnly() && !bDay, TEXT("No fill or sun"));
+        Check(Segments == 8 && FMath::IsNearlyEqual(Output, On ? 345.1 : 0., .1), TEXT("B03 2.38 m at 145 lm/m"));
+        Check(On && !High && !DirectOnly ? Bounce > 0 : Bounce == 0, TEXT("Only standard uses simulated bounce"));
+        PendingCapture = FString::Printf(TEXT("b03-%s-%s"), High ? TEXT("high") : TEXT("standard"),
+            DirectOnly ? TEXT("direct") : On ? TEXT("on") : (DesignStep == 0 || DesignStep == 4) ? TEXT("off") : TEXT("off-again"));
+        ++DesignStep;
+        CaptureIn = DesignStep == 7 ? 12.f : 3.f;
+        return;
     }
     // -HomeformAiSmoke: the assistant's button and window. Uses a scratch conversation and sends nothing.
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformAiSmoke")))
@@ -809,6 +890,56 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         case 4: ShowOrbit(); PendingCapture = TEXT("plan-return-orbit"); break;
         case 5: ShowPlan(); ToggleDay(); ToggleWalk(); PendingCapture = TEXT("plan-return-walk-night"); break;
         case 6: ToggleDay(); PendingCapture = TEXT("plan-return-walk-day"); break;
+        case 7:
+        {
+            if (LightsOnly()) ToggleLightsOnly();
+            if (!World->MasterLights()) ToggleMasterLights();
+            Check(World->MasterLights() && WalkFillIntensity() > 0, TEXT("Start light checks with power on"));
+            for (const TCHAR* Kind : {TEXT("light"), TEXT("lightstrip")})
+            {
+                const FString Id = World->AddItem(World->NewBuiltinItem(Kind, TEXT("Smoke light")));
+                Check(!Id.IsEmpty(), TEXT("Place test fixture"));
+                auto Verify = [this, Id](bool bOn)
+                {
+                    auto* Item = World->FindActor(Id);
+                    auto* Source = Item ? Item->FindComponentByClass<ULightComponent>() : nullptr;
+                    auto* Mesh = Item ? Item->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+                    auto* Mat = Mesh ? Mesh->GetMaterial(0) : nullptr;
+                    float Glow = -1.f;
+                    Check(Source && (bOn ? Source->Intensity > 0 : Source->Intensity == 0), TEXT("Fixture power"));
+                    Check(Mat && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Glow")), Glow)
+                        && (bOn ? Glow > 0 : Glow == 0), TEXT("LED emission follows power"));
+                };
+                Verify(true);
+                ToggleMasterLights();
+                Verify(false);
+                Check(WalkFillIntensity() == 0 && bDay, TEXT("Master cuts walk fill but preserves daylight"));
+                ToggleMasterLights();
+                Verify(true);
+                Check(WalkFillIntensity() > 0, TEXT("Master restores walk fill"));
+                ToggleLight(Id);
+                Verify(false);
+                ToggleMasterLights();
+                Verify(false);
+                ToggleLight(Id);
+                Verify(true);
+                TArray<TSharedPtr<FJsonObject>> Fixtures;
+                LightItems(Fixtures);
+                for (const auto& Fixture : Fixtures)
+                    Check(World->LightSwitchOn(Fixture) == (FHomeformDocument::String(Fixture, TEXT("Id")) == Id),
+                        TEXT("Only the individually switched lamp is on"));
+                ToggleLight(Id);
+                Verify(false);
+                ToggleMasterLights();
+                Verify(true);
+                for (const auto& Fixture : Fixtures)
+                    Check(World->LightSwitchOn(Fixture), TEXT("Master powers even previously disabled lamps"));
+            }
+            ToggleDay();
+            PendingCapture = TEXT("master-on-night");
+            break;
+        }
+        case 8: ToggleMasterLights(); PendingCapture = TEXT("master-off-night"); break;
         default:
             UE_LOG(LogTemp, Display, TEXT("HOMEFORM_PLAN_LIGHT_COMPLETE failures=%d"), DesignFailures);
             FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
@@ -1149,7 +1280,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         Check(Placed && Placed->GetActorLocation().Equals(FVector(-160, 360, 0), .01), TEXT("moved furniture follows the document"));
         PlaceModel(TEXT("homeform-lounge/metal-pendant-white-38"));
         ConfirmPlacementAt(FVector(-160, 300, 0));
-        Check(SelectedHasLight() && World->MasterLights(), TEXT("placed lamp carries its light and switches the room lights on"));
+        Check(SelectedHasLight() && World->LightSwitchOn(SelectedItem()), TEXT("placed lamp carries its own power"));
         {
             const double Mount = SelectedValue(TEXT("Mount")), Shade = SelectedValue(TEXT("ShadeDiameter"));
             SetSelectedValue(TEXT("Cord"), 90);
@@ -1313,9 +1444,10 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         Check(Body && Body->IsHidden(), TEXT("the person's own body is not drawn"));
         SmokeGoal = FVector(-300, 240, 0);
         Check(WalkTo(SmokeGoal) && IsPathing(), TEXT("a click on the floor finds a path"));
-        // With every lamp off the walk must still be readable, as in an editing session.
+        // The master cuts the camera fill without changing the saved lighting mode.
+        if (!World->MasterLights()) ToggleMasterLights();
         ToggleMasterLights();
-        Check(!LightsOnly() && WalkFillIntensity() > 0 && !World->MasterLights(), TEXT("a walk without lamps is lit by the fill light"));
+        Check(!LightsOnly() && WalkFillIntensity() == 0 && !World->MasterLights(), TEXT("master cuts fill at the placed person"));
         Capture(TEXT("design-03-walk"));
         break;
     }

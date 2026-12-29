@@ -171,6 +171,7 @@ double AB09Walker::SelectedValue(const FString& Field) const
     if (Item)
     {
         const double Width = D::Number(Item, TEXT("Width"), 1), Height = D::Number(Item, TEXT("Height"), 1), Y = D::Number(Item, TEXT("Y"));
+        if (Field == TEXT("StripLumensPerMeter") && AHomeDesignItem::IsB03Uplight(Item)) return AHomeDesignItem::UplightDensity(Item);
         if (Field == TEXT("Cord")) return (Height - ShadeHeight()) * 100;
         if (Field == TEXT("ShadeDiameter")) return Width * 100;
         if (Field == TEXT("Mount")) return (Y + Height) * 100;
@@ -311,7 +312,7 @@ bool AB09Walker::SelectedFlag(const FString& Field, bool bDefault) const
 
 void AB09Walker::SetSelectedFlag(const FString& Field, bool bValue)
 {
-    if (Field == TEXT("LightEnabled")) { if (SelectedFlag(Field, true) != bValue) ToggleSelectedLight(); return; }
+    if (Field == TEXT("LightEnabled")) { if (World && World->LightSwitchOn(SelectedItem()) != bValue) ToggleSelectedLight(); return; }
     EditField(Field, [&](FJsonObject& Holder, const FString& Name)
     {
         Holder.SetBoolField(Name, bValue);

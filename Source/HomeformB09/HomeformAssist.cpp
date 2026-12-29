@@ -92,8 +92,14 @@ void AB09Walker::ToggleLight(const FString& Id)
 {
     const auto Item = World ? World->Document.Find(Id) : nullptr;
     if (!Item) return;
-    const bool bOn = !D::Boolean(Item, TEXT("LightEnabled"), true);
-    if (World->Document.SetBoolean(Id, TEXT("LightEnabled"), bOn)) { World->ApplyLights(); Notice = bOn ? TEXT("已開燈。") : TEXT("已關燈。"); }
+    const bool bOn = !World->LightSwitchOn(Item);
+    World->Document.BeginChange();
+    Item->SetBoolField(TEXT("LightEnabled"), bOn);
+    if (bOn && !World->MasterLights()) Item->SetBoolField(TEXT("ManualLightOn"), true);
+    else Item->RemoveField(TEXT("ManualLightOn"));
+    if (!World->Document.CommitChange()) return;
+    World->ApplyLights();
+    Notice = bOn ? TEXT("已開燈。") : TEXT("已關燈。");
 }
 
 bool AB09Walker::LightMarker(FVector2D& Screen, FString& Text) const

@@ -61,6 +61,7 @@ public:
     void SyncItem(const FString& Id);
     bool SetPhotoEmitters(bool bEnabled);
     void ApplyLights();
+    void SetUplightBounce(bool bEnabled) { if (bUplightBounce != bEnabled) { bUplightBounce = bEnabled; ApplyLights(); } }
     void SetCeilingsVisible(bool bVisible);
 
     // Model packs.
@@ -109,6 +110,12 @@ public:
     bool Corners(const FString& Id, TArray<FVector>& Out) const;
     bool LightsOnly() const { return FHomeformDocument::Boolean(Document.Root, TEXT("LightsOnly"), false); }
     bool MasterLights() const { return FHomeformDocument::Boolean(Document.Root, TEXT("RoomLightsEnabled"), true); }
+    // Older saves kept individual switches on behind a disabled master.
+    bool LightSwitchOn(const TSharedPtr<FJsonObject>& Item) const
+    {
+        return (MasterLights() || FHomeformDocument::Boolean(Item, TEXT("ManualLightOn")))
+            && FHomeformDocument::Boolean(Item, TEXT("LightEnabled"), true);
+    }
     int32 BakedTotal() const { return Baked.Num(); }
     int32 BakedBound() const;
     int32 BakedActive() const;
@@ -148,6 +155,7 @@ private:
     FString ActivePanorama;
     bool bOrbit = false, bDaytime = true;
     float PanoramaGlow = 1;
+    bool bUplightBounce = false;
     bool bWorkspaceVisible=false, bDrawing=true;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> WorkspaceMaterials;
     TMap<FString, FString> Signatures;

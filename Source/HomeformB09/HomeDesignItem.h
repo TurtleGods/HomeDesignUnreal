@@ -55,7 +55,9 @@ public:
     void ApplyTransform();
     int32 PhotoEmitterCount() const;
     void SetPhotoEmitters(bool bEnabled);
-    void ApplyLightState(bool bMasterEnabled, float OutputScale = 1.f);
+    static bool IsB03Uplight(const TSharedPtr<FJsonObject>& Item);
+    static double UplightDensity(const TSharedPtr<FJsonObject>& Item);
+    void ApplyLightState(bool bMasterEnabled, float OutputScale = 1.f, double BounceCeilingCm = 0);
     bool HasCurtainGlow() const { return CurtainBack != nullptr; }
     float WashFraction() const;
     void ApplyCurtainLights(bool bEnabled, bool bHasChannel);
@@ -76,6 +78,7 @@ private:
     UPROPERTY() TObjectPtr<class UMaterialInterface> CurtainMaterial;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Geometry;
     UPROPERTY() TArray<TObjectPtr<ULightComponent>> Sources;
+    UPROPERTY() TObjectPtr<URectLightComponent> CeilingBounce;
     UPROPERTY() TObjectPtr<URectLightComponent> CurtainBack;
     UPROPERTY() TObjectPtr<URectLightComponent> CurtainTop;
     void BuildCurtainLights();

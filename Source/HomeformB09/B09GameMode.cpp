@@ -141,7 +141,7 @@ void AB09Walker::StartWorkspace()
     {
         World->PackRootOverride = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/ScenerySmoke/model-packs"));
     }
-    else if (bDesignSmoke && !FParse::Param(FCommandLine::Get(), TEXT("HomeformCurtainSmoke")))
+    else if (bDesignSmoke && !FParse::Param(FCommandLine::Get(), TEXT("HomeformCurtainSmoke")) && !FParse::Param(FCommandLine::Get(), TEXT("HomeformUplightSmoke")))
     {
         // The check installs and removes packs in a scratch folder, never in the user's own.
         World->PackRootOverride = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/model-packs"));
@@ -445,7 +445,9 @@ void AB09Walker::ApplyLighting()
     // Preserve the chosen time of day while the drawing uses its own lighting.
     const bool bPlan = View == EHomeView::Plan;
     const bool bSun = !bPlan && bDay;
-    const bool bCoveVisible = !bPlan && bCove;
+    const bool bRoomPower = !bPlan && (!World || World->MasterLights());
+    const bool bFill = bRoomPower && !LightsOnly();
+    const bool bCoveVisible = bRoomPower && bCove;
     if (auto* Camera = FindComponentByClass<UCameraComponent>())
     {
         Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
@@ -470,15 +472,15 @@ void AB09Walker::ApplyLighting()
     // A soft working light for the cut-away view only; it never lights the walk-through.
     const bool bStandardOrbit = View == EHomeView::Orbit && !bHighQuality;
     const float WorkIntensity = bDay ? 160.f : 12.f;
-    if (DesignFill) DesignFill->GetLightComponent()->SetIntensity(bDesign && !bPlan && !bStandardOrbit ? WorkIntensity : 0.f);
+    if (DesignFill) DesignFill->GetLightComponent()->SetIntensity(bDesign && bFill && !bStandardOrbit ? WorkIntensity : 0.f);
     if (DesignCamera)
     {
         // 3 * sin(28 degrees) * 0.70 keeps floor illumination close to the original.
-        const float Intensity = bPlan ? 12.f * .70f : (bStandardOrbit && !LightsOnly() ? WorkIntensity * .70f : 0.f);
+        const float Intensity = bPlan ? 12.f * .70f : (bStandardOrbit && bFill ? WorkIntensity * .70f : 0.f);
         TInlineComponentArray<UDirectionalLightComponent*> Fills(DesignCamera);
         for (auto* Fill : Fills) Fill->SetIntensity(Intensity);
     }
-    if (WalkFill) WalkFill->SetIntensity(bDesign || LightsOnly() ? 0.f : (bDay ? 130.f : 4.f));
+    if (WalkFill) WalkFill->SetIntensity(bDesign || !bFill ? 0.f : (bDay ? 130.f : 4.f));
     // Outside the windows an ordinary walk shows the same pale surroundings as the drawing.
     if (World) World->SetWorkspace(bDesign || !LightsOnly(), WorkspaceGlow(), bDesign, bPlan, bSun);
     if (Preview) Preview->SetGlow(WorkspaceGlow());
@@ -491,7 +493,7 @@ void AB09Walker::ApplyLighting()
             Light->SetUseTemperature(true);
             Light->SetTemperature(Kelvin);
         }
-        else if (It->ActorHasTag(TEXT("Direct"))) Light->SetIntensity(!bPlan && bDirect ? 1800.f : 0.f);
+        else if (It->ActorHasTag(TEXT("Direct"))) Light->SetIntensity(bRoomPower && bDirect ? 1800.f : 0.f);
         else if (It->ActorHasTag(TEXT("Day")))
         {
             if (!Light->CastTranslucentShadows)

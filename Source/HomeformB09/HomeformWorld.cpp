@@ -703,7 +703,7 @@ void AHomeformWorld::ApplyLights()
     }
     for (const auto& Pair : Actors)
         if (auto* Actor = Pair.Value.Get())
-            if (Actor->HasLight()) Actor->ApplyLightState(bMaster, Wash.FindRef(Actor, 1.f));
+            if (Actor->HasLight()) Actor->ApplyLightState(!bDrawing && LightSwitchOn(Actor->Data), Wash.FindRef(Actor, 1.f), bUplightBounce ? RoomHeight() * 100 : 0);
 }
 
 void AHomeformWorld::SetCeilingsVisible(bool bVisible)

@@ -476,10 +476,7 @@ void AB09Walker::ToggleStructureLock()
 }
 void AB09Walker::ToggleSelectedLight()
 {
-    const auto Item = SelectedItem();
-    if (!Item || !SelectedHasLight()) return;
-    const bool bOn = !FHomeformDocument::Boolean(Item, TEXT("LightEnabled"), true);
-    if (World->Document.SetBoolean(SelectedId(), TEXT("LightEnabled"), bOn)) { World->ApplyLights(); Notice = bOn ? TEXT("已開燈。") : TEXT("已關燈。"); }
+    if (SelectedHasLight()) ToggleLight(SelectedId());
 }
 bool AB09Walker::CanOpen(const TSharedPtr<FJsonObject>& Item) const
 { return World && Item && FHomeformDocument::String(Item, TEXT("Kind")) == TEXT("model") && World->OpenShape(Item); }
@@ -551,12 +548,26 @@ void AB09Walker::ToggleMasterLights()
 {
     if (!World || !World->Document.Root) return;
     const bool bOn = !World->MasterLights();
-    if (World->Document.SetRootBoolean(TEXT("RoomLightsEnabled"), bOn)) { World->ApplyLights(); Notice = bOn ? TEXT("燈具總開關：開。") : TEXT("燈具總開關：關。"); }
+    TArray<TSharedPtr<FJsonObject>> Lamps;
+    LightItems(Lamps);
+    auto& Document = World->Document;
+    Document.BeginChange();
+    Document.Root->SetBoolField(TEXT("RoomLightsEnabled"), bOn);
+    for (const auto& Lamp : Lamps)
+    {
+        Lamp->SetBoolField(TEXT("LightEnabled"), bOn);
+        Lamp->RemoveField(TEXT("ManualLightOn"));
+    }
+    if (!Document.CommitChange()) return;
+    World->ApplyLights();
+    ApplyLighting();
+    Notice = bOn ? TEXT("已開啟所有燈具。") : TEXT("已關閉燈具與補光，日光維持原設定。");
 }
 
 void AB09Walker::SetHighQuality(bool bHigh, bool bRemember)
 {
     bHighQuality = bGI = bHigh;
+    if (World) World->SetUplightBounce(!bHigh);
     if (auto* PC = Cast<APlayerController>(GetController()))
     {
         PC->ConsoleCommand(bHigh ? TEXT("r.DynamicGlobalIlluminationMethod 1") : TEXT("r.DynamicGlobalIlluminationMethod 0"), false);
@@ -698,12 +709,14 @@ bool AB09Walker::ConfirmPlacementAt(const FVector& Location, bool bFromCursor)
     if (!IsPlacing()) return false;
     if (!UpdatePlacement(Location, bFromCursor)) { Notice = TEXT("人物需要放在沒有被擋住的地板上。"); return false; }
     const FString Name = FHomeformDocument::String(Pending, TEXT("Name"));
+    // New lamps start lit without restoring power to other fixtures.
+    const FString Kind = FHomeformDocument::String(Pending, TEXT("Kind"));
+    if (!World->MasterLights() && (Kind == TEXT("light") || Kind == TEXT("lightstrip") || FHomeformDocument::Boolean(Pending, TEXT("EmitsLight"))))
+        Pending->SetBoolField(TEXT("ManualLightOn"), true);
     const FString Id = World->AddItem(Pending);
     CancelPlacement();
     if (Id.IsEmpty()) { Notice = World->Document.Status; return false; }
     Select(Id);
-    // A lamp placed while the room's master switch is off would look broken.
-    if (SelectedHasLight() && !World->MasterLights() && World->Document.SetRootBoolean(TEXT("RoomLightsEnabled"), true)) World->ApplyLights();
     Notice = TEXT("已放置：") + Name + TEXT("。拖曳可移動，Q／E 旋轉。");
     return true;
 }
