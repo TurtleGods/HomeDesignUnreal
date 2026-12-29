@@ -246,6 +246,10 @@ public:
     static FString LocalRequest(const FString& Instructions, const FString& Schema, const FString& Name, const FString& Text,
         const TArray<FString>& Images, const FString& Thought, const FString& Detail, int32 MostOutput);
     // Furnishing the open design: see HomeformAiFurnish.cpp.
+    bool bApplyingActions = false;
+    FString AiSceneStamp() const;
+    FString DescribeActions(const TSharedPtr<FJsonObject>& Plan) const;
+    FString ApplyActions(const TSharedPtr<FJsonObject>& Plan);
     FString DesignBrief() const;
     static FString FurnishBody(const FString& Prompt, const FString& Brief, const FString& Previous, const TArray<FString>& Images);
     static bool IsFurnish(const FString& Spec);

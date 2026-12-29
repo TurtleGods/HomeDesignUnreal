@@ -164,6 +164,11 @@ int32 AB09Walker::LocalRoomReply(int32 Http, const FString& Body, FString& Out, 
     const auto Reply = MakeShared<FJsonObject>();
     const auto Spent = MakeShared<FJsonObject>();
     Spent->SetNumberField(TEXT("costUsd"), Cost); Spent->SetBoolField(TEXT("local"), true);
+    if (Usage && *Usage)
+    {
+        Spent->SetNumberField(TEXT("inputTokens"), D::Number(*Usage,TEXT("input_tokens")));
+        Spent->SetNumberField(TEXT("outputTokens"), D::Number(*Usage,TEXT("output_tokens")));
+    }
     Reply->SetObjectField(TEXT("usage"), Spent);
     if (!Refusal.IsEmpty())
     {

@@ -995,7 +995,7 @@ void SHomeformPanel::Construct(const FArguments& Arguments, AB09Walker* InOwner)
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2)
                     [
-                        Button([](AB09Walker& Walker) { return Walker.LightsOnly() ? FString(TEXT("漫遊照明：僅燈光｜改為一般 (B)")) : FString(TEXT("漫遊照明：一般補光｜改為僅燈光 (B)")); },
+                        Button([](AB09Walker& Walker) { return Walker.LightsOnly() ? FString(TEXT("3D 照明：僅燈光｜改為一般 (B)")) : FString(TEXT("3D 照明：一般補光｜改為僅燈光 (B)")); },
                             [](AB09Walker& Walker) { Walker.ToggleLightsOnly(); })
                     ]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 2)

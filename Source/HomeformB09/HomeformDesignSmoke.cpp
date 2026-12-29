@@ -865,7 +865,7 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             Check(World->SavePath.IsEmpty() && World->SuggestedSave().EndsWith(TEXT("B9.homeform.json")), TEXT("new B9 suggests a name without selecting a save destination"));
             const FString Brief = DesignBrief();
             FFileHelper::SaveStringToFile(Brief, *(FPaths::ProjectSavedDir() / TEXT("Tests/furnish-brief.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
-            Check(Brief.Contains(TEXT("ROOMS")) && Brief.Contains(TEXT("CATALOGUE")) && Brief.Contains(TEXT("door |")), TEXT("the brief lists rooms, openings and the catalogue"));
+            Check(Brief.Contains(TEXT("ROOMS")) && Brief.Contains(TEXT("CATALOGUE")) && Brief.Contains(TEXT("doorway|")) && Brief.Contains(TEXT("MATERIALS")), TEXT("the brief lists rooms, openings and the catalogue"));
             FVector2D Centre(0, 0);
             for (const auto& Value : World->Document.Items())
                 if (D::String(Value->AsObject(), TEXT("Name")).Contains(TEXT("B9 客餐廳地板")))
@@ -873,13 +873,25 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             auto First = [this](const TCHAR* Type) { for (const auto& Entry : World->Installed) if (!AHomeformWorld::IsVariant(Entry) && D::String(Entry.Properties, TEXT("type")) == Type) return Entry.Id; return FString(); };
             const FString Sofa = First(TEXT("sofa")), Table = First(TEXT("table")), Rug = First(TEXT("rug"));
             Check(!Living.IsEmpty() && !Sofa.IsEmpty() && !Table.IsEmpty(), TEXT("the living room and furniture to try are there"));
+            const auto Fixture = World->NewBuiltinItem(TEXT("light"), TEXT("Test light"));
+            Fixture->SetNumberField(TEXT("X"), Centre.X / 100);
+            Fixture->SetNumberField(TEXT("Z"), Centre.Y / 100);
+            Fixture->SetNumberField(TEXT("Brightness"), 1.);
+            const FString FixtureId = World->Document.Add(Fixture);
             Before = World->Document.Items().Num();
-            const FString Spec = FString::Printf(TEXT("{\"room\":\"%s\",\"items\":[{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":180},{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":0},{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":0},{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":180},{\"model\":\"no-such-model\",\"xCm\":0,\"yCm\":0,\"rotation\":0}],\"wallColour\":\"#c9d3c0\",\"floorColour\":\"\",\"ceilingColour\":\"\",\"missing\":[{\"name\":\"TV wall\",\"widthCm\":300,\"depthCm\":40,\"heightCm\":240,\"reason\":\"none\"}],\"note\":\"n\"}"),
+            const FString Spec = FString::Printf(TEXT("{\"room\":\"%s\",\"items\":[{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":180},{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":0},{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":0},{\"model\":\"%s\",\"xCm\":%d,\"yCm\":%d,\"rotation\":180},{\"model\":\"no-such-model\",\"xCm\":0,\"yCm\":0,\"rotation\":0}],\"kelvin\":2800,\"brightnessPercent\":75,\"wallColour\":\"#c9d3c0\",\"floorColour\":\"\",\"ceilingColour\":\"\",\"missing\":[{\"name\":\"TV wall\",\"widthCm\":300,\"depthCm\":40,\"heightCm\":240,\"reason\":\"none\"}],\"note\":\"n\"}"),
                 *Living, *Sofa, int32(Centre.X), int32(Centre.Y) + 5000, *Table, int32(Centre.X), int32(Centre.Y), *Rug, int32(Centre.X), int32(Centre.Y), *Sofa, int32(Centre.X), int32(Centre.Y) + 5000);
-            Check(IsFurnish(Spec) && DescribeFurnish(Spec).Contains(TEXT("TV wall")), TEXT("the plan is read and names what the catalogue lacks"));
+            Check(DescribeFurnish(Spec).Contains(TEXT("2800 K")) && DescribeFurnish(Spec).Contains(TEXT("75%")), TEXT("light preview"));
+            Check(IsFurnish(Spec) && DescribeFurnish(Spec).Contains(TEXT("TV wall")) && DescribeFurnish(Spec).Contains(TEXT("no-such-model")) && DescribeFurnish(Spec).Contains(TEXT("300 × 40 × 240")), TEXT("the plan is read and names what the catalogue lacks"));
             const FString Done = ApplyFurnish(Spec);
+            const auto Tuned = World->Document.Find(FixtureId);
+            Check(Tuned && D::Number(Tuned, TEXT("ColorTemperatureKelvin")) == 2800 && D::Number(Tuned, TEXT("Brightness")) == .75, TEXT("room lighting applied"));
+            bool PaintedWall = false;
+            for (const auto& V : World->Document.Items())
+                if (D::String(V->AsObject(), TEXT("Kind")) == TEXT("wall") && D::String(V->AsObject(), TEXT("Color")) == TEXT("#c9d3c0")) PaintedWall = true;
+            Check(PaintedWall, TEXT("living room wall painted"));
             UE_LOG(LogTemp, Display, TEXT("HOMEFORM_FURNISH %s"), *Done.Replace(TEXT("\n"), TEXT(" / ")));
-            Check(Done.Contains(TEXT("與其他家具重疊")) && World->FindModel(Sofa) && Done.Contains(World->FindModel(Sofa)->Name), TEXT("a skipped piece is named and its conflict explained"));
+            Check(Done.Contains(TEXT("no-such-model")) && Done.Contains(TEXT("與其他家具重疊")) && World->FindModel(Sofa) && Done.Contains(World->FindModel(Sofa)->Name), TEXT("a skipped piece is named and its conflict explained"));
             // Sofa kept inside the room, table, rug under it; the second sofa on the same spot and the unknown model are left out.
             Check(World->Document.Items().Num() == Before + (Rug.IsEmpty() ? 2 : 3), TEXT("what fits is placed, what overlaps or is unknown is not"));
             break;
@@ -888,7 +900,75 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         case 3:
             Check(World->Document.Undo() && World->Document.Items().Num() == Before, TEXT("one undo takes the whole plan back"));
             Changed();
+            {
+                auto& Doc=World->Document;
+                const FString State=Doc.Serialize();
+                const FString Body=FurnishBody(TEXT("test"),DesignBrief(),FString(),{TEXT("testjpeg")});
+                Check(Body.Contains(TEXT("design_actions")) && Body.Contains(TEXT("input_image")) && Body.Contains(TEXT("addOpening")), TEXT("action schema and image input"));
+                int32 Wall=0;
+                for (int32 I=0;I<Doc.Items().Num();++I)
+                {
+                    const auto A=Doc.Items()[I]->AsObject();
+                    if (D::String(A,TEXT("Kind"))==TEXT("wall") && !D::Boolean(A,TEXT("Locked"))) {Wall=I+1;break;}
+                }
+                if (!Wall) { Check(false,TEXT("no editable wall")); break; }
+                const FString WallId=D::String(Doc.Items()[Wall-1]->AsObject(),TEXT("Id"));
+                const FString Fixture=D::String(Doc.Items().Last()->AsObject(),TEXT("Id"));
+                const auto FixtureItem=Doc.Find(Fixture);
+                const FString Actions=FString::Printf(TEXT(R"json({"_scene":"%s","actions":[
+                  {"op":"edit","target":"I%d","source":"","changes":[{"field":"Color","value":"#112233"}]},
+                  {"op":"edit","target":"I%d","source":"","changes":[{"field":"Brightness","value":"400"},{"field":"ColorTemperatureKelvin","value":"3150"}]},
+                  {"op":"add","target":"N1","source":"light","changes":[{"field":"X","value":"%.1f"},{"field":"Z","value":"%.1f"},{"field":"Name","value":"New fixture"}]},
+                  {"op":"edit","target":"N1","source":"","changes":[{"field":"Name","value":"bad"},{"field":"AssetPath","value":"x"}]},
+                  {"op":"add","target":"N2","source":"M999999","changes":[{"field":"X","value":"0"},{"field":"Z","value":"0"}]},
+                  {"op":"add","target":"N3","source":"chair","changes":[{"field":"X","value":"8000"},{"field":"Z","value":"8000"}]}
+                ],"missing":[{"name":"oak panel","quantity":2,"widthCm":60,"depthCm":2,"heightCm":240,"reason":"wall"}],"note":"test"})json"),
+                    *AiSceneStamp(),Wall,Doc.Items().Num(),100*D::Number(FixtureItem,TEXT("X")),100*D::Number(FixtureItem,TEXT("Z")));
+                Check(IsFurnish(Actions) && DescribeFurnish(Actions).Contains(TEXT("oak panel")) && State==Doc.Serialize(),TEXT("action preview is read-only"));
+                const FString Result=ApplyFurnish(Actions);
+                UE_LOG(LogTemp,Display,TEXT("HOMEFORM_ACTIONS %s"),*Result);
+                Check(D::String(Doc.Find(WallId),TEXT("Color"))==TEXT("#112233") && D::Number(Doc.Find(Fixture),TEXT("Brightness"))==.5,TEXT("individual wall and lamp"));
+                Check(Result.Contains(TEXT("AssetPath")) && Result.Contains(TEXT("M999999")) && Doc.Items().Num()==Before+1 && D::String(Doc.Items().Last()->AsObject(),TEXT("Name"))==TEXT("New fixture"),TEXT("rollback invalid commands and reject outside"));
+                Check(ApplyFurnish(Actions).Contains(TEXT("已變更")),TEXT("stale plan rejected"));
+                Check(Doc.Undo() && Doc.Serialize()==State,TEXT("undo action batch"));
+                Changed();
+            }
+
             break;
+        case 4:
+            RunProject(TEXT("new:empty"));
+            ShowPlan();
+            break;
+        case 5:
+        {
+            auto& Doc=World->Document;
+            const FString State=Doc.Serialize();
+            Check(World->HasShell() && !World->Surfaces.IsEmpty(),TEXT("test shell and materials"));
+            const FString Spec=FString::Printf(TEXT(R"json({"_scene":"%s","actions":[
+             {"op":"edit","target":"room","source":"","changes":[{"field":"Room.WallSurface.Material","value":"T1"},{"field":"Room.WallSurface.Width","value":"140"},{"field":"Room.WallSurface.RotationDegrees","value":"90"}]},
+             {"op":"addOpening","target":"N1","source":"BackWindow","changes":[{"field":"Width","value":"150"},{"field":"Center","value":"10"}]},
+             {"op":"add","target":"N2","source":"chair","changes":[{"field":"X","value":"-110"},{"field":"Z","value":"0"}]},
+             {"op":"duplicate","target":"N3","source":"N2","changes":[{"field":"X","value":"110"},{"field":"Z","value":"0"}]},
+             {"op":"transformGroup","target":"N2,N3","source":"","changes":[{"field":"Rotation","value":"90"},{"field":"X","value":"10"}]},
+             {"op":"copyGroup","target":"N2,N3","source":"","changes":[{"field":"X","value":"110"}]},
+             {"op":"removeGroup","target":"N2,N3","source":"","changes":[]},
+             {"op":"add","target":"N4","source":"table","changes":[{"field":"X","value":"0"},{"field":"Z","value":"0"},{"field":"Locked","value":"true"}]},
+             {"op":"remove","target":"N4","source":"","changes":[]},
+             {"op":"add","target":"N5","source":"chair","changes":[{"field":"X","value":"0"},{"field":"Z","value":"0"}]},
+             {"op":"add","target":"N6","source":"chair","changes":[{"field":"X","value":"-170"},{"field":"Z","value":"0"}]},
+             {"op":"remove","target":"N6","source":"","changes":[]}
+            ],"missing":[],"note":"test"})json"),*AiSceneStamp());
+            const FString Result=ApplyFurnish(Spec);
+            UE_LOG(LogTemp,Display,TEXT("HOMEFORM_ACTIONS shell %s"),*Result);
+            const auto Finish=D::Child(Doc.Room(),TEXT("WallSurface"));
+            Check(!World->Surfaces.IsEmpty() && D::String(Finish,TEXT("Material"))==World->Surfaces[0].Key && D::Number(Finish,TEXT("Width"))==1.4 && D::Number(Finish,TEXT("RotationDegrees"))==90,TEXT("wall texture scale and angle"));
+            const auto& Openings=Doc.Room()->GetArrayField(TEXT("Openings"));
+            Check(Openings.Num()==1 && D::Number(Openings[0]->AsObject(),TEXT("Width"))==1.5,TEXT("shell opening"));
+            Check(Doc.Items().Num()==3 && FMath::IsNearlyEqual(D::Number(Doc.Items()[0]->AsObject(),TEXT("X")),1.2) && Result.Contains(TEXT("鎖定")) && Result.Contains(TEXT("重疊")),TEXT("group rotation, copy, delete, locks and collision"));
+            Check(Doc.Undo() && Doc.Serialize()==State,TEXT("shell and group undo"));
+            Changed();
+            break;
+        }
         default:
             UE_LOG(LogTemp, Display, TEXT("HOMEFORM_FURNISH_COMPLETE failures=%d"), DesignFailures);
             FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
@@ -1267,12 +1347,34 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             SetHighQuality(false, false);
             PendingCapture = TEXT("fill-restored");
             break;
+        case 4:
+            if (bDay) ToggleDay();
+            if (World->MasterLights()) ToggleMasterLights();
+            ShowPlan();
+            ShowOrbit();
+            ToggleLightsOnly();
+            ToggleLightsOnly();
+            PendingCapture = TEXT("fill-master-off");
+            break;
+        case 5:
+            SetHighQuality(true, false);
+            PendingCapture = TEXT("fill-master-off-high");
+            break;
+        case 6:
+            ToggleLightsOnly();
+            PendingCapture = TEXT("fill-master-off-only");
+            break;
         default:
             bDesignSmoke = false;
             UE_LOG(LogTemp, Display, TEXT("HOMEFORM_FILL_COMPLETE failures=%d"), DesignFailures);
             FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
             return;
         }
+        float FillPower = DesignFill ? DesignFill->GetLightComponent()->Intensity : 0.f;
+        TInlineComponentArray<UDirectionalLightComponent*> Fills(DesignCamera);
+        for (const auto* Fill : Fills) FillPower += Fill->Intensity;
+        Check(LightsOnly() ? FillPower == 0.f : FillPower > 0.f, TEXT("Orbit fill follows B"));
+        if (DesignStep >= 5) Check(!World->MasterLights() && WalkFillIntensity() == 0.f, TEXT("No power restored by editing fill"));
         CaptureIn = 1.5f;
         return;
     }

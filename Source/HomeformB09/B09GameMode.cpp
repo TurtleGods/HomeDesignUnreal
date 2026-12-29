@@ -447,7 +447,9 @@ void AB09Walker::ApplyLighting()
     const bool bPlan = View == EHomeView::Plan;
     const bool bSun = !bPlan && bDay;
     const bool bRoomPower = !bPlan && (!World || World->MasterLights());
-    const bool bFill = bRoomPower && !LightsOnly();
+    const bool bFill = !LightsOnly();
+    // Orbit fill is an editing aid, independent of the project's master switch.
+    const bool bOrbitFill = View == EHomeView::Orbit && bFill;
     const bool bCoveVisible = bRoomPower && bCove;
     if (auto* Camera = FindComponentByClass<UCameraComponent>())
     {
@@ -473,15 +475,15 @@ void AB09Walker::ApplyLighting()
     // A soft working light for the cut-away view only; it never lights the walk-through.
     const bool bStandardOrbit = View == EHomeView::Orbit && !bHighQuality;
     const float WorkIntensity = bDay ? 160.f : 12.f;
-    if (DesignFill) DesignFill->GetLightComponent()->SetIntensity(bDesign && bFill && !bStandardOrbit ? WorkIntensity : 0.f);
+    if (DesignFill) DesignFill->GetLightComponent()->SetIntensity(bOrbitFill && !bStandardOrbit ? WorkIntensity : 0.f);
     if (DesignCamera)
     {
         // 3 * sin(28 degrees) * 0.70 keeps floor illumination close to the original.
-        const float Intensity = bPlan ? 12.f * .70f : (bStandardOrbit && bFill ? WorkIntensity * .70f : 0.f);
+        const float Intensity = bPlan ? 12.f * .70f : (bStandardOrbit && bOrbitFill ? WorkIntensity * .70f : 0.f);
         TInlineComponentArray<UDirectionalLightComponent*> Fills(DesignCamera);
         for (auto* Fill : Fills) Fill->SetIntensity(Intensity);
     }
-    if (WalkFill) WalkFill->SetIntensity(bDesign || !bFill ? 0.f : (bDay ? 130.f : 4.f));
+    if (WalkFill) WalkFill->SetIntensity(bDesign || !bRoomPower || !bFill ? 0.f : (bDay ? 130.f : 4.f));
     // Outside the windows an ordinary walk shows the same pale surroundings as the drawing.
     if (World) World->SetWorkspace(bDesign || !LightsOnly(), WorkspaceGlow(), bDesign, bPlan, bSun);
     if (Preview) Preview->SetGlow(WorkspaceGlow());

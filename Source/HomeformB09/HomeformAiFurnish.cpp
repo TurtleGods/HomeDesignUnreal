@@ -32,7 +32,6 @@ FPlot PlotOf(const TSharedPtr<FJsonObject>& Item)
     return PlotOf(D::Number(Item, TEXT("X")) * 100, D::Number(Item, TEXT("Z")) * 100, D::Number(Item, TEXT("Width"), 1) * 100,
         D::Number(Item, TEXT("Depth"), 1) * 100, D::Number(Item, TEXT("Rotation")));
 }
-FString PlotSpan(const FPlot& P) { return FString::Printf(TEXT("x %.0f..%.0f, y %.0f..%.0f"), P.X0, P.X1, P.Y0, P.Y1); }
 bool PlotsOverlap(const FPlot& A, const FPlot& B, double Slack) { return A.X0 < B.X1 - Slack && B.X0 < A.X1 - Slack && A.Y0 < B.Y1 - Slack && B.Y0 < A.Y1 - Slack; }
 bool PlotHolds(const FPlot& Room, double X, double Y) { return X >= Room.X0 && X <= Room.X1 && Y >= Room.Y0 && Y <= Room.Y1; }
 
@@ -80,139 +79,57 @@ bool IsColour(const FString& Text)
     return true;
 }
 
-const TCHAR* FurnishInstructions =
-    TEXT("You furnish and colour one room of a home design that is already drawn. Reply in the language of the request.\n")
-    TEXT("You are given the design: its rooms, walls, openings and what already stands in it, then the catalogue of furniture that can be placed.\n")
-    TEXT("Coordinates are whole centimetres on the plan: x grows to the right and y grows towards the front (down the page). A range a..b is the space a thing covers.\n")
-    TEXT("Choose the room the request names; when it names none, the main living room. Put its id in room.\n")
-    TEXT("Place furniture only from the catalogue, by its exact id, at the centre of the piece. Sizes are width x depth x height at rotation 0, where\n")
-    TEXT("width runs along x and the front of the piece faces larger y. rotation 90 faces larger x, 180 faces smaller y, 270 faces smaller x; at 90 or 270\n")
-    TEXT("width and depth swap. Keep every piece wholly inside the room's range, clear of walls, of pieces already there and of each other; rugs may lie\n")
-    TEXT("under furniture and ceiling lamps may hang over it. Leave 80 cm clear in front of every door and along the walking routes between openings.\n")
-    TEXT("Put sofas, cabinets, shelves and TV stands with their back against a wall, the front facing into the room; a TV stand faces the sofa; a low table\n")
-    TEXT("goes in front of the sofa with 35 to 45 cm between them; chairs go round their table, facing it.\n")
-    TEXT("For a photo, inventory the visible groups first. Preserve the focal wall, sight lines, negative space, palette and materials. Do not add unrelated accent chairs, rugs or cabinets merely to fill space.\n")
-    TEXT("A TV wall needs an actual wall TV above a console, aligned opposite the sofa. Include visible shelving, lighting, cushions and dining furniture when shown and space permits. A console alone is not a TV. Prioritise focal pieces before accessories.\n")
-    TEXT("Use the listed bottom heights. Put surface objects on a support already listed earlier in items, cushions on the sofa seat. Keep wall-mounted pieces against solid wall. Stay within the selected room, even on open plans.\n")
-    TEXT("In note explicitly identify visible features omitted for space or approximated with other models. Include missing custom finishes and built-ins in missing even when a partial substitute exists. If nothing is missing say so.\n")
-    TEXT("wallColour, floorColour and ceilingColour are #rrggbb paint colours that suit the style, or an empty string to leave one as it is.\n")
-    TEXT("In missing, list every kind of furniture the style needs that the catalogue has nothing close to, with the size it should be and why;\n")
-    TEXT("leave it empty when the catalogue is enough. Never invent an id. Explain the arrangement briefly in note.\n")
-    TEXT("If the request is not about furnishing or colouring this design, return no items and say so in note.");
-
-const TCHAR* FurnishSchema = TEXT(R"json({
-  "type": "object", "additionalProperties": false,
-  "required": ["room", "items", "wallColour", "floorColour", "ceilingColour", "missing", "note"],
-  "properties": {
-    "room": { "type": "string" },
-    "items": {
-      "type": "array", "maxItems": 40,
-      "items": {
-        "type": "object", "additionalProperties": false,
-        "required": ["model", "xCm", "yCm", "rotation"],
-        "properties": {
-          "model": { "type": "string" },
-          "xCm": { "type": "integer" },
-          "yCm": { "type": "integer" },
-          "rotation": { "type": "integer", "enum": [0, 90, 180, 270] }
-        }
-      }
-    },
-    "wallColour": { "type": "string" },
-    "floorColour": { "type": "string" },
-    "ceilingColour": { "type": "string" },
-    "missing": {
-      "type": "array", "maxItems": 12,
-      "items": {
-        "type": "object", "additionalProperties": false,
-        "required": ["name", "widthCm", "depthCm", "heightCm", "reason"],
-        "properties": {
-          "name": { "type": "string" },
-          "widthCm": { "type": "integer" },
-          "depthCm": { "type": "integer" },
-          "heightCm": { "type": "integer" },
-          "reason": { "type": "string" }
-        }
-      }
-    },
-    "note": { "type": "string" }
-  }
-})json");
-
-// Furniture first; small objects are many and matter least, so only some of them are listed.
-int32 TypeRank(const FString& Type)
+// Legacy plans saved in earlier conversations.
+struct FRoomLighting
 {
-    static const TCHAR* Order[] = { TEXT("sofa"), TEXT("chair"), TEXT("table"), TEXT("tvstand"), TEXT("cabinet"), TEXT("storage"), TEXT("shelf"), TEXT("bed"), TEXT("rug"), TEXT("lamp") };
-    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Order); ++Index) if (Type == Order[Index]) return Index;
-    return UE_ARRAY_COUNT(Order);
-}
-}
-
-FString AB09Walker::DesignBrief() const
-{
-    if (!World || !World->Document.Root) return {};
-    const auto Rooms = RoomsOf(*World);
-    FString Text = FString::Printf(TEXT("DESIGN \"%s\", ceiling %.0f cm high.\n\nROOMS (id | name | range)\n"), *World->ProjectName(), World->RoomHeight() * 100);
-    for (const auto& Room : Rooms) Text += FString::Printf(TEXT("%s | %s%s | %s\n"), *Room.Id, *Room.Name, Room.bOutdoor ? TEXT(" (outdoor)") : TEXT(""), *PlotSpan(Room.Plot));
-    FString Walls, Openings, Standing;
-    for (const auto& Value : World->Document.Items())
+    int32 Kelvin, Percent;
+    explicit FRoomLighting(const TSharedPtr<FJsonObject>& Json)
+        : Kelvin(D::Number(Json, TEXT("kelvin"))), Percent(D::Number(Json, TEXT("brightnessPercent")))
     {
-        const auto Item = Value->AsObject();
+        if (Kelvin < 2000 || Kelvin > 6500) Kelvin = 0;
+        if (Percent < 20 || Percent > 200) Percent = 0;
+    }
+    bool Active() const { return Kelvin || Percent; }
+    static bool Supports(const TSharedPtr<FJsonObject>& Item)
+    {
         const FString Kind = D::String(Item, TEXT("Kind"));
-        if (IsWallKind(Kind)) Walls += PlotSpan(PlotOf(Item)) + TEXT("\n");
-        else if (IsOpeningKind(Kind)) Openings += FString::Printf(TEXT("%s | %s\n"), Kind == TEXT("windowwall") ? TEXT("window") : Kind == TEXT("slidingdoor") ? TEXT("sliding door") : TEXT("door"), *PlotSpan(PlotOf(Item)));
-        else if (!IsShellKind(Kind) && Kind != TEXT("person"))
-            Standing += FString::Printf(TEXT("%s | %s | %s\n"), *D::String(Item, TEXT("Name")), *D::String(D::Child(Item, TEXT("Properties")), TEXT("type"), Kind), *PlotSpan(PlotOf(Item)));
+        return Kind == TEXT("light") || Kind == TEXT("lightstrip") || D::Boolean(Item, TEXT("EmitsLight"));
     }
-    if (World->HasShell()) Walls += TEXT("The room named \"room\" has a wall on every side of its range.\n");
-    Text += TEXT("\nWALLS AND COLUMNS (range)\n") + Walls + TEXT("\nOPENINGS (kind | range)\n") + (Openings.IsEmpty() ? FString(TEXT("none drawn\n")) : Openings)
-        + TEXT("\nALREADY THERE (name | kind | range)\n") + (Standing.IsEmpty() ? FString(TEXT("nothing\n")) : Standing);
-
-    TArray<const FHomeformCatalogEntry*> Entries;
-    for (const auto& Entry : World->Installed) if (!AHomeformWorld::IsVariant(Entry)) Entries.Add(&Entry);
-    Entries.StableSort([](const FHomeformCatalogEntry& A, const FHomeformCatalogEntry& B)
-    { return TypeRank(D::String(A.Properties, TEXT("type"), TEXT("object"))) < TypeRank(D::String(B.Properties, TEXT("type"), TEXT("object"))); });
-    Text += TEXT("\nCATALOGUE (id | name | kind | width x depth x height cm)\n");
-    int32 Small = 0, Listed = 0;
-    for (const auto* Entry : Entries)
+    void Apply(const TSharedPtr<FJsonObject>& Item) const
     {
-        const FString Type = D::String(Entry->Properties, TEXT("type"), TEXT("object"));
-        if (TypeRank(Type) >= 10 && !Entry->Id.Contains(TEXT("reference-")) && ++Small > 120) continue;
-        if (++Listed > 600) break;
-        Text += FString::Printf(TEXT("%s | %s | %s | %.0f x %.0f x %.0f | bottom %.0f cm%s\n"), *Entry->Id, *Entry->Name, *Type, Entry->Size.X, Entry->Size.Y, Entry->Size.Z,
-            D::Number(Entry->Properties, TEXT("default_elevation_m")) * 100, D::Boolean(Entry->Properties, TEXT("rests_on_surfaces")) ? TEXT(" (needs support)") : TEXT(""));
+        Item->SetBoolField(TEXT("LightEnabled"), true);
+        if (Kelvin) Item->SetNumberField(TEXT("ColorTemperatureKelvin"), Kelvin);
+        if (Percent && Percent != 100)
+        {
+            const bool Strip = D::String(Item, TEXT("Kind")) == TEXT("lightstrip");
+            const TCHAR* Field = Strip ? TEXT("StripLumensPerMeter") : TEXT("Brightness");
+            const double Default = Strip ? D::Number(Item, TEXT("Brightness"), .85) * 800 / 2.4 : 1.;
+            Item->SetNumberField(Field, FMath::Clamp(D::Number(Item, Field, Default) * Percent / 100., 0., Strip ? 5000. : 12.5));
+        }
     }
-    if (!Listed) Text += TEXT("empty: nothing can be placed, so list what is needed in missing.\n");
-    return Text;
-}
-
-FString AB09Walker::FurnishBody(const FString& Prompt, const FString& Brief, const FString& Previous, const TArray<FString>& Images)
-{
-    FString Text = Brief + TEXT("\n");
-    if (!Previous.IsEmpty()) Text += TEXT("YOUR LAST PROPOSAL, not yet placed (change it as asked and return it whole)\n") + Previous + TEXT("\n\n");
-    Text += TEXT("REQUEST\n") + Prompt;
-    return LocalRequest(FurnishInstructions, FurnishSchema, TEXT("furnishing"), Text, Images, TEXT("medium"), TEXT("high"), 8000);
+};
 }
 
 bool AB09Walker::IsFurnish(const FString& Spec)
 {
     const auto Json = FurnishJson(Spec);
-    return Json && Json->HasTypedField<EJson::Array>(TEXT("missing")) && Json->HasTypedField<EJson::Array>(TEXT("items")) && Json->HasTypedField<EJson::String>(TEXT("room"));
+    return Json && Json->HasTypedField<EJson::Array>(TEXT("missing")) && (Json->HasTypedField<EJson::Array>(TEXT("actions")) || (Json->HasTypedField<EJson::Array>(TEXT("items")) && Json->HasTypedField<EJson::String>(TEXT("room"))));
 }
 
 FString AB09Walker::DescribeFurnish(const FString& Spec) const
 {
     const auto Json = FurnishJson(Spec);
     if (!Json || !World) return {};
+    if (Json->HasField(TEXT("actions"))) return DescribeActions(Json);
     FString RoomName = D::String(Json, TEXT("room"));
     for (const auto& Room : RoomsOf(*World)) if (Room.Id == RoomName) RoomName = Room.Name;
     TArray<FString> Order;
     TMap<FString, int32> Count;
-    int32 Unknown = 0;
+    TArray<FString> Unavailable;
     for (const auto& Value : Json->GetArrayField(TEXT("items")))
     {
         const auto* Entry = World->FindModel(D::String(Value->AsObject(), TEXT("model")));
-        if (!Entry) { ++Unknown; continue; }
+        if (!Entry || AHomeformWorld::IsVariant(*Entry)) { Unavailable.AddUnique(D::String(Value->AsObject(), TEXT("model"))); continue; }
         if (!Count.Contains(Entry->Name)) Order.Add(Entry->Name);
         ++Count.FindOrAdd(Entry->Name);
     }
@@ -220,22 +137,26 @@ FString AB09Walker::DescribeFurnish(const FString& Spec) const
     for (const FString& Name : Order) Parts.Add(Count[Name] > 1 ? FString::Printf(TEXT("%s ×%d"), *Name, Count[Name]) : Name);
     FString Text = FString::Printf(TEXT("「%s」的擺設提案\n"), *RoomName);
     Text += Parts.IsEmpty() ? FString(TEXT("沒有可以擺放的家具。")) : TEXT("家具：") + FString::Join(Parts, TEXT("、"));
-    if (Unknown) Text += FString::Printf(TEXT("\n（有 %d 件 AI 指定的家具不在目錄裡，已略過。）"), Unknown);
+    if (!Unavailable.IsEmpty()) Text += TEXT("\n無法使用的模型 ID（已略過）：") + FString::Join(Unavailable, TEXT("、"));
     TArray<FString> Colours;
     const struct { const TCHAR* Field; const TCHAR* Label; } Shades[] = { { TEXT("wallColour"), TEXT("牆面") }, { TEXT("floorColour"), TEXT("地板") }, { TEXT("ceilingColour"), TEXT("天花板") } };
     for (const auto& Shade : Shades)
         if (IsColour(D::String(Json, Shade.Field))) Colours.Add(FString(Shade.Label) + TEXT(" ") + D::String(Json, Shade.Field).ToLower());
     if (!Colours.IsEmpty()) Text += TEXT("\n顏色：") + FString::Join(Colours, TEXT("、"));
+    const FRoomLighting Lighting(Json);
+    if (Lighting.Active()) Text += TEXT("\n開啟房內現有及新增燈具");
+    if (Lighting.Kelvin) Text += FString::Printf(TEXT("，色溫 %d K"), Lighting.Kelvin);
+    if (Lighting.Percent) Text += FString::Printf(TEXT("，亮度為原來的 %d%%"), Lighting.Percent);
     const auto& Missing = Json->GetArrayField(TEXT("missing"));
     if (!Missing.IsEmpty())
     {
-        Text += TEXT("\n\n目錄裡缺少的家具：");
+        Text += TEXT("\n\n建議自行補齊的模型（寬 × 深 × 高）：");
         for (const auto& Value : Missing)
         {
             const auto Need = Value->AsObject();
             Text += FString::Printf(TEXT("\n・%s（約 %.0f × %.0f × %.0f 公分）：%s"), *D::String(Need, TEXT("name")), D::Number(Need, TEXT("widthCm")), D::Number(Need, TEXT("depthCm")), D::Number(Need, TEXT("heightCm")), *D::String(Need, TEXT("reason")));
         }
-        Text += TEXT("\n可以到「建立家具」用照片做出來，再請我重新擺設。");
+        Text += TEXT("\n這些模型不會自動建立。補齊後可再請 AI 規劃。");
     }
     const FString Note = D::String(Json, TEXT("note")).TrimStartAndEnd();
     if (!Note.IsEmpty()) Text += TEXT("\n\n") + Note;
@@ -247,6 +168,7 @@ FString AB09Walker::ApplyFurnish(const FString& Spec)
 {
     const auto Json = FurnishJson(Spec);
     if (!Json || !World || !World->Document.Root || !IsFurnish(Spec)) return TEXT("這份提案無法套用。");
+    if (Json->HasField(TEXT("actions"))) return ApplyActions(Json);
     const auto Rooms = RoomsOf(*World);
     const FString RoomId = D::String(Json, TEXT("room"));
     const FFurnishRoom* Target = Rooms.FindByPredicate([&RoomId](const FFurnishRoom& Room) { return Room.Id == RoomId; });
@@ -269,13 +191,28 @@ FString AB09Walker::ApplyFurnish(const FString& Spec)
         }
     }
     const double Ceiling = World->RoomHeight();
-    int32 Placed = 0, Unknown = 0, Painted = 0, Frozen = 0;
+    int32 Placed = 0, Painted = 0, Frozen = 0;
+    TArray<FString> Unavailable;
+    const FRoomLighting Lighting(Json);
+    int32 Lit = 0;
     World->Document.BeginHold();
+    if (Lighting.Active())
+    {
+        TArray<FString> Lights;
+        for (const auto& Value : World->Document.Items())
+        {
+            const auto Item = Value->AsObject();
+            if (FRoomLighting::Supports(Item) && PlotHolds(Target->Plot, D::Number(Item, TEXT("X")) * 100, D::Number(Item, TEXT("Z")) * 100))
+                Lights.Add(D::String(Item, TEXT("Id")));
+        }
+        for (const FString& Id : Lights)
+            if (World->Document.Edit(Id, [&](const TSharedPtr<FJsonObject>& Item){ Lighting.Apply(Item); })) ++Lit;
+    }
     for (const auto& Value : Json->GetArrayField(TEXT("items")))
     {
         const auto Wanted = Value->AsObject();
         const auto* Entry = World->FindModel(D::String(Wanted, TEXT("model")));
-        if (!Entry || AHomeformWorld::IsVariant(*Entry)) { ++Unknown; continue; }
+        if (!Entry || AHomeformWorld::IsVariant(*Entry)) { Unavailable.AddUnique(D::String(Wanted, TEXT("model"))); continue; }
         const auto Item = World->NewModelItem(*Entry);
         const int32 Degrees = ((FMath::RoundToInt32(D::Number(Wanted, TEXT("rotation")) / 90) % 4) + 4) % 4 * 90;
         const bool bSideways = Degrees % 180 != 0;
@@ -319,8 +256,11 @@ FString AB09Walker::ApplyFurnish(const FString& Spec)
         if (!bShares && Taken.ContainsByPredicate([&](const FObstacle& Other)
             { return Up < Other.Top - .005 && Up + Height > Other.Bottom + .005 && PlotsOverlap(Plot, Other.Plot, 1); }))
         { Skipped.Add(Entry->Name + TEXT("（與其他家具重疊）")); continue; }
+        const bool Tune = Lighting.Active() && FRoomLighting::Supports(Item);
+        if (Tune) Lighting.Apply(Item);
         if (World->Document.Add(Item).IsEmpty()) { Skipped.Add(Entry->Name + TEXT("（無法新增）")); continue; }
         if (!bShares) Taken.Add({Plot, Up, Up + Height});
+        if (Tune) ++Lit;
         ++Placed;
     }
     // Paint. A plain room keeps its colours in the room record; a drawn plan has a floor area and walls of its own.
@@ -371,10 +311,13 @@ FString AB09Walker::ApplyFurnish(const FString& Spec)
     Changed();
 
     FString Text = FString::Printf(TEXT("已在「%s」放了 %d 件家具"), *Target->Name, Placed);
+    if (Lighting.Active()) Text += FString::Printf(TEXT("，已調整 %d 盞燈"), Lit);
+    if (Target->ItemId.Len() && IsColour(Top)) Text += TEXT("（此平面圖不支援整間天花板上色）");
+    if (IsColour(Wall) && Target->ItemId.Len()) Text += TEXT("（共用牆兩面會一起上色）");
     if (Painted) Text += TEXT("，並換了顏色");
     Text += TEXT("。按復原可以一次取消。");
-    if (!Skipped.IsEmpty()) Text += TEXT("\n未放置：") + FString::Join(Skipped, TEXT("、"));
-    if (Unknown) Text += FString::Printf(TEXT("\n有 %d 件不在目錄裡，沒有放。"), Unknown);
+    if (!Skipped.IsEmpty()) Text += TEXT("\n因空間或擺放限制略過：") + FString::Join(Skipped, TEXT("、"));
+    if (!Unavailable.IsEmpty()) Text += TEXT("\n無法使用的模型 ID（已略過）：") + FString::Join(Unavailable, TEXT("、"));
     if (Frozen) Text += TEXT("\n有些牆面或地板個別鎖定了，顏色沒有全部套用。");
     return Text;
 }

@@ -146,8 +146,9 @@ void SHomeformPanel::RefreshAi(AB09Walker& W)
     {
         AiList->AddSlot().AutoHeight().Padding(6,38,0,8)
         [ SNew(STextBlock).Font(PanelFont(17)).ColorAndOpacity(PanelInk).Text(FText::FromString(TEXT("今天想設計什麼？"))) ];
-        AiList->AddSlot().AutoHeight().Padding(6,0,6,18)[Note(TEXT("描述空間的尺寸與用途，或加入參考照，讓 AI 提出房間配置。"))];
-        for (const FString& Prompt:TArray<FString>{TEXT("規劃一間採光明亮的小客廳"),TEXT("依照參考圖片配置臥室")})
+        AiList->AddSlot().AutoHeight().Padding(6,0,6,18)[Note(W.AiLocal()?TEXT("加入參考照或選取物件，讓 AI 依現有格局、家具與材質提出修改清單。確認套用後才會變更設計稿。"):TEXT("描述空間的尺寸與用途，或加入參考照，讓 AI 提出房間配置。"))];
+        const TArray<FString> Examples = W.AiLocal() ? TArray<FString>{TEXT("依照參考照規劃客廳牆面、燈光與軟裝"),TEXT("保留家具，只調整材質與照明，列出缺件")} : TArray<FString>{TEXT("規劃一間採光明亮的小客廳"),TEXT("依照參考圖片配置臥室")};
+        for (const FString& Prompt:Examples)
             AiList->AddSlot().AutoHeight().Padding(4,3)
             [Button(Prompt,[this,Prompt](AB09Walker&){
                 AiInput->SetText(FText::FromString(Prompt));
@@ -306,7 +307,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
             ]
         ]
         + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,2)
-        [Note(TEXT("對話存於本機。送出會傳送文字、附件與上次提案。"))]
+        [Note(TEXT("對話存於本機。送出會傳送文字、附件與提案。本機直連也會傳送設計稿摘要與素材清單給 OpenAI。"))]
         + SVerticalBox::Slot().AutoHeight()
         [SNew(STextBlock).Font(PanelFont(9)).ColorAndOpacity(PanelMuted)
             .Text_Lambda([this](){return Owner.IsValid()?FText::FromString(Owner->AiQuota):FText::GetEmpty();})];

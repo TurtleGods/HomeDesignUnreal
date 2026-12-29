@@ -71,7 +71,7 @@ FString AB09Walker::StatusText() const
     if (bSeated) return TEXT("X 起身 · 右鍵拖曳轉動視角 · Esc 結束");
     return TEXT("WASD／方向鍵行走 · X 坐下／起身 · 點地板移動 · 右鍵拖曳轉動視角 · B 補光 · Esc 結束");
 }
-void AB09Walker::Changed() { if (World) World->Sync(); }
+void AB09Walker::Changed() { if (World && !bApplyingActions) World->Sync(); }
 
 void AB09Walker::Select(const FString& Id)
 {
@@ -561,7 +561,7 @@ void AB09Walker::ToggleMasterLights()
     if (!Document.CommitChange()) return;
     World->ApplyLights();
     ApplyLighting();
-    Notice = bOn ? TEXT("已開啟所有燈具。") : TEXT("已關閉燈具與補光，日光維持原設定。");
+    Notice = bOn ? TEXT("已開啟所有燈具。") : TEXT("已關閉燈具與漫遊補光，3D 編輯補光與日光維持原設定。");
 }
 
 void AB09Walker::SetHighQuality(bool bHigh, bool bRemember)

@@ -364,16 +364,17 @@ void AB09Walker::AskAi(const FString& Prompt)
     Request->SetStringField(TEXT("requestId"), FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphensLower));
     Request->SetStringField(TEXT("prompt"), Text);
     // A follow-up changes the room already on the table.
-    if (const auto Previous = ReadJson(AiRoom)) Request->SetObjectField(TEXT("previous"), Previous);
+    if (const auto Previous = ReadJson(AiRoom); Previous && !IsFurnish(AiRoom)) Request->SetObjectField(TEXT("previous"), Previous);
     if (!Images.IsEmpty()) Request->SetArrayField(TEXT("images"), Images);
-    const TFunction<void(int32, FString)> Done = [this](int32 Code, FString Data)
+    const FString SceneStamp = AiLocal() ? AiSceneStamp() : FString();
+    const TFunction<void(int32, FString)> Done = [this, SceneStamp](int32 Code, FString Data)
     {
         const auto Json = ReadJson(Data);
         const FString Reason = D::String(Json, TEXT("code"));
 #if !UE_BUILD_SHIPPING // Dollar amounts are for development; customers do not see them.
         const TSharedPtr<FJsonObject>* Usage = nullptr;
         if (Json && Json->TryGetObjectField(TEXT("usage"), Usage) && D::Boolean(*Usage, TEXT("local")))
-            AiQuota = FString::Printf(TEXT("開發版本機直連：這次 %s，本次開啟累計 US$%.4f"), *Dollars(*Usage, TEXT("costUsd")), AiLocalSpent);
+            AiQuota = FString::Printf(TEXT("本機直連｜輸入 %.0f、輸出 %.0f tokens｜估計 %s，累計 US$%.4f"), D::Number(*Usage,TEXT("inputTokens")), D::Number(*Usage,TEXT("outputTokens")), *Dollars(*Usage, TEXT("costUsd")), AiLocalSpent);
         else if (Json && Json->TryGetObjectField(TEXT("usage"), Usage))
             AiQuota = FString::Printf(TEXT("這次 %s，本月剩餘 %s"), *Dollars(*Usage, TEXT("costUsd")), *Dollars(*Usage, TEXT("remainingUsd")));
 #endif
@@ -383,11 +384,17 @@ void AB09Walker::AskAi(const FString& Prompt)
         // A plan for the open design is told apart by its shape; it is carried out here, not in a new project.
         if (Code == 200 && Json && Json->TryGetObjectField(TEXT("room"), Room) && IsFurnish(D::ToString(*Room)))
         {
-            const auto& Wanted = (*Room)->GetArrayField(TEXT("items"));
+            const bool Actions = (*Room)->HasTypedField<EJson::Array>(TEXT("actions"));
+            if (Actions) (*Room)->SetStringField(TEXT("_scene"),SceneStamp);
+            const auto& Wanted = (*Room)->GetArrayField(Actions ? TEXT("actions") : TEXT("items"));
             const FString Colours = D::String(*Room, TEXT("wallColour")) + D::String(*Room, TEXT("floorColour")) + D::String(*Room, TEXT("ceilingColour"));
-            Answer = DescribeFurnish(D::ToString(*Room));
-            if (Wanted.IsEmpty() && Colours.IsEmpty()) AiRoom.Reset();
-            else { AiRoom = D::ToString(*Room); Answer += TEXT("\n\n按「套用到目前的設計稿」擺進去，或繼續描述要調整的地方。"); }
+            if (Actions && (SceneStamp.IsEmpty() || SceneStamp != AiSceneStamp())) { Answer = TEXT("等待期間設計稿或素材已變更，請重新規劃。"); AiRoom.Reset(); }
+            else
+            {
+                Answer = DescribeFurnish(D::ToString(*Room));
+                if (Wanted.IsEmpty() && Colours.IsEmpty() && !D::Number(*Room, TEXT("kelvin")) && !D::Number(*Room, TEXT("brightnessPercent"))) AiRoom.Reset();
+                else { AiRoom = D::ToString(*Room); Answer += TEXT("\n\n按「套用到目前的設計稿」，或繼續描述要調整的地方。"); }
+            }
         }
         else if (Code == 200 && Json && Json->TryGetObjectField(TEXT("room"), Room) && ReadRoom(D::ToString(*Room), Plan))
         {
@@ -412,7 +419,13 @@ void AB09Walker::AskAi(const FString& Prompt)
         SaveChat();
     };
     // Asked directly, the assistant works on the design that is open. The server still only draws a new plain room.
-    if (AiLocal()) AskLocalRoom(FurnishBody(Text, DesignBrief(), IsFurnish(AiRoom) ? AiRoom : FString(), Pictures), Done);
+    if (AiLocal())
+    {
+        auto PendingPlan = ReadJson(AiRoom);
+        if (!PendingPlan || D::String(PendingPlan,TEXT("_scene")) != SceneStamp) PendingPlan.Reset();
+        else PendingPlan->RemoveField(TEXT("_scene"));
+        AskLocalRoom(FurnishBody(Text, DesignBrief(), PendingPlan ? D::ToString(PendingPlan) : FString(), Pictures), Done);
+    }
     else AiRequest(Images.IsEmpty() ? TEXT("/rooms") : TEXT("/rooms-with-images"), D::ToString(Request), Done);
 }
 
@@ -489,6 +502,7 @@ void AB09Walker::BuildAiRoom()
     if (bAiBusy || AiRoom.IsEmpty()) return;
     if (IsFurnish(AiRoom))
     {
+        if (IsPlacing() || bDragging) { AiStatus=TEXT("請先完成放置或拖曳，再套用提案。"); return; }
         // Placed once: what stands in the room afterwards is part of the design the next request describes.
         AiLines.Add(FAiLine{false, ApplyFurnish(AiRoom), {}});
         AiRoom.Reset();
