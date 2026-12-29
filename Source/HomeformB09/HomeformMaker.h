@@ -18,6 +18,7 @@ public:
 
     // ---- What the user fills in ----
     FString Id, Name, Details;
+    int32 Quality = 1; // Quick, standard, detailed
     TMap<FString, FString> Sizes;
     TArray<FString> Functions, Photos;
 
@@ -26,7 +27,7 @@ public:
     {
         int32 Number = 0;
         bool bDone = false, bOk = false;
-        FString Text, Summary, Warning, Preview, Feedback;
+        FString Text, Summary, Warning, Preview, Feedback, QualityReport, Suggestion;
         TArray<FString> Views;
         int32 Step = 0, Steps = 0;
         double Cost = 0, Seconds = 0;

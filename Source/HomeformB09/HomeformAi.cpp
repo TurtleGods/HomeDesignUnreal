@@ -97,8 +97,10 @@ FString Describe(const FAiRoom& Room)
     return Text;
 }
 
+#if !UE_BUILD_SHIPPING
 FString Dollars(const TSharedPtr<FJsonObject>& Json, const TCHAR* Field)
 { return FString::Printf(TEXT("US$%.4f"), D::Number(Json, Field)); }
+#endif
 }
 
 bool AHomeformWorld::NewRoom(const FString& Spec)
@@ -315,7 +317,9 @@ void AB09Walker::OpenAi()
     {
         const auto Json = ReadJson(Data);
         if (Code != 200 || !Json) { AiStatus = Code == 0 ? TEXT("無法連線到 AI 服務。") : FString::Printf(TEXT("無法取得額度（%d）。"), Code); return; }
+#if !UE_BUILD_SHIPPING
         AiQuota = FString::Printf(TEXT("本月額度 %s，剩餘 %s"), *Dollars(Json, TEXT("limitUsd")), *Dollars(Json, TEXT("remainingUsd")));
+#endif
         AiStatus = D::Boolean(Json, TEXT("enabled")) ? FString() : TEXT("AI 功能尚未啟用。");
     });
 }
@@ -355,9 +359,11 @@ void AB09Walker::AskAi(const FString& Prompt)
     {
         const auto Json = ReadJson(Data);
         const FString Reason = D::String(Json, TEXT("code"));
+#if !UE_BUILD_SHIPPING // Dollar amounts are for development; customers do not see them.
         const TSharedPtr<FJsonObject>* Usage = nullptr;
         if (Json && Json->TryGetObjectField(TEXT("usage"), Usage))
             AiQuota = FString::Printf(TEXT("這次 %s，本月剩餘 %s"), *Dollars(*Usage, TEXT("costUsd")), *Dollars(*Usage, TEXT("remainingUsd")));
+#endif
         const TSharedPtr<FJsonObject>* Room = nullptr;
         FAiRoom Plan;
         FString Answer;

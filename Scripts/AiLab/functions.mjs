@@ -2,6 +2,7 @@
 // Each function has words for the user, a task for the AI, a check against the geometry, and the
 // catalogue properties the application reads. Nothing here is taken on trust: a seat the AI
 // declares where there is no seat is a problem, as a wrong size is.
+import {overlaps} from './quality.mjs';
 import {run,check} from './modeler.mjs';
 import {crossings,measureBrief,measureProblems} from './shapes.mjs';
 
@@ -153,11 +154,14 @@ export async function construct(script,size,need=[],form={}){
   const raw=await run(script),checked=check(raw,size),others=[];
   const all={raw,checked,problems:[...checked.problems],notes:checked.notes,others,properties:{type:'object',can_sit:false}};
   if(!checked.meshes.length)return all;
+  all.notes.push(...overlaps(checked.meshes));
   for(const state of states(need)){
     let r;try{r=await run(script,{state});}catch(e){throw new Error(`With state==='${state}': ${e.message}`);}
     // An open object may be any size, and an open door hangs in the air.
     const c=check(r,null);
+    all.problems.push(...c.problems.map(p=>`${state}: ${p}`));
     if(!c.meshes.length){all.problems.push(`${state}: the script made no parts.`);continue;}
+    c.notes.push(...overlaps(c.meshes));
     all.notes=[...new Set([...all.notes,...c.notes.map(n=>`${state}: ${n}`)])];
     others.push({state,raw:r,checked:c});
   }

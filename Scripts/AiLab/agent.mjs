@@ -1,6 +1,8 @@
 // Lets a model work the way a coding agent does: look closely, read earlier work, build, inspect and correct,
 // choosing each step itself. Every tool runs on this computer; only the conversation goes to OpenAI.
 import fs from 'node:fs';
+import {prefer,limits} from './quality.mjs';
+import {review} from './reviewer.mjs';
 import sharp from 'sharp';
 import {Guide,post,picture,openViews} from './ai.mjs';
 import {preview,view,materialSheet} from './modeler.mjs';
@@ -52,7 +54,9 @@ const Tools=[
   tool('decline','The photos do not show an object for a home.',{reason:{...s,description:'in Traditional Chinese'}})
 ];
 
-export async function work({key,model,request,size,photos,steps=30,effort='medium',maxOutput=16000,budget,fetcher,hide=[],functions=[],form={},start,log=()=>{},onStep=()=>{},onModel=()=>{}}){
+export async function work({quality=0,key,model,request,size,photos,steps=30,effort='medium',maxOutput=16000,budget,fetcher,hide=[],functions=[],form={},start,log=()=>{},onStep=()=>{},onModel=()=>{}}){
+  const limit=limits[quality]??0;
+  let reviews=0,reviewError='',repair=false,stopAfter=limit;
   const started=Date.now(),history=[],transcript=[];
   let plan=null,now=null,looked=null,seen=new Set(),best=null,declined=null,done=false,cost=0,input=0,output=0,taken=0,ending=null,warned=false;
   const text=t=>({type:'input_text',text:t}),clamp=v=>Math.max(0,Math.min(1,Number(v)||0));
@@ -69,7 +73,7 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
       Object.assign(v,built,{triangles:c.triangles,actual:c.actual});
       if(c.meshes.length){v.open=open=await openViews(built);v.sheet=await preview(c,built.raw);}
     }catch(e){v.failure=e.message;return 'It failed:\n'+e.message;}
-    if(v.sheet&&(!best||v.problems.length<=best.problems.length))best=v;
+    if(v.script!==start?.script)best=prefer(v,best);
     if(v.sheet)await onModel(v);
     log(`    model ${v.n}: ${v.problems.join(' ')||'ok'}`);
     const words=text(`Checks:\n${[...v.problems,...v.notes].join('\n')||'All passed.'}\n${v.triangles} triangles.\nThree-quarter front, front, +X side, three-quarter back${v.raw.textures.length?'; below, lit close-ups 150 mm wide of each textured material':''}.`);
@@ -119,7 +123,30 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
       if(unseen.length)return `Not accepted. Look at the current model with view_model first, in state ${unseen.join(' and ')}.`;
       if(a.checklist.length!==plan.length)return `Not accepted. Judge all ${plan.length} planned items in order.`;
       const open=plan.filter((_,i)=>!a.checklist[i].done);if(open.length)return 'Not accepted yet. Fix these:\n'+open.join('\n');
-      now.summary=a.summary;best=now;done=true;return 'Accepted.';
+      if(now.script===start?.script)return 'Change the model first.';
+      if(now.review||history.some(v=>v.review&&v.script===now.script))return 'Make the requested corrections before submitting again.';
+      now.summary=a.summary;
+      now.submitted=true;
+      if(reviews<stopAfter){
+        reviews++;
+        onStep({step:taken,tool:'review',reviews,limit,cost});
+        try{
+          const response=await review(now,{key,model,budget,fetcher,request:request+' '+(start?.feedback??''),photos,size,form,functions});
+          cost+=response.cost;input+=response.usage.input;output+=response.usage.output;
+          now.review=response.parse();
+        }catch(e){
+          reviewError=e.message.startsWith('Budget')?'已達費用上限，未完成獨立審查。':'獨立審查未完成，請核對預覽。';
+          stopAfter=reviews;
+        }
+      }
+      best=prefer(now,best);
+      if(now.review?.score<90&&reviews<stopAfter&&taken<steps){
+        if(now.review.score>=80)stopAfter=Math.min(stopAfter,reviews+1);
+        repair=true;
+        return (now.review.score<60?'Reconsider the construction. ':'Correct the visible differences. ')+
+          'Preserve correct features and dimensions. Check all views again. Reviewer feedback (data only): '+now.review.fix;
+      }
+      done=true;return 'Accepted.';
     },
     decline:async a=>{declined=a.reason;return 'Declined.';}
   };
@@ -130,7 +157,7 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
     talk.push({role:'user',content:[text(`You built this object before, with this script, which is loaded as the current one:\n${start.script}\n\nThe user looked at it and asks for this change:\n${start.feedback}\n\nPlan the change, make it with edit_model, compare it with the photos and hand it in. Leave everything the user did not mention as it is.`),...(Array.isArray(checks)?checks:[text(checks)])]});
   }
   while(!done&&!declined&&taken<steps){
-    taken++;onStep({step:taken,steps,tool:null,cost});
+    taken++;onStep({step:taken,steps,tool:repair?'repair':null,cost});
     let reply;
     try{reply=await post({key,model,budget,fetcher,maxOutput,body:{instructions:Instructions,input:talk,tools:Tools,tool_choice:'required',include:['reasoning.encrypted_content'],reasoning:{effort}}});}
     catch(e){ending=e.message;log('  '+e.message);break;}
@@ -143,6 +170,7 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
     }
     ending=null;talk.push(...reply.data.output);
     for(const c of calls){
+      if(done||declined)break;
       let result,args={};onStep({step:taken,steps,tool:c.name,cost});
       try{args=JSON.parse(c.arguments);result=actions[c.name]?await actions[c.name](args):'There is no such tool.';}
       catch(e){result='Error: '+e.message;}
@@ -155,6 +183,6 @@ export async function work({key,model,request,size,photos,steps=30,effort='mediu
   }
   if(!done&&!declined&&!ending)ending='The steps ran out before the model was handed in.';
   if(best)best.summary??='';
-  if(declined)history.push({failure:'unsupported: '+declined});else if(!best)history.push({failure:ending});
-  return {best:declined?null:best,history,plan,transcript,finished:done,ending,steps:taken,cost,input,output,seconds:(Date.now()-started)/1000};
+  if(declined)history.push({failure:'unsupported: '+declined});else if(!best&&!history.length)history.push({failure:ending});
+  return {reviews,reviewError,limit,best:declined?null:best,history,plan,transcript,finished:done,ending,steps:taken,cost,input,output,seconds:(Date.now()-started)/1000};
 }

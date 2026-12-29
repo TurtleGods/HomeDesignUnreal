@@ -4,6 +4,7 @@
 // and at the end model.js and pack/, a model pack the application installs. Only the conversation with the AI
 // leaves this computer; the key is read here and never written anywhere.
 import fs from 'node:fs';
+import {report} from './quality.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -58,12 +59,19 @@ export async function make(run,{fetcher,key}={}){
     save({text:'AI 正在看照片與尺寸',total:before});
     const look=(part,N=640)=>view(part.checked,part.raw,{yaw:30,pitch:20,zoom:1,target:[0,0,0],N});
     const start=q.from?{script:fs.readFileSync(path.join(folder,q.from),'utf8'),feedback:q.feedback}:undefined;
-    const r=await work({key,model,request:q.name+(q.details?'\n'+q.details:''),size:q.size,functions:need,form:q.form??{},photos,steps:state.steps,effort:q.effort??'medium',budget,fetcher,start,
-      onStep:({step,tool,cost})=>save({step,text:tool?Doing[tool]??'正在處理':'AI 正在思考下一步',cost}),
+    const r=await work({quality:q.quality??0,key,model,request:q.name+(q.details?'\n'+q.details:''),size:q.size,functions:need,form:q.form??{},photos,steps:state.steps,effort:q.effort??'medium',budget,fetcher,start,
+      onStep:({step,tool,reviews,limit})=>save({step,text:tool==='review'?'獨立審查 '+reviews+'/'+limit:
+        tool==='repair'?'正在依審查建議改善模型':tool?Doing[tool]??'正在處理':'AI 正在思考下一步'}),
       onModel:async v=>{const name=`preview-${v.n}.png`;fs.writeFileSync(path.join(run,name),await look(v));save({preview:name});}});
-    fs.writeFileSync(path.join(run,'steps.json'),JSON.stringify({plan:r.plan,ending:r.ending,steps:r.transcript},null,1));
+    fs.writeFileSync(path.join(run,'steps.json'),JSON.stringify({plan:r.plan,ending:r.ending,steps:r.transcript,selected:r.best?.n,
+      candidates:r.history.map(({n,review,problems,notes})=>({n,review,problems,notes}))},null,1));
     // A change that never got further than the model it started from is no change.
-    if(!r.best||start&&r.best.n===1)throw new Error(r.history.at(-1)?.failure?.startsWith('unsupported')?r.history.at(-1).failure:r.ending??'The AI made no change.');
+    if(!r.best&&r.history.at(-1)?.problems?.length){
+      save({done:true,ok:false,text:[r.ending?explain(r.ending):'','沒有通過的檢查：'+unmet(r.history.at(-1).problems).join('、')+'。未匯入家具。'].join(' ')});
+      return state;
+    }
+    if(!r.best)throw new Error(r.history.at(-1)?.failure?.startsWith('unsupported')?r.history.at(-1).failure:r.ending??'The AI made no change.');
+    if(r.best.problems.length||r.best.failure||!r.best.checked.meshes.length)throw new Error('模型未通過本機驗收。');
     save({text:'正在儲存家具'});
     const models=[],views=[];
     fs.mkdirSync(path.join(run,'pack/models'),{recursive:true});
@@ -71,7 +79,11 @@ export async function make(run,{fetcher,key}={}){
     for(const [i,part] of [r.best,...r.best.others].entries()){const name=`view-${part.state??'closed'}.png`;fs.writeFileSync(path.join(run,name),await look(part));views.push(name);}
     fs.writeFileSync(path.join(run,'model.js'),r.best.script);
     fs.writeFileSync(path.join(run,'pack/catalog.json'),JSON.stringify({format:'homeform-model-pack-v1',id:q.pack,version:q.version,name:'我的家具 · '+q.name,models},null,2));
-    save({done:true,ok:true,text:'完成',views,preview:views[0],summary:r.best.summary,size:r.best.actual,warning:[r.finished?'':explain(r.ending),r.best.problems.length?'沒有通過的檢查：'+unmet(r.best.problems).join('、')+'。':''].filter(Boolean).join('')});
+    save({done:true,ok:true,text:'完成',views,preview:views[0],summary:r.best.summary,size:r.best.actual,qualityReport:report(r.best,r.reviews,r.limit),suggestion:r.best.review?.fix??'',
+      warning:[r.finished?'':explain(r.ending),r.reviewError,
+        r.best.notes.some(n=>n.includes('Separate'))?'請確認分離的零件是否需要連接。':'',
+        r.best.notes.some(n=>n.includes('closed solid'))?'部分表面未封閉，請確認外觀。':'',
+        r.best.notes.some(n=>n.includes('overlap'))?'部分零件可能重疊，請確認接合處。':''].filter(Boolean).join(' ')});
   }catch(e){save({done:true,ok:false,text:explain(e.message)});}
   return state;
 }

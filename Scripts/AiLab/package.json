@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test.mjs functions.test.mjs shapes.test.mjs",
+    "test": "node --test test.mjs functions.test.mjs shapes.test.mjs quality.test.mjs",
     "lab": "node lab.mjs",
     "bench": "node bench.mjs",
     "examples": "node examples.mjs"

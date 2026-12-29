@@ -134,6 +134,36 @@ void SHomeformPanel::BuildMakePast(FHomeformMaker& M)
         Add(5, Button(Old.Name + (Old.bBuilt ? TEXT("") : TEXT("（未完成）")), [this, Id = Old.Id](AB09Walker& Target) { bMakePast = false; Target.Maker.Load(Id); ++Target.Maker.Revision; }));
 }
 
+void SHomeformPanel::BuildMakeQuality(FHomeformMaker& M)
+{
+    auto Add = [this](float Top, TSharedRef<SWidget> Widget) { MakeList->AddSlot().AutoHeight().Padding(0, Top, 6, 0)[Widget]; };
+    Add(12, Caption(TEXT("品質檢查")));
+    auto Row = SNew(SHorizontalBox);
+    const TCHAR* Modes[] = { TEXT("快速"), TEXT("標準"), TEXT("精緻") };
+    for (int32 Index = 0; Index < 3; ++Index)
+    {
+        const FString Label = FString(M.Quality == Index ? TEXT("✓ ") : TEXT("")) + Modes[Index];
+        Row->AddSlot().FillWidth(1).Padding(0, 0, 4, 0)
+        [Button(Label, [Index](AB09Walker& T)
+        {
+            T.Maker.Quality = Index;
+            T.Maker.Touch();
+            ++T.Maker.Revision;
+        })];
+    }
+    Add(5, Row);
+    Add(4, Note(M.Quality == 0 ? TEXT("本機檢查與建模自檢，不另做 AI 審查。") :
+        M.Quality == 1 ? TEXT("額外比對照片一次，完成後可依建議繼續修改。") :
+        TEXT("最多比對照片三次，依建議自動修正，保留較佳版本。")));
+#if !UE_BUILD_SHIPPING
+    // Illustrative Luna usage, 12k input + 1.5k output per modelling step,
+    // 20k input + 1k output per review. Actual usage comes from the run ledger.
+    const int32 Reviews = M.Quality == 2 ? 3 : M.Quality;
+    const double Estimate = (12 + FMath::Max(0, Reviews - 1) * 3) * .00195 + Reviews * .0025;
+    Add(3, Note(FString::Printf(TEXT("開發版預估 US$%.3f（以 12 步起算），每次上限 US$%.2f，含審查與修正。"), Estimate, FHomeformMaker::Limit)));
+#endif
+}
+
 void SHomeformPanel::BuildMakeForm(FHomeformMaker& M)
 {
     auto Add = [this](float Top, TSharedRef<SWidget> Widget) { MakeList->AddSlot().AutoHeight().Padding(0, Top, 6, 0)[Widget]; };
@@ -181,6 +211,7 @@ void SHomeformPanel::BuildMakeForm(FHomeformMaker& M)
         .OnTextChanged_Lambda([this](const FText& Text) { if (Owner.IsValid()) { Owner->Maker.Details = Text.ToString(); Owner->Maker.Touch(); } })
     ]);
 
+    BuildMakeQuality(M);
     // Follows what is typed without the form being drawn again.
     MakeList->AddSlot().AutoHeight().Padding(0, 14, 6, 0)
     [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelAccent).AutoWrapText(true)
@@ -190,8 +221,10 @@ void SHomeformPanel::BuildMakeForm(FHomeformMaker& M)
         .OnClicked_Lambda([this]() { if (Owner.IsValid()) Owner->MakeFurniture({}); return FReply::Handled(); })
         [SNew(STextBlock).Font(PanelFont(12)).ColorAndOpacity(FLinearColor::Black).Text(FText::FromString(M.Built ? TEXT("用這些資料重新建立") : TEXT("開始建立")))]);
     if (M.bEditing) Add(5, Button(TEXT("返回成品"), [](AB09Walker& T) { T.Maker.bEditing = false; ++T.Maker.Revision; }));
-    Add(8, Note(FString::Printf(TEXT("照片和說明會傳給 OpenAI，模型在這台電腦上計算。通常約 1 到 3 分鐘；每次最多花 US$%.2f，由你的 API key 付費。"), FHomeformMaker::Limit)));
-    if (M.Total > 0) Add(2, Note(FString::Printf(TEXT("這台電腦累計花費 US$%.3f"), M.Total)));
+    Add(8, Note(TEXT("照片和說明會傳給 OpenAI，模型在這台電腦上計算。通常約 1 到 3 分鐘。")));
+#if !UE_BUILD_SHIPPING // What a run costs us is not the customer's price, so only development builds show it.
+    Add(2, Note(FString::Printf(TEXT("開發版：這台電腦累計 US$%.3f"), M.Total)));
+#endif
     Add(10, SNew(SBox));
 }
 
@@ -212,7 +245,11 @@ void SHomeformPanel::BuildMakeProgress(FHomeformMaker& M)
             if (!Owner.IsValid()) return FText::GetEmpty();
             const auto& Now = Owner->Maker.Run;
             const int32 Seconds = Now.Seconds;
+#if UE_BUILD_SHIPPING
+            return FText::FromString(FString::Printf(TEXT("第 %d 步 · %d:%02d"), Now.Step, Seconds / 60, Seconds % 60));
+#else
             return FText::FromString(FString::Printf(TEXT("第 %d 步 · %d:%02d · 已花 US$%.3f"), Now.Step, Seconds / 60, Seconds % 60, Now.Cost));
+#endif
         })];
     if (!M.Run.Preview.IsEmpty())
     {
@@ -244,13 +281,30 @@ void SHomeformPanel::BuildMakeResult(FHomeformMaker& M)
         Add(4, Note(TEXT("打開時")));
         Add(3, Row);
     }
+    if (!M.Run.QualityReport.IsEmpty()) Add(8, MakeWords(M.Run.QualityReport, PanelInk, 11));
     if (!M.Run.Warning.IsEmpty()) Add(8, MakeWords(M.Run.Warning, MakeAlarm, 10));
     if (!M.Run.Summary.IsEmpty()) Add(8, MakeWords(M.Run.Summary, PanelInk, 11));
-    Add(4, Note(FString::Printf(TEXT("第 %d 版 · 這次花 US$%.3f · 已加入目錄的「我的家具」"), M.Built, M.Run.Cost)));
+    Add(4, Note(FString::Printf(TEXT("第 %d 版 · 已加入目錄的「我的家具」"), M.Built)));
+#if !UE_BUILD_SHIPPING
+    Add(2, Note(FString::Printf(TEXT("開發版：這次花 US$%.3f"), M.Run.Cost)));
+#endif
     Add(10, SNew(SButton).HAlign(HAlign_Center).ContentPadding(FMargin(14, 7)).ButtonStyle(&PanelChip()).ButtonColorAndOpacity(MakeLavender)
         .OnClicked_Lambda([this]() { if (Owner.IsValid()) Owner->PlaceMade(); return FReply::Handled(); })
         [SNew(STextBlock).Font(PanelFont(12)).ColorAndOpacity(FLinearColor::Black).Text(FText::FromString(TEXT("放進房間")))]);
 
+    BuildMakeQuality(M);
+    if (!M.Run.Suggestion.IsEmpty())
+    {
+        Add(6, Button(TEXT("將審查建議填入修改內容"), [this](AB09Walker& T)
+        {
+            if (!MakeFeedback.Contains(T.Maker.Run.Suggestion))
+            {
+                if (!MakeFeedback.IsEmpty()) MakeFeedback += TEXT("\n");
+                MakeFeedback += T.Maker.Run.Suggestion;
+                ++T.Maker.Revision;
+            }
+        }));
+    }
     Add(16, Caption(TEXT("想修改哪裡？")));
     Add(4, SNew(SBox).MinDesiredHeight(60).MaxDesiredHeight(120)
     [
@@ -260,7 +314,7 @@ void SHomeformPanel::BuildMakeResult(FHomeformMaker& M)
     ]);
     Add(6, SNew(SBox).IsEnabled_Lambda([this]() { return !MakeFeedback.TrimStartAndEnd().IsEmpty() && Owner.IsValid() && Owner->Maker.Missing().IsEmpty(); })
         [Button(TEXT("送出修改"), [this](AB09Walker& T) { if (T.MakeFurniture(MakeFeedback)) MakeFeedback.Reset(); })]);
-    Add(3, Note(FString::Printf(TEXT("房間裡已放的這件家具會一起更新。每次最多花 US$%.2f。"), FHomeformMaker::Limit)));
+    Add(3, Note(TEXT("房間裡已放的這件家具會一起更新。")));
     Add(14, SNew(SHorizontalBox)
         + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 5, 0)[Button(TEXT("更改尺寸或功能"), [](AB09Walker& T) { T.Maker.bEditing = true; ++T.Maker.Revision; })]
         + SHorizontalBox::Slot().FillWidth(1)[Button([this](AB09Walker&) { return FString(bMakeDelete ? TEXT("確定刪除") : TEXT("刪除這件家具")); },

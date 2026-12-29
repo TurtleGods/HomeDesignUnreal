@@ -124,7 +124,8 @@ test('the agent looks, plans, builds, corrects and may only hand in what it has 
   assert.equal(r.finished,true,r.ending);assert.equal(r.steps,13);assert.equal(r.best.n,2);assert.equal(r.best.summary,'完成');
   assert.match(said[0],/plan first/);assert.match(said[2],/\[0\.2/);assert.match(said[3],/There are 1 photos/);assert.match(said[5],/Reference only/);
   assert.match(said[6],/no such example/);assert.match(said[7],/no such example/);assert.match(said[8],/width/);assert.match(said[9],/Not accepted. Fix/);
-  assert.match(said[10],/occurs 0 times/);assert.match(said[11],/All passed/);assert.match(said[12],/view_model first/);assert.match(said[15],/Fix these:\nlegs/);
+  assert.match(said[10],/occurs 0 times/);// Lamp mirrors the same leg across X twice. This should warn without blocking the handoff.
+  assert.match(said[11],/Possible deep overlap: leg \/ leg/);assert.match(said[12],/view_model first/);assert.match(said[15],/Fix these:\nlegs/);
   assert(sent.at(-1).input.some(i=>i.type==='reasoning'));assert(sent.at(-1).input.some(i=>i.type==='function_call_output'&&Array.isArray(i.output)&&i.output[1].type==='input_image'));
   for(const name of Object.keys(Examples))assert(fs.existsSync(new URL(Object.hasOwn(KitExamples,name)?'./examples/'+name+'.js':'../AssetBuilders/'+name+'.mjs',import.meta.url)),name);
 });

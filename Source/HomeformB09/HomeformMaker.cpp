@@ -113,6 +113,7 @@ TSharedRef<FJsonObject> FHomeformMaker::Request(const FString& Feedback) const
     for (const FMakeField& Field : FunctionFields()) if (const double Value = Length(Sizes, Field.Id)) Form->SetNumberField(Field.Id, Value);
     Json->SetObjectField(TEXT("form"), Form);
     Json->SetNumberField(TEXT("limit"), Limit);
+    Json->SetNumberField(TEXT("quality"), Quality);
     if (!Feedback.IsEmpty() && Built)
     {
         Json->SetStringField(TEXT("from"), FString::Printf(TEXT("run-%d/model.js"), Built));
@@ -153,7 +154,7 @@ void FHomeformMaker::New()
     if (Busy() || !IsOpen()) return;
     if (SaveDue) Save();
     Id = FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
-    Name.Reset(); Details.Reset();
+    Name.Reset(); Details.Reset(); Quality = 1;
     Sizes.Reset(); Functions.Reset(); Photos.Reset();
     Run = FRun(); Built = 0; bEditing = false; SaveDue = 0;
     List(); ++Revision;
@@ -166,6 +167,7 @@ void FHomeformMaker::Save()
     auto Json = MakeShared<FJsonObject>();
     Json->SetStringField(TEXT("name"), Name);
     Json->SetStringField(TEXT("details"), Details);
+    Json->SetNumberField(TEXT("quality"), Quality);
     auto Lengths = MakeShared<FJsonObject>();
     for (const auto& Pair : Sizes) Lengths->SetStringField(Pair.Key, Pair.Value);
     Json->SetObjectField(TEXT("sizes"), Lengths);
@@ -183,6 +185,8 @@ bool FHomeformMaker::ReadRun(int32 Number, FRun& Out) const
     Out.Number = Number;
     Out.bDone = D::Boolean(Json, TEXT("done")); Out.bOk = D::Boolean(Json, TEXT("ok"));
     Out.Text = D::String(Json, TEXT("text")); Out.Summary = D::String(Json, TEXT("summary")); Out.Warning = D::String(Json, TEXT("warning"));
+    Out.QualityReport = D::String(Json, TEXT("qualityReport"));
+    Out.Suggestion = D::String(Json, TEXT("suggestion"));
     Out.Preview = D::String(Json, TEXT("preview"));
     Out.Step = D::Number(Json, TEXT("step")); Out.Steps = D::Number(Json, TEXT("steps"));
     Out.Cost = D::Number(Json, TEXT("cost")); Out.Seconds = D::Number(Json, TEXT("seconds"));
@@ -198,6 +202,7 @@ bool FHomeformMaker::Load(const FString& InId)
     if (!Json) return false;
     New();
     Id = InId;
+    Quality = Json->HasField(TEXT("quality")) ? FMath::Clamp(int32(D::Number(Json, TEXT("quality"))), 0, 2) : 1;
     Name = D::String(Json, TEXT("name")); Details = D::String(Json, TEXT("details"));
     if (const auto Lengths = D::Child(Json, TEXT("sizes")))
         for (const auto& Pair : Lengths->Values) Sizes.Add(FString(Pair.Key), Pair.Value->AsString());

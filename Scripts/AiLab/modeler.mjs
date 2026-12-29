@@ -80,6 +80,8 @@ export function check(raw,size){
   for(const t of raw.textures??[])if(t.seam)problems.push(`Texture "${t.name}" does not repeat cleanly at its edges.`);
   let triangles=0;
   for(const m of raw.meshes){
+    if(m.pos.some(p=>p.length!==3||!p.every(Number.isFinite))||m.ind.length%3||m.ind.some(i=>!Number.isInteger(i)||i<0||i>=m.pos.length))
+      throw new Error('Invalid vertices or indices in '+m.name);
     // Weld, so that seams between patches count as joined.
     const ids=new Map(),pos=[],to=m.pos.map(p=>{
       const key=p.map(x=>Math.round(x*200)).join();

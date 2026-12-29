@@ -15,7 +15,11 @@ const look=['view_model',{state:'closed',yaw:30,pitch:20,zoom:1,target:[0,0,0]}]
 const replies=from
   ?[[plan],[['write_model',{script:table(round,'[.16,.09,.05]')}],look],[done('桌面改成深胡桃木色，其他部分不變。')]]
   :[[plan],[['write_model',{script:table(square)}]],[['write_model',{script:table(round)}],look],[done('圓形木紋桌面，搭配黑色金屬中央桌腳與底盤。')]];
-const state=await make(run,{key:'stand-in',fetcher:async()=>{
+const state=await make(run,{key:'stand-in',fetcher:async(_,options)=>{
+  if(JSON.parse(options.body).text?.format?.name==='visual_review'){
+    const result={silhouette:29,proportions:19,materials:18,structure:15,details:9,function:5,fix:'',unknown:'底面'};
+    return new Response(JSON.stringify({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(result)}]}],usage:{input_tokens:12000,output_tokens:500}}));
+  }
   await new Promise(r=>setTimeout(r,1500));
   const calls=replies.shift();if(!calls)return new Response('{"error":{"message":"no more answers"}}',{status:400});
   return new Response(JSON.stringify({output:calls.map(([name,args],i)=>({type:'function_call',id:'f'+i,call_id:'c'+i,name,arguments:JSON.stringify(args)})),usage:{input_tokens:9000,output_tokens:1200}}),{status:200});

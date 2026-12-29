@@ -49,11 +49,26 @@ test('the application gets a pack, pictures and what it cost, and can ask for a 
     const c=await run(3,{from:'run-1/model.js',feedback:'x'},[]);assert.equal(c.state.ok,false);assert.match(c.state.text,/餘額不足/);assert(!fs.existsSync(path.join(c.dir,'pack')));
   }finally{fs.rmSync(home,{recursive:true,force:true});}
 });
-test('a model that is not finished is handed over with what is wrong with it',async()=>{
+test('invalid dimensions cannot be installed after the step limit',async()=>{
   const {home,run}=await job({steps:2});
   try{
     const r=await run(1,{},[step(['plan',{items:['a','b','c']}]),step(['write_model',{script:m+part('top',[800,40,900],[0,20,0])}])]);
-    assert.equal(r.state.ok,true);assert.match(r.state.warning,/步數.*沒有通過的檢查：尺寸/);
+    assert.equal(r.state.ok,false);assert.match(r.state.text,/步數.*沒有通過的檢查：尺寸/);assert(!fs.existsSync(path.join(r.dir,'pack')));
+  }finally{fs.rmSync(home,{recursive:true,force:true});}
+});
+test('standard review survives export and reports actual use without model code',async()=>{
+  const {home,run}=await job({quality:1});
+  try{
+    const review={silhouette:27,proportions:19,materials:17,structure:15,details:6,function:5,fix:'檢查包邊',unknown:'底面'};
+    const reply=new Response(JSON.stringify({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(review)}]}],usage:{input_tokens:1000,output_tokens:100}}));
+    const r=await run(1,{},[step(['plan',{items:['a','b','c']}]),step(['write_model',{script:round(450)}],look),step(['finish',{summary:'完成',checklist:good}]),reply]);
+    assert.equal(r.state.ok,true,r.state.text);
+    assert.match(r.state.qualityReport,/89\/100/);
+    assert.equal(r.state.suggestion,review.fix);
+    assert.match(r.state.qualityReport,/底面/);
+    assert.equal(r.sent.length,4);
+    assert(!r.sent[3].includes('lathe('));
+    assert(Math.abs(r.state.cost-.0006)<1e-9);
   }finally{fs.rmSync(home,{recursive:true,force:true});}
 });
 test('problems are put in words a user can act on',()=>{

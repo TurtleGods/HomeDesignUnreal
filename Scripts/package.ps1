@@ -51,7 +51,7 @@ New-Item -ItemType Directory -Force -Path "$maker\AiLab", "$maker\AssetBuilders"
 Copy-Item -LiteralPath $Node -Destination "$maker\node.exe"
 Copy-Item -LiteralPath (Join-Path $lab 'NODE-LICENSE') -Destination $maker
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'AssetBuilders\furniture_assets.mjs') -Destination "$maker\AssetBuilders"
-foreach ($name in @('make.mjs', 'agent.mjs', 'ai.mjs', 'modeler.mjs', 'functions.mjs', 'shapes.mjs', 'library.mjs', 'surfaces.mjs', 'kit.js', 'package.json', 'examples')) {
+foreach ($name in @('make.mjs', 'agent.mjs', 'quality.mjs', 'reviewer.mjs', 'ai.mjs', 'modeler.mjs', 'functions.mjs', 'shapes.mjs', 'library.mjs', 'surfaces.mjs', 'kit.js', 'package.json', 'examples')) {
     Copy-Item -LiteralPath (Join-Path $lab $name) -Destination "$maker\AiLab" -Recurse
 }
 # Only what runs on Windows: robocopy because the paths are long.

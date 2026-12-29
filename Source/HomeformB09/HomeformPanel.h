@@ -57,6 +57,7 @@ private:
     void BuildMakeForm(FHomeformMaker& M);
     void BuildMakeProgress(FHomeformMaker& M);
     void BuildMakeResult(FHomeformMaker& M);
+    void BuildMakeQuality(FHomeformMaker& M);
     void BuildMakePast(FHomeformMaker& M);
     TSharedPtr<struct FSlateDynamicImageBrush> MakePicture(const FString& Path);
     TSharedRef<SWidget> MakeThumb(const FString& Path, float Width, float Height);
