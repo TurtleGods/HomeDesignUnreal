@@ -183,6 +183,16 @@ void SHomeformPanel::TickAi(AB09Walker& W)
 {
     const bool bShown=W.AiShown();
     if (bShown) W.bAiUnread=false;
+    // A press anywhere else folds the window back into its ball, as a chat window does. The ball is left out: it toggles on its own.
+    auto& Slate=FSlateApplication::Get();
+    const bool bPressed=Slate.GetPressedMouseButtons().Contains(EKeys::LeftMouseButton);
+    if (bShown && bAiWasShown && bPressed && !bAiPressed && !Slate.AnyMenusVisible())
+    {
+        const FVector2D At=Slate.GetCursorPos();
+        const auto Over=[&At](const TSharedPtr<SWidget>& Widget){return Widget && Widget->GetTickSpaceGeometry().IsUnderLocation(At);};
+        if (!Over(AiHost) && !Over(AiBall)) W.bAiMenu=false;
+    }
+    bAiPressed=bPressed;
     if (bShown!=bAiWasShown)
     {
         bAiWasShown=bShown;
@@ -213,7 +223,7 @@ TSharedRef<SWidget> SHomeformPanel::AiOrb()
         .SetHovered(FSlateRoundedBoxBrush(FLinearColor(.18f,.11f,.40f),30.f,FLinearColor::White,1.5f))
         .SetPressed(FSlateRoundedBoxBrush(FLinearColor(.06f,.035f,.15f),30.f,Lavender,1.5f))
         .SetNormalPadding(0).SetPressedPadding(0);
-    return SNew(SBox).WidthOverride(72).HeightOverride(72)
+    return SAssignNew(AiBall,SBox).WidthOverride(72).HeightOverride(72)
         .Visibility_Lambda([this](){return Owner.IsValid() && !Owner->bPhoto && MaterialTarget.IsEmpty()?EVisibility::SelfHitTestInvisible:EVisibility::Collapsed;})
         [
             SNew(SOverlay)

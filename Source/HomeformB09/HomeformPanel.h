@@ -36,7 +36,8 @@ private:
     void TickAi(AB09Walker& W);
     // Too little room beside the inspector: the conversation then takes its place.
     bool AiCoversInspector() const;
-    TSharedPtr<SWidget> AiHost;
+    TSharedPtr<SWidget> AiHost, AiBall;
+    bool bAiPressed = false;
     bool bAiWasShown = false, bAiFocus = false;
     void RefreshAi(AB09Walker& W);
     void HistoryAi();

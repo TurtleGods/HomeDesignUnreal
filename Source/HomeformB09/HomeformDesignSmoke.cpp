@@ -787,6 +787,12 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
             Check(Item && AHomeDesignItem::PositionOf(Item).X > 120, TEXT("and a drag still moves it"));
             break;
         }
+        case 18: bAiMenu = true; break;
+        case 19: Mouse(FVector(-150, 0, 40), 0); break;
+        case 20:
+            Mouse(FVector(-150, 0, 40), 2);
+            Check(!bAiMenu, TEXT("a press outside the assistant folds it away"));
+            break;
         default:
             IFileManager::Get().DeleteDirectory(*Dir, false, true);
             UE_LOG(LogTemp, Display, TEXT("HOMEFORM_MAKE_COMPLETE failures=%d"), DesignFailures);
