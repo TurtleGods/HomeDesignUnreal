@@ -19,6 +19,8 @@ public:
     SLATE_END_ARGS()
     void Construct(const FArguments& Arguments, AB09Walker* InOwner);
     bool TestMaterialLibrary(int32 Step);
+    bool TestPaint(int32 Step);
+    static FString PaintLabel(const FString& Hex);
     virtual void Tick(const FGeometry& Geometry, const double Time, const float DeltaTime) override;
     virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Elements,
         int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override;
@@ -55,10 +57,10 @@ private:
     // Building furniture, in the assistant's window.
     TSharedRef<SWidget> MakePanel();
     void RefreshMake(AB09Walker& W);
+    void BuildMakeQuality(FHomeformMaker& M);
     void BuildMakeForm(FHomeformMaker& M);
     void BuildMakeProgress(FHomeformMaker& M);
     void BuildMakeResult(FHomeformMaker& M);
-    void BuildMakeQuality(FHomeformMaker& M);
     void BuildMakePast(FHomeformMaker& M);
     TSharedPtr<struct FSlateDynamicImageBrush> MakePicture(const FString& Path);
     TSharedRef<SWidget> MakeThumb(const FString& Path, float Width, float Height);
@@ -114,6 +116,8 @@ private:
     int32 MaterialRevision = -1;
     void OpenMaterials(const FString& Title, const FString& Path);
     void CloseMaterials();
+    void OpenPaint(const FString& Title, const FString& Name);
+    TSharedRef<SWidget> PaintRow(const FString& Label, const FString& Name);
     TSharedRef<SWidget> TextRow(const FString& Label, const FString& Name, const FString& Hint = FString());
     TSharedRef<SWidget> FlagRow(const FString& Label, const FString& Name, bool bDefault = false);
     TSharedRef<SWidget> Button(const FString& Label, TFunction<void(AB09Walker&)> Action);

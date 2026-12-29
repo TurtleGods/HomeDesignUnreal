@@ -98,11 +98,11 @@ void SHomeformPanel::RebuildInspector()
         Row(Field(TEXT("天花板高"), TEXT("Room.Height"), TEXT("cm")));
         if (bShell)
         {
-            Row(TextRow(TEXT("地板顏色"), TEXT("Room.FloorColor"), TEXT("#RRGGBB")));
+            Row(PaintRow(TEXT("地板顏色"), TEXT("Room.FloorColor")));
             Finish(TEXT("地板材質"), TEXT("Room.FloorSurface"));
-            Row(TextRow(TEXT("牆面顏色"), TEXT("Room.WallColor"), TEXT("#RRGGBB")));
+            Row(PaintRow(TEXT("牆面顏色"), TEXT("Room.WallColor")));
             Finish(TEXT("牆面材質"), TEXT("Room.WallSurface"));
-            Row(TextRow(TEXT("天花板顏色"), TEXT("Room.CeilingColor"), TEXT("#RRGGBB")));
+            Row(PaintRow(TEXT("天花板顏色"), TEXT("Room.CeilingColor")));
             Head(TEXT("房間牆面開口"));
             Row(Pair(Button(TEXT("後牆加門洞"), [](AB09Walker& Target) { Target.AddRoomOpening(TEXT("Back"), false); }), Button(TEXT("後牆加窗戶"), [](AB09Walker& Target) { Target.AddRoomOpening(TEXT("Back"), true); })));
             Row(Pair(Button(TEXT("左牆加門洞"), [](AB09Walker& Target) { Target.AddRoomOpening(TEXT("Left"), false); }), Button(TEXT("左牆加窗戶"), [](AB09Walker& Target) { Target.AddRoomOpening(TEXT("Left"), true); })));
@@ -171,7 +171,7 @@ void SHomeformPanel::RebuildInspector()
     if (Kind != TEXT("model") && Kind != TEXT("light") && Kind != TEXT("lightstrip"))
     {
         Head(TEXT("外觀"));
-        Row(TextRow(TEXT("顏色"), TEXT("Color"), TEXT("#RRGGBB")));
+        Row(PaintRow(TEXT("顏色"), TEXT("Color")));
         if (AHomeformWorld::HasSurface(Item)) Finish(TEXT("材質"), TEXT("Surface"));
     }
     const auto* Furniture = Walker->World->FindActor(Walker->SelectedId());

@@ -837,6 +837,23 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         CaptureIn=.8f;
         return;
     }
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformPaintSmoke")))
+    {
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 1.6f) return;
+        DesignElapsed = 0;
+        if (DesignStep == 0) { RunProject(TEXT("new:empty")); ShowOrbit(); }
+        if (DesignStep > 3)
+        {
+            UE_LOG(LogTemp, Display, TEXT("HOMEFORM_PAINT_COMPLETE failures=%d"), DesignFailures);
+            FPlatformMisc::RequestExitWithStatus(false, DesignFailures ? 1 : 0);
+            return;
+        }
+        Check(Panel && StaticCastSharedPtr<SHomeformPanel>(Panel)->TestPaint(DesignStep), *FString::Printf(TEXT("paint step %d"), DesignStep));
+        PendingCapture = FString::Printf(TEXT("paint-%d"), DesignStep++);
+        CaptureIn = .8f;
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformSheerSmoke")))
     {
         DesignElapsed += DeltaSeconds;

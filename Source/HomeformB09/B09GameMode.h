@@ -119,6 +119,8 @@ public:
     FString SurfaceLabel(const FString& Owner) const;
     void CycleSurface(const FString& Owner);
     void ChooseSurface(const FString& Holder, const FString& Key);
+    // Paint: the colour, and no patterned finish over it. False for a colour that is not #RRGGBB.
+    bool ChoosePaint(const FString& Field, const FString& Hex);
     void CycleFurnitureType();
     static FString FurnitureTypeName(const FString& Type);
     void Clearances(TArray<FHomeClearance>& Out) const;

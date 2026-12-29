@@ -389,6 +389,25 @@ void AB09Walker::ChooseSurface(const FString& Holder, const FString& Key)
     Notice = TEXT("材質：") + SurfaceLabel(Holder);
 }
 
+bool AB09Walker::ChoosePaint(const FString& Field, const FString& Hex)
+{
+    FString Clean = Hex.TrimStartAndEnd().ToLower();
+    if (!Clean.StartsWith(TEXT("#"))) Clean = TEXT("#") + Clean;
+    bool bHex = Clean.Len() == 7;
+    for (int32 Index = 1; bHex && Index < 7; ++Index) bHex = FChar::IsHexDigit(Clean[Index]);
+    if (!bHex) { Notice = TEXT("顏色請輸入 #RRGGBB，例如 #d7d1c8。"); return false; }
+    // A patterned finish hides the colour under it, so painting takes it off, in the same step.
+    const TCHAR* Style = Field == TEXT("Room.WallColor") ? TEXT("WallSurface") : Field == TEXT("Room.FloorColor") ? TEXT("FloorSurface") : Field == TEXT("Color") ? TEXT("Surface") : nullptr;
+    const bool bChanged = EditField(Field, [&](FJsonObject& Holder, const FString& Name)
+    {
+        Holder.SetStringField(Name, Clean);
+        const TSharedPtr<FJsonObject>* Finish = nullptr;
+        if (Style && Holder.TryGetObjectField(Style, Finish)) (*Finish)->SetStringField(TEXT("Material"), FString());
+    });
+    if (bChanged) Notice = TEXT("顏色：") + Clean;
+    return bChanged || SelectedText(Field) == Clean;
+}
+
 void AB09Walker::CycleFurnitureType()
 {
     static const TCHAR* Types[] = { TEXT("object"), TEXT("sofa"), TEXT("chair"), TEXT("bed"), TEXT("table"), TEXT("cabinet"), TEXT("rug"), TEXT("lamp"), TEXT("tvstand"), TEXT("storage"), TEXT("shelf") };
