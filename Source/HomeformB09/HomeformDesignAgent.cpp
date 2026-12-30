@@ -119,19 +119,14 @@ Each piece has:
  on: for a rug or a hanging lamp, the piece it is centred on. For a small object, the piece it rests on. "" otherwise.
  priority: 1 the zone is pointless without it, 2 expected in such a room, 3 good to have, 4 a finishing touch. When space is short the solver leaves out 4 before 3, and keeps 1 as long as it can.
 Design rules: decide the focal wall first and put the largest piece there. A sofa faces the TV console and a wall TV hangs on the console's wall. Do not put storage in front of a window lower than its height. Dining chairs each face the table. Prefer few well-related pieces over many. Keep to the palette and style of the request and, when user reference photos are given, to their furniture groups and how those are arranged.
-options: in a first answer give at least one and up to two other arrangements of the same pieces that differ in substance: the largest piece on another wall, the seating turned to the window, the room divided the other way. Each has a short name and moves: only the pieces whose against or facing changes, with both values as they should then be. The solver solves pieces and every option locally and keeps the arrangement that holds the most pieces with the least compromise. REPORT says which one it kept. An option costs nothing and often saves a revision. [] only in a revision.
 finishes: at most one material for the zone floor and one for its walls, T ids only, and only when the request asks for a material or colour change. missing: catalogue gaps with searchable name, quantity, size in cm (0 when irrelevant) and reason. Never invent ids.
 When a trial is shown, REPORT lists where the solver put each piece, what it could not satisfy and what local checks found. Judge the CURRENT renders, score them 0..10, then either accept_zone, or call place_zone again with the complete corrected list. Change only what the report or the images show to be wrong, and send every other piece exactly as before: an unchanged piece stays where it stood, so a revision is a local fix. When the report says a model was replaced by a smaller one or a piece was placed against another wall, keep that unless the image shows it is wrong: a model that did not fit will not fit next time, and neither will a larger one.
 DAYLIGHT in the zone text says where the light comes from. Put seats and desks where they gain from it, and no screen facing it.
 When user reference photos are given, the review also scores reference: how closely the CURRENT renders match the photos in furniture groups, how they are arranged, palette and light. 10 is the same room, 5 the same idea with other pieces, 0 unrelated. Before you revise, name in note the largest difference from the photos that the catalogue can close, and close that one.)ai");
 
 const TCHAR* ZoneSchema = TEXT(R"json({
- "type":"object","additionalProperties":false,"required":["pieces","options","finishes","missing","note"],
+ "type":"object","additionalProperties":false,"required":["pieces","finishes","missing","note"],
  "properties":{
- "options":{"type":"array","maxItems":2,"items":{"type":"object","additionalProperties":false,"required":["name","moves"],"properties":{
-  "name":{"type":"string"},
-  "moves":{"type":"array","maxItems":8,"items":{"type":"object","additionalProperties":false,"required":["id","against","facing"],"properties":{
-   "id":{"type":"string"},"against":{"type":"string"},"facing":{"type":"string"}}}}}}},
  "pieces":{"type":"array","maxItems":40,"items":{"type":"object","additionalProperties":false,
   "required":["id","model","against","facing","near","align","on","priority"],"properties":{
   "id":{"type":"string"},"model":{"type":"string"},"against":{"type":"string"},"facing":{"type":"string"},
@@ -591,9 +586,6 @@ public:
         Ask->SetArrayField(TEXT("pieces"),*Pieces);
         Ask->SetArrayField(TEXT("finishes"),Args->GetArrayField(TEXT("finishes")));
         Ask->SetNumberField(TEXT("offset"),(Active+1)*100);
-        // Other arrangements of the same pieces are compared locally, on a first answer only.
-        const Values* Options=nullptr;
-        if (!Trials && Args->TryGetArrayField(TEXT("options"),Options)) Ask->SetArrayField(TEXT("options"),*Options);
         if (Trials>0 && ZoneAsk && ZoneAt)
         {
             // A revision: what it leaves as it was stays where the last trial put it.
