@@ -1,0 +1,60 @@
+{
+  "id": "pvc-drain-elbow-90-up-4in",
+  "name": "灰色 PVC 排水彎頭 90 度向上 · 4 吋",
+  "file": "models/pvc-drain-elbow-90-up-4in.glb",
+  "dimensions_m": [
+    0.1925,
+    0.1925,
+    0.125
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "ceiling_offset_m": 0.07,
+    "ports": [
+      {
+        "kind": "socket",
+        "nominal": "4 吋",
+        "socket_depth_m": 0.05,
+        "position_m": [
+          -0.0963,
+          0.0625,
+          0
+        ],
+        "direction": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "socket",
+        "nominal": "4 吋",
+        "socket_depth_m": 0.05,
+        "position_m": [
+          0.0338,
+          0.1925,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      }
+    ]
+  },
+  "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+  "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+  "construction": {
+    "nominal": "4 吋",
+    "pipe_outer_diameter_mm": 114,
+    "pipe_wall_mm": 4.5,
+    "angle_degrees": 90,
+    "socket_depth_mm": 50,
+    "socket_outer_diameter_mm": 125,
+    "bend_radius_mm": 80
+  },
+  "sha256": "ce5372b36e7932e52ee926ad5451b1c36d6f2197c11a665cafa6db47cbaabe61",
+  "pack_id": "homeform-plumbing"
+}

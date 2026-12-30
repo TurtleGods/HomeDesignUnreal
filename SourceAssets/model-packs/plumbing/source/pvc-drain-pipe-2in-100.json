@@ -1,0 +1,54 @@
+{
+  "id": "pvc-drain-pipe-2in-100",
+  "name": "灰色 PVC 排水管 2 吋 · 100 cm",
+  "file": "models/pvc-drain-pipe-2in-100.glb",
+  "dimensions_m": [
+    1,
+    0.06,
+    0.06
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "ceiling_offset_m": 0.17,
+    "ports": [
+      {
+        "kind": "spigot",
+        "nominal": "2 吋",
+        "position_m": [
+          -0.5,
+          0.03,
+          0
+        ],
+        "direction": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "spigot",
+        "nominal": "2 吋",
+        "position_m": [
+          0.5,
+          0.03,
+          0
+        ],
+        "direction": [
+          1,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+  "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+  "construction": {
+    "nominal": "2 吋",
+    "pipe_outer_diameter_mm": 60,
+    "pipe_wall_mm": 3
+  },
+  "sha256": "433ab7bbf96a16545bd40fc62c3171cb97214ea5c82ca47539ca550fdb8e0f7c",
+  "pack_id": "homeform-plumbing"
+}

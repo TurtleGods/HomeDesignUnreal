@@ -1,0 +1,532 @@
+{
+  "format": "homeform-model-pack-v1",
+  "id": "homeform-plumbing",
+  "version": "1.0.0",
+  "name": "Homeform · 水電管線",
+  "models": [
+    {
+      "id": "pvc-drain-pipe-2in-100",
+      "name": "灰色 PVC 排水管 2 吋 · 100 cm",
+      "file": "models/pvc-drain-pipe-2in-100.glb",
+      "dimensions_m": [
+        1,
+        0.06,
+        0.06
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "ceiling_offset_m": 0.17,
+        "ports": [
+          {
+            "kind": "spigot",
+            "nominal": "2 吋",
+            "position_m": [
+              -0.5,
+              0.03,
+              0
+            ],
+            "direction": [
+              -1,
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "spigot",
+            "nominal": "2 吋",
+            "position_m": [
+              0.5,
+              0.03,
+              0
+            ],
+            "direction": [
+              1,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+      "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+      "construction": {
+        "nominal": "2 吋",
+        "pipe_outer_diameter_mm": 60,
+        "pipe_wall_mm": 3
+      },
+      "sha256": "433ab7bbf96a16545bd40fc62c3171cb97214ea5c82ca47539ca550fdb8e0f7c",
+      "pack_id": "homeform-plumbing"
+    },
+    {
+      "id": "pvc-drain-elbow-90-2in",
+      "name": "灰色 PVC 排水彎頭 90 度 · 2 吋",
+      "file": "models/pvc-drain-elbow-90-2in.glb",
+      "dimensions_m": [
+        0.107,
+        0.068,
+        0.107
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "ceiling_offset_m": 0.166,
+        "ports": [
+          {
+            "kind": "socket",
+            "nominal": "2 吋",
+            "socket_depth_m": 0.028,
+            "position_m": [
+              -0.0535,
+              0.034,
+              -0.0195
+            ],
+            "direction": [
+              -1,
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "socket",
+            "nominal": "2 吋",
+            "socket_depth_m": 0.028,
+            "position_m": [
+              0.0195,
+              0.034,
+              0.0535
+            ],
+            "direction": [
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+      "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+      "construction": {
+        "nominal": "2 吋",
+        "pipe_outer_diameter_mm": 60,
+        "pipe_wall_mm": 3,
+        "angle_degrees": 90,
+        "socket_depth_mm": 28,
+        "socket_outer_diameter_mm": 68,
+        "bend_radius_mm": 45
+      },
+      "sha256": "c768b9de171f556b7b26a934d554bfd900cc26c5bef839d08507dca659a6e37f",
+      "pack_id": "homeform-plumbing"
+    },
+    {
+      "id": "pvc-drain-elbow-90-up-2in",
+      "name": "灰色 PVC 排水彎頭 90 度向上 · 2 吋",
+      "file": "models/pvc-drain-elbow-90-up-2in.glb",
+      "dimensions_m": [
+        0.107,
+        0.107,
+        0.068
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "ceiling_offset_m": 0.127,
+        "ports": [
+          {
+            "kind": "socket",
+            "nominal": "2 吋",
+            "socket_depth_m": 0.028,
+            "position_m": [
+              -0.0535,
+              0.034,
+              0
+            ],
+            "direction": [
+              -1,
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "socket",
+            "nominal": "2 吋",
+            "socket_depth_m": 0.028,
+            "position_m": [
+              0.0195,
+              0.107,
+              0
+            ],
+            "direction": [
+              0,
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+      "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+      "construction": {
+        "nominal": "2 吋",
+        "pipe_outer_diameter_mm": 60,
+        "pipe_wall_mm": 3,
+        "angle_degrees": 90,
+        "socket_depth_mm": 28,
+        "socket_outer_diameter_mm": 68,
+        "bend_radius_mm": 45
+      },
+      "sha256": "131377b13014ac4d2fd7818b44f9479e4aef54710156afa6053842c537b970be",
+      "pack_id": "homeform-plumbing"
+    },
+    {
+      "id": "pvc-drain-elbow-45-2in",
+      "name": "灰色 PVC 排水彎頭 45 度 · 2 吋",
+      "file": "models/pvc-drain-elbow-45-2in.glb",
+      "dimensions_m": [
+        0.103,
+        0.068,
+        0.0903
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "ceiling_offset_m": 0.166,
+        "ports": [
+          {
+            "kind": "socket",
+            "nominal": "2 吋",
+            "socket_depth_m": 0.028,
+            "position_m": [
+              -0.0515,
+              0.034,
+              -0.0112
+            ],
+            "direction": [
+              -1,
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "socket",
+            "nominal": "2 吋",
+            "socket_depth_m": 0.028,
+            "position_m": [
+              0.0281,
+              0.034,
+              0.0218
+            ],
+            "direction": [
+              0.7071,
+              0,
+              0.7071
+            ]
+          }
+        ]
+      },
+      "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+      "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+      "construction": {
+        "nominal": "2 吋",
+        "pipe_outer_diameter_mm": 60,
+        "pipe_wall_mm": 3,
+        "angle_degrees": 45,
+        "socket_depth_mm": 28,
+        "socket_outer_diameter_mm": 68,
+        "bend_radius_mm": 45
+      },
+      "sha256": "8884bd2589d534087857e800de5094301dee526579289aacf7aae8d8128bc372",
+      "pack_id": "homeform-plumbing"
+    },
+    {
+      "id": "pvc-pipe-hanger-2in",
+      "name": "鍍鋅吊架 · 2 吋管用",
+      "file": "models/pvc-pipe-hanger-2in.glb",
+      "dimensions_m": [
+        0.04,
+        0.2335,
+        0.067
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "ceiling_offset_m": 0
+      },
+      "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+      "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+      "construction": {
+        "nominal": "2 吋",
+        "pipe_outer_diameter_mm": 60,
+        "pipe_wall_mm": 3,
+        "rod_diameter_mm": 9.5,
+        "band_width_mm": 30,
+        "band_thickness_mm": 3,
+        "pipe_centre_below_ceiling_m": 0.2
+      },
+      "sha256": "163d03b21a185f04d6dd485392f33191b11efbef2bd5539d418268733935483e",
+      "pack_id": "homeform-plumbing"
+    },
+    {
+      "id": "pvc-drain-pipe-4in-100",
+      "name": "灰色 PVC 排水管 4 吋 · 100 cm",
+      "file": "models/pvc-drain-pipe-4in-100.glb",
+      "dimensions_m": [
+        1,
+        0.114,
+        0.114
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "ceiling_offset_m": 0.143,
+        "ports": [
+          {
+            "kind": "spigot",
+            "nominal": "4 吋",
+            "position_m": [
+              -0.5,
+              0.057,
+              0
+            ],
+            "direction": [
+              -1,
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "spigot",
+            "nominal": "4 吋",
+            "position_m": [
+              0.5,
+              0.057,
+              0
+            ],
+            "direction": [
+              1,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+      "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+      "construction": {
+        "nominal": "4 吋",
+        "pipe_outer_diameter_mm": 114,
+        "pipe_wall_mm": 4.5
+      },
+      "sha256": "719c25f7dddccf3885abf22ccf86cb41096934491585f13f0fbef235f32bfc2c",
+      "pack_id": "homeform-plumbing"
+    },
+    {
+      "id": "pvc-drain-elbow-90-4in",
+      "name": "灰色 PVC 排水彎頭 90 度 · 4 吋",
+      "file": "models/pvc-drain-elbow-90-4in.glb",
+      "dimensions_m": [
+        0.1925,
+        0.125,
+        0.1925
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "ceiling_offset_m": 0.1375,
+        "ports": [
+          {
+            "kind": "socket",
+            "nominal": "4 吋",
+            "socket_depth_m": 0.05,
+            "position_m": [
+              -0.0963,
+              0.0625,
+              -0.0338
+            ],
+            "direction": [
+              -1,
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "socket",
+            "nominal": "4 吋",
+            "socket_depth_m": 0.05,
+            "position_m": [
+              0.0338,
+              0.0625,
+              0.0963
+            ],
+            "direction": [
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+      "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+      "construction": {
+        "nominal": "4 吋",
+        "pipe_outer_diameter_mm": 114,
+        "pipe_wall_mm": 4.5,
+        "angle_degrees": 90,
+        "socket_depth_mm": 50,
+        "socket_outer_diameter_mm": 125,
+        "bend_radius_mm": 80
+      },
+      "sha256": "4e26a367e04b124062bf220fce44c78a1f4286be4f5df44fac539ea2c0bc0897",
+      "pack_id": "homeform-plumbing"
+    },
+    {
+      "id": "pvc-drain-elbow-90-up-4in",
+      "name": "灰色 PVC 排水彎頭 90 度向上 · 4 吋",
+      "file": "models/pvc-drain-elbow-90-up-4in.glb",
+      "dimensions_m": [
+        0.1925,
+        0.1925,
+        0.125
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "ceiling_offset_m": 0.07,
+        "ports": [
+          {
+            "kind": "socket",
+            "nominal": "4 吋",
+            "socket_depth_m": 0.05,
+            "position_m": [
+              -0.0963,
+              0.0625,
+              0
+            ],
+            "direction": [
+              -1,
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "socket",
+            "nominal": "4 吋",
+            "socket_depth_m": 0.05,
+            "position_m": [
+              0.0338,
+              0.1925,
+              0
+            ],
+            "direction": [
+              0,
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+      "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+      "construction": {
+        "nominal": "4 吋",
+        "pipe_outer_diameter_mm": 114,
+        "pipe_wall_mm": 4.5,
+        "angle_degrees": 90,
+        "socket_depth_mm": 50,
+        "socket_outer_diameter_mm": 125,
+        "bend_radius_mm": 80
+      },
+      "sha256": "ce5372b36e7932e52ee926ad5451b1c36d6f2197c11a665cafa6db47cbaabe61",
+      "pack_id": "homeform-plumbing"
+    },
+    {
+      "id": "pvc-drain-elbow-45-4in",
+      "name": "灰色 PVC 排水彎頭 45 度 · 4 吋",
+      "file": "models/pvc-drain-elbow-45-4in.glb",
+      "dimensions_m": [
+        0.1854,
+        0.125,
+        0.1648
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "ceiling_offset_m": 0.1375,
+        "ports": [
+          {
+            "kind": "socket",
+            "nominal": "4 吋",
+            "socket_depth_m": 0.05,
+            "position_m": [
+              -0.0927,
+              0.0625,
+              -0.0199
+            ],
+            "direction": [
+              -1,
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "socket",
+            "nominal": "4 吋",
+            "socket_depth_m": 0.05,
+            "position_m": [
+              0.0492,
+              0.0625,
+              0.0389
+            ],
+            "direction": [
+              0.7071,
+              0,
+              0.7071
+            ]
+          }
+        ]
+      },
+      "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+      "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+      "construction": {
+        "nominal": "4 吋",
+        "pipe_outer_diameter_mm": 114,
+        "pipe_wall_mm": 4.5,
+        "angle_degrees": 45,
+        "socket_depth_mm": 50,
+        "socket_outer_diameter_mm": 125,
+        "bend_radius_mm": 80
+      },
+      "sha256": "772267c2231ee8d572abc38865390c51605d9a8c3a506a702289205c7d9ddfdb",
+      "pack_id": "homeform-plumbing"
+    },
+    {
+      "id": "pvc-pipe-hanger-4in",
+      "name": "鍍鋅吊架 · 4 吋管用",
+      "file": "models/pvc-pipe-hanger-4in.glb",
+      "dimensions_m": [
+        0.04,
+        0.2605,
+        0.121
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "ceiling_offset_m": 0
+      },
+      "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+      "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+      "construction": {
+        "nominal": "4 吋",
+        "pipe_outer_diameter_mm": 114,
+        "pipe_wall_mm": 4.5,
+        "rod_diameter_mm": 9.5,
+        "band_width_mm": 30,
+        "band_thickness_mm": 3,
+        "pipe_centre_below_ceiling_m": 0.2
+      },
+      "sha256": "d98d60eea68ea87e5a3f92158eb86892c364b7758e6f2c5f7e4f687a4ec2a306",
+      "pack_id": "homeform-plumbing"
+    }
+  ]
+}

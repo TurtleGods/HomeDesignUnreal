@@ -1,0 +1,28 @@
+{
+  "id": "pvc-pipe-hanger-4in",
+  "name": "鍍鋅吊架 · 4 吋管用",
+  "file": "models/pvc-pipe-hanger-4in.glb",
+  "dimensions_m": [
+    0.04,
+    0.2605,
+    0.121
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "ceiling_offset_m": 0
+  },
+  "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+  "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+  "construction": {
+    "nominal": "4 吋",
+    "pipe_outer_diameter_mm": 114,
+    "pipe_wall_mm": 4.5,
+    "rod_diameter_mm": 9.5,
+    "band_width_mm": 30,
+    "band_thickness_mm": 3,
+    "pipe_centre_below_ceiling_m": 0.2
+  },
+  "sha256": "d98d60eea68ea87e5a3f92158eb86892c364b7758e6f2c5f7e4f687a4ec2a306",
+  "pack_id": "homeform-plumbing"
+}
