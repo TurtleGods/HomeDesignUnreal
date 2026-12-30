@@ -8,8 +8,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from placement import DOOR_CLEAR, SLIDING_OPEN
+
 ROOT = Path(__file__).resolve().parents[2]
-CASES = ROOT / 'Content/Homeform/Data/DesignCases'
 AREAS = {
     'living': (('客廳','客餐廳','客厅','living'), '沙發面向電視本體，另配電視櫃，茶几與座位留活動空間，窗簾避開門。'),
     'dining': (('餐廳','餐厅','餐桌','dining','過渡帶'), '核對用餐人數，長凳靠牆，保留椅子拉出空間。吊燈對準桌面，避開行走區。'),
@@ -91,49 +92,6 @@ def sheet(entries):
     return base64.b64encode(cv2.imencode('.jpg',canvas,[cv2.IMWRITE_JPEG_QUALITY,86])[1]).decode()
 
 
-def case_catalog(catalog):
-    models = {m['id']:m for m in catalog}
-    # These assets moved packs after the B09 example was authored.
-    for name in ('reference-wall-tv-65','espresso-machine-steel-23','silver-side-by-side-fridge-912','kettle-white-23'):
-        current = models.get('homeform-appliances/'+name)
-        if current:
-            models.setdefault('homeform-lounge/'+name,current)
-    return models
-
-
-def example(job,rooms):
-    prompt = job['prompt']
-    matches = []
-    for path in sorted(CASES.glob('*/case.json')):
-        data = json.loads(path.read_text(encoding='utf-8'))
-        if not has(prompt,data['tags']) or not rooms:
-            continue
-        common = set(rooms).intersection(data['zones'])
-        if common:
-            matches.append((len(common),path.parent,data))
-    if not matches:
-        return {},[]
-    _,folder,data = max(matches,key=lambda m:m[0])
-    ids = {key:m['ref'] for key,m in case_catalog(job['catalog']).items()}
-    surfaces = {m['key']:m['ref'] for m in job['materials']}
-    hints = {}
-    for k in rooms:
-        if k not in data['zones']:
-            continue
-        floor = data['result'][data['zones'][k][0]]
-        bounds = box(floor)
-        rows = []
-        for i in data['result']:
-            if i.get('ModelId') not in ids or not inside(i,bounds):
-                continue
-            rows.append([ids[i['ModelId']],round(i['X']*100-bounds[0],1),round(i['Z']*100-bounds[1],1),
-                         round(i['Y']*100,1),round(math.degrees(i['Rotation'])),round(i['Height']*100,1)])
-        hints[k] = dict(lesson=data['lessons'][k],size=[bounds[2]-bounds[0],bounds[3]-bounds[1]],
-                        finish=surfaces.get(floor['Surface']['Material']),examples=rows)
-    photos = [(f'case {j}',folder/Path(name).name) for j,name in enumerate(data['photos'],1)]
-    return dict(title=data['title'],format='M, X/Z offset from floor min in cm, Y cm, rotation deg, height cm. Adapt to current geometry, never copy blindly.',zones=hints),photos
-
-
 def parts(path):
     # GLB JSON header only. Bounds are per primitive in mesh-local axes, not world positions.
     with path.open('rb') as stream:
@@ -179,11 +137,10 @@ def inspect(job):
 
 def brief(job,result):
     rooms,_ = requested(job['prompt'])
-    case,photos = example(job,rooms)
     refs = {row[0] for row in result.get('suggestedFinishes',[])[:8]}
     textures = [(m['ref'],Path(m.get('texture',''))) for m in job['materials'] if m['ref'] in refs]
     result.update(zones=zones(job['scene']['Items'],rooms),rules={k:AREAS[k][1] for k in rooms},
-                  case=case,styleBoard=sheet(photos+textures))
+                  styleBoard=sheet(textures))
 
 def roles(i):
     name = i.get('Name','')+' '+i.get('ModelId','')
@@ -260,11 +217,11 @@ def audit(job):
             if door['Kind'] not in ('doorway','slidingdoor'):
                 continue
             a,b,c,d = box(door)
-            dx,dz = (0,75) if c-a>d-b else (75,0)
+            dx,dz = (0,DOOR_CLEAR) if c-a>d-b else (DOOR_CLEAR,0)
             if min(c+dx,u)-max(a-dx,x)>2 and min(d+dz,v)-max(b-dz,z)>2:
-                message = i['Name']+'侵入'+door['Name']+'前方 75 cm'
+                message = i['Name']+'侵入'+door['Name']+'前方 '+str(DOOR_CLEAR)+' cm'
                 # A wide sliding panel may still have a usable opening at the other end.
-                if door['Kind']=='slidingdoor' and (max(x-a,c-u) if c-a>d-b else max(z-b,d-v))>=90:
+                if door['Kind']=='slidingdoor' and (max(x-a,c-u) if c-a>d-b else max(z-b,d-v))>=SLIDING_OPEN:
                     advice.append(message+'，請核對可開啟側')
                 else:
                     blockers.append(message)

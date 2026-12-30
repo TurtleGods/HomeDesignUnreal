@@ -95,6 +95,15 @@ def run(job):
     if 'scene' in job:
         sys.path.insert(0,str(script.parent))
         import design_agent
+        if 'place' in job:
+            # Relations in, coordinates out. The scene is only read.
+            import placement
+            ask = job['place']
+            area = placement.space(job['scene']['Items'], ask['floors'], ask.get('movable', ()))
+            if 'pieces' not in ask:
+                return dict(space=placement.describe(area))
+            result = placement.place(area, ask['pieces'])
+            return dict(space=placement.describe(area), result=result, changes=placement.changes(result))
         if 'inspect' in job:
             return design_agent.inspect(job)
         if 'original' in job:

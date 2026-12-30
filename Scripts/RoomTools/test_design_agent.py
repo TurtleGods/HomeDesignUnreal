@@ -1,11 +1,15 @@
-"""Agent checks using only the versioned B09 fixtures. No personal saves or API."""
+"""Agent checks using only the versioned B09 fixtures. No personal saves or API.
+
+The B09 case is test data only. Generation must never read it."""
 import json
 import tempfile
 import unittest
 import struct
 from pathlib import Path
 
-from design_agent import CASES, audit, brief, inspect, requested
+from design_agent import ROOT, audit, brief, inspect, requested
+
+CASES = ROOT / 'Content/Homeform/Data/DesignCases'
 
 
 class DesignAgentTest(unittest.TestCase):
@@ -19,17 +23,17 @@ class DesignAgentTest(unittest.TestCase):
                         catalog=[dict(id=i['ModelId'],ref=f'M{n}') for n,i in enumerate(self.case['result']) if 'ModelId' in i],
                         materials=[dict(key='homeform-nordic@1.0.0/grey_oak_planks',ref='T917')])
 
-    def test_retrieve_and_remap(self):
+    def test_brief_never_carries_a_case(self):
         result = {}
         brief(self.job,result)
-        self.assertEqual(set(result['case']['zones']),{'living','dining','entry','kitchen'})
-        self.assertEqual(result['case']['zones']['living']['finish'],'T917')
-        self.assertEqual(len(self.case['photos']),7)
-        self.assertTrue(result['styleBoard'])
+        self.assertEqual(set(result['zones']),{'living','dining','entry','kitchen'})
+        self.assertNotIn('case',result)
+        self.assertFalse(result['styleBoard'])
+        text = json.dumps(result,ensure_ascii=False)
+        self.assertNotIn(self.case['title'],text)
+        for lesson in self.case['lessons'].values():
+            self.assertNotIn(lesson,text)
         self.assertNotIn('AssetPath',json.dumps(self.case))
-        self.job['prompt']='設計工業風客廳'
-        brief(self.job,result)
-        self.assertFalse(result['case'])
 
     def test_cooked_material_without_disk_image(self):
         self.job['materials'].append(dict(key='paint',ref='T1',label='white'))
@@ -37,7 +41,8 @@ class DesignAgentTest(unittest.TestCase):
         self.assertEqual(inspect(self.job)['details']['T1'],'white')
         result={'suggestedFinishes':[['T1','white']]}
         brief(self.job,result)
-        self.assertTrue(result['styleBoard'])
+        # A finish with no image on disk yields no board, and must not fail.
+        self.assertEqual(result['styleBoard'],'')
 
     def test_requirements(self):
         self.assertFalse(audit(self.job)['blockers'])
