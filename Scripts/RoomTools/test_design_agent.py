@@ -1,0 +1,70 @@
+"""Agent checks using only the versioned B09 fixtures. No personal saves or API."""
+import json
+import tempfile
+import unittest
+import struct
+from pathlib import Path
+
+from design_agent import CASES, audit, brief, inspect, requested
+
+
+class DesignAgentTest(unittest.TestCase):
+    def setUp(self):
+        self.case = json.loads((CASES/'B09-NordicDaylight/case.json').read_text(encoding='utf-8'))
+        for group in ('original','result'):
+            for n,i in enumerate(self.case[group]):
+                i['Id'] = str(n)
+        self.job = dict(prompt='請設計北歐風客餐廳、玄關和廚房，要有四人餐桌、吊燈和電視',
+                        original=dict(Items=self.case['original']),scene=dict(Items=self.case['result']),
+                        catalog=[dict(id=i['ModelId'],ref=f'M{n}') for n,i in enumerate(self.case['result']) if 'ModelId' in i],
+                        materials=[dict(key='homeform-nordic@1.0.0/grey_oak_planks',ref='T917')])
+
+    def test_retrieve_and_remap(self):
+        result = {}
+        brief(self.job,result)
+        self.assertEqual(set(result['case']['zones']),{'living','dining','entry','kitchen'})
+        self.assertEqual(result['case']['zones']['living']['finish'],'T917')
+        self.assertEqual(len(self.case['photos']),7)
+        self.assertTrue(result['styleBoard'])
+        self.assertNotIn('AssetPath',json.dumps(self.case))
+        self.job['prompt']='設計工業風客廳'
+        brief(self.job,result)
+        self.assertFalse(result['case'])
+
+    def test_cooked_material_without_disk_image(self):
+        self.job['materials'].append(dict(key='paint',ref='T1',label='white'))
+        self.job['inspect']=['T1']
+        self.assertEqual(inspect(self.job)['details']['T1'],'white')
+        result={'suggestedFinishes':[['T1','white']]}
+        brief(self.job,result)
+        self.assertTrue(result['styleBoard'])
+
+    def test_requirements(self):
+        self.assertFalse(audit(self.job)['blockers'])
+        items=self.job['scene']['Items']
+        items[:]=[i for i in items if '壁掛電視' not in i['Name'] and '吊燈' not in i['Name']]
+        result = audit(self.job)
+        self.assertIn('缺少電視',result['blockers'])
+        self.assertIn('缺少吊燈',result['blockers'])
+        self.assertNotIn('tv',result['coverage']['living'])
+        self.assertNotIn('kitchen',requested('北歐風客餐廳，不動廚房')[0])
+
+    def test_empty_kitchen_and_blocked_entry(self):
+        self.job['scene']['Items']=[i for i in self.job['scene']['Items'] if '冰箱' not in i['Name']]
+        chair=dict(Kind='chair',Id='new',Name='座椅',Width=.5,Depth=.5,Height=.75,X=4.05,Z=4.4)
+        self.job['scene']['Items'].append(chair)
+        issues=' '.join(audit(self.job)['blockers'])
+        self.assertIn('冰箱',issues)
+        self.assertIn('大門',issues)
+
+    def test_inspect_only_known_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file=Path(directory)/'model.glb'
+            data=json.dumps(dict(meshes=[dict(primitives=[dict(attributes=dict(POSITION=0),material=0)])],
+                                 materials=[dict(name='sink')],accessors=[dict(min=[-.5,0,-.2],max=[.5,1,.2])])).encode()
+            file.write_bytes(struct.pack('<4sIIII',b'glTF',2,len(data)+20,len(data),0x4e4f534a)+data)
+            self.job.update(inspect=['M7','I10','../../other'],catalog=[dict(ref='M7',name='櫥櫃',glb=str(file),size=[100,40,100],png='absent.png')])
+            result=inspect(self.job)
+            self.assertEqual(set(result['details']),{'M7','I10'})
+            self.assertNotIn(directory,str(result))
+            self.assertEqual(result['details']['M7'][2][0][1:],['sink',-50,0,-20,50,100,20])

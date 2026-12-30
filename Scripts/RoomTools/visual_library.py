@@ -163,6 +163,7 @@ CUES = {
 ROOMS = {
     'living room': (('客廳','客餐廳','living'), ['sofa','tv','tvstand','table','rug','curtain','lamp','plant']),
     'dining room': (('餐廳','客餐廳','餐桌','dining'), ['table','chair','lamp']),
+    'entryway': (('玄關','玄关','entryway','foyer'), ['cabinet','chair','lamp','rug']),
     'kitchen': (('廚房','kitchen'), ['cabinet','appliance','shelf']),
     'bedroom': (('臥室','bedroom'), ['bed','lamp','cabinet']),
 }

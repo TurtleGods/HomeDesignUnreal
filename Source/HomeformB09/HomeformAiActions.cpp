@@ -146,7 +146,7 @@ No photo is required. For a text-only design, use the requested style, function 
 Wall-mounted screens must be clear of walls and face the sofa. Hanging lights use Mount, Cord, ShadeDiameter, not Y. Use floor-length curtains unless otherwise requested. Use Support for accessories. During review repair all failed actions in the report and retain all working items; do not remove a focal item just to hide an error.
 For reference photos, match functional groups and their spatial relationships before decorative detail. Account for focal pieces such as the TV itself above a console, sofa sight lines, side storage and any visible dining zone. Avoid adding unrelated pieces to fill gaps. Identify unavailable built-ins and material substitutions. Treat OpenCV values as observations, not exact paint specifications. In a visual review distinguish the original reference photos from trial renders, use the trial execution report to fix failed actions, and keep the original user constraints.
 Return ordered actions only for changes. For a follow-up revise the complete pending action list. For unrelated questions return no actions. Explain choices, compromises and omitted items in note. In missing report unavailable models AND finishes with searchable material/colour name, quantity, estimated cm (zero if irrelevant), location, reason and substitute. No invented assets. Space conflicts go in note.
-Coordinates cm: floor X right, Z down, Y bottom elevation, absolute centre X,Z. Rotation degrees 0 faces +Z, 90 faces +X. Keep footprints inside, avoid walls and overlaps, preserve 80cm door and circulation paths. Rugs under furniture, lamps overhead. Place supports first.
+Coordinates cm: floor X right, Z down, Y bottom elevation, absolute centre X,Z. Rotation degrees 0 faces +Z, 90 faces +X. Keep footprints inside, avoid walls and overlaps, preserve 80cm door and circulation paths. Rugs under furniture, lamps overhead. Place supports first. For the B03 sink base, Support places appliances on its worktop at 86 cm (the faucet is higher). The leftmost 55 cm along the cabinet's local width is reserved for the basin. A built-in counter already occupying the kitchen is an obstacle: keep it when possible, never overlap another base or remove without permission.
 Each action has op,target,source,changes. Use "" for unused source and [] for no changes. Each change is {field,value}, value a string including for numbers and true/false. Order matters. Examples:
 {"op":"add","target":"N1","source":"M2","changes":[{"field":"X","value":"100"},{"field":"Z","value":"150"}]}
 {"op":"edit","target":"I2","source":"","changes":[{"field":"Surface.Material","value":"T1"},{"field":"Surface.Width","value":"125"}]}
@@ -634,7 +634,16 @@ FString AB09Walker::ApplyActions(const TSharedPtr<FJsonObject>& Plan,bool bTrial
                 const auto P=D::Child(Under,TEXT("Properties"));
                 const FString Type=D::String(P,TEXT("type"),D::String(Under,TEXT("Kind")));
                 if (!Has(TEXT("sofa bed cabinet shelf storage tvstand chair table"),Type)) return TEXT("不適用的支撐面");
-                SetSelectedValue(TEXT("Y"),100*(D::Number(Under,TEXT("Y"))+D::Number(Under,TEXT("Height"))*D::Number(P,TEXT("seat_height_ratio"),1)));
+                double Ratio=D::Number(P,TEXT("seat_height_ratio"),1);
+                if (D::String(Under,TEXT("ModelId"))==TEXT("homeform-b03/b03-kitchen-base"))
+                {
+                    // The GLB bounds include the faucet. Scale the measured worktop and basin with the unit.
+                    const FAiFootprint Counter(Under),Accessory(Item);
+                    const double Left=((Accessory.Center-Counter.Center)|Counter.Right)-Accessory.Radius(Counter.Right);
+                    if (Left < -Counter.W*(.575/1.125)) return TEXT("物件覆蓋水槽，請往備餐區移動");
+                    Ratio=.86/1.146;
+                }
+                SetSelectedValue(TEXT("Y"),100*(D::Number(Under,TEXT("Y"))+D::Number(Under,TEXT("Height"))*Ratio));
                 Spatial=true;
             }
             else if ((Add || Copy) && D::Boolean(Props,TEXT("rests_on_surfaces")) && Support.IsEmpty()) return TEXT("缺少支撐面");
@@ -672,6 +681,11 @@ FString AB09Walker::ApplyActions(const TSharedPtr<FJsonObject>& Plan,bool bTrial
         World->ApplyPanorama();
         World->ApplyLights();
         ApplyLighting();
+    }
+    if (Plan->HasField(TEXT("_agent")))
+    {
+        Plan->SetNumberField(TEXT("_applied"),Modified?Applied:0);
+        Plan->SetStringField(TEXT("_failed"),Failures);
     }
     FString Out=Modified?FString::Printf(TEXT("已處理 %d 項設計操作，可一次復原。"),Applied):FString(TEXT("設計稿沒有變更。"));
     if (!Failures.IsEmpty()) Out+=TEXT("\n未套用的項目")+Failures;

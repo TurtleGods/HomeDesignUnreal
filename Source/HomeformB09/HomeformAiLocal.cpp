@@ -145,13 +145,20 @@ int32 AB09Walker::LocalRoomReply(int32 Http, const FString& Body, FString& Out, 
     if (Json->TryGetObjectField(TEXT("usage"), Usage))
         Cost = (D::Number(*Usage, TEXT("input_tokens")) * LocalInput + D::Number(*Usage, TEXT("output_tokens")) * LocalOutput) / 1e6;
     FString Text, Refusal;
+    TSharedPtr<FJsonObject> Tool;
     const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
     if (Json->TryGetArrayField(TEXT("output"), Items))
         for (const auto& Item : *Items)
         {
             const TSharedPtr<FJsonObject>* Message = nullptr;
             const TArray<TSharedPtr<FJsonValue>>* Parts = nullptr;
-            if (!Item->TryGetObject(Message) || D::String(*Message, TEXT("type")) != TEXT("message") || !(*Message)->TryGetArrayField(TEXT("content"), Parts)) continue;
+            if (!Item->TryGetObject(Message)) continue;
+            if (D::String(*Message,TEXT("type"))==TEXT("function_call"))
+            {
+                Tool=*Message;
+                continue;
+            }
+            if (D::String(*Message, TEXT("type")) != TEXT("message") || !(*Message)->TryGetArrayField(TEXT("content"), Parts)) continue;
             for (const auto& Part : *Parts)
             {
                 const TSharedPtr<FJsonObject>* Piece = nullptr;
@@ -175,6 +182,15 @@ int32 AB09Walker::LocalRoomReply(int32 Http, const FString& Body, FString& Out, 
         Reply->SetStringField(TEXT("code"), TEXT("refused")); Reply->SetStringField(TEXT("message"), Refusal);
         Out = D::ToString(Reply);
         return 422;
+    }
+    if (Tool && D::String(Json,TEXT("status"))==TEXT("completed"))
+    {
+        Reply->SetStringField(TEXT("tool"),D::String(Tool,TEXT("name")));
+        auto Args=LocalJson(D::String(Tool,TEXT("arguments")));
+        if (!Args) { Out=D::ToString(Reply); return 502; }
+        Reply->SetObjectField(TEXT("args"),Args);
+        Out=D::ToString(Reply);
+        return 200;
     }
     const auto Room = LocalJson(Text);
     if (D::String(Json, TEXT("status")) != TEXT("completed") || !Room)
@@ -203,10 +219,11 @@ void AB09Walker::AskLocalRoom(const FString& Body, TFunction<void(int32, FString
     Req->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Key);
     Req->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
     Req->SetContentAsString(Body);
-    Req->OnProcessRequestComplete().BindLambda([Weak, Reply, Account = AiOwner](FHttpRequestPtr R, FHttpResponsePtr Response, bool Ok)
+    Req->OnProcessRequestComplete().BindLambda([Weak, Reply, Account = AiOwner, Serial=DesignSerial](FHttpRequestPtr R, FHttpResponsePtr Response, bool Ok)
     {
         auto* Walker = Weak.Get();
-        if (!Walker) return;
+        if (!Walker || Walker->DesignSerial!=Serial) return;
+        Walker->CancelAgentRequest=nullptr;
         Walker->bAiBusy = false;
         if (Walker->AiOwner != Account) return;
         // An answer from anywhere but the address asked is not the provider's.
@@ -217,6 +234,7 @@ void AB09Walker::AskLocalRoom(const FString& Body, TFunction<void(int32, FString
         Walker->AiLocalSpent += Cost;
         Reply(Code, Data);
     });
-    if (!Req->ProcessRequest()) { bAiBusy = false; Reply(0, {}); }
+    if (bAgentRunning) CancelAgentRequest=[Req](){Req->CancelRequest();};
+    if (!Req->ProcessRequest()) { CancelAgentRequest=nullptr; bAiBusy = false; Reply(0, {}); }
 }
 #endif

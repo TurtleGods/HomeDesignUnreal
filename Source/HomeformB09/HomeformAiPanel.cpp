@@ -147,8 +147,8 @@ void SHomeformPanel::RefreshAi(AB09Walker& W)
     {
         AiList->AddSlot().AutoHeight().Padding(6,38,0,8)
         [ SNew(STextBlock).Font(PanelFont(17)).ColorAndOpacity(PanelInk).Text(FText::FromString(TEXT("今天想設計什麼？"))) ];
-        AiList->AddSlot().AutoHeight().Padding(6,0,6,18)[Note(W.AiLocal()?TEXT("加入參考照或選取物件，讓 AI 依現有格局、家具與材質提出修改清單。確認套用後才會變更設計稿。"):TEXT("描述空間的尺寸與用途，或加入參考照，讓 AI 提出房間配置。"))];
-        const TArray<FString> Examples = W.AiLocal() ? TArray<FString>{TEXT("用現有家具與材質設計北歐風客餐廳"),TEXT("依照參考照規劃客廳牆面、燈光與軟裝"),TEXT("保留家具，只調整材質與照明，列出缺件")} : TArray<FString>{TEXT("規劃一間採光明亮的小客廳"),TEXT("依照參考圖片配置臥室")};
+        AiList->AddSlot().AutoHeight().Padding(6,0,6,18)[Note(W.AiLocal()?TEXT("Design Agent 會依格局挑選現有家具及材質，自動試擺、渲染並比較版本。可直接輸入需求或附圖。"):TEXT("描述空間的尺寸與用途，或加入參考照，讓 AI 提出房間配置。"))];
+        const TArray<FString> Examples = W.AiLocal() ? TArray<FString>{TEXT("北歐風設計客餐廳、玄關和廚房"),TEXT("依照參考照規劃客廳牆面、燈光與軟裝"),TEXT("保留家具，只調整材質與照明，列出缺件")} : TArray<FString>{TEXT("規劃一間採光明亮的小客廳"),TEXT("依照參考圖片配置臥室")};
         for (const FString& Prompt:Examples)
             AiList->AddSlot().AutoHeight().Padding(4,3)
             [Button(Prompt,[this,Prompt](AB09Walker&){
@@ -301,16 +301,19 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
         [SAssignNew(AiScroll,SScrollBox) + SScrollBox::Slot()[SAssignNew(AiList,SVerticalBox)]]
         + SVerticalBox::Slot().AutoHeight().Padding(0,4)
         [
-            SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->AiRoom.IsEmpty()?EVisibility::Visible:EVisibility::Collapsed;})
+            SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->bAgentRunning && !Owner->AiRoom.IsEmpty()?EVisibility::Visible:EVisibility::Collapsed;})
+            [SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1)
             [Button([](AB09Walker& W){return FString(AB09Walker::IsFurnish(W.AiRoom)?TEXT("套用到目前的設計稿"):TEXT("使用提案建立新設計稿"));},[](AB09Walker& W){W.BuildAiRoom();})]
+            + SHorizontalBox::Slot().AutoWidth()
+            [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->AiRoom.Contains(TEXT("actions"))?EVisibility::Visible:EVisibility::Collapsed;})
+                [Button(TEXT("另存提案"),[](AB09Walker& W){W.SaveAgentCopy();})]]
+            ]
         ]
         + SVerticalBox::Slot().AutoHeight()
         [
-            SNew(SVerticalBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->CanReviewRoom()?EVisibility::Visible:EVisibility::Collapsed;})
-            + SVerticalBox::Slot().AutoHeight()
-            [Button([](AB09Walker&){return FString(TEXT("渲染預覽並請 AI 修正"));},[](AB09Walker& W){W.ReviewRoom();})]
-            + SVerticalBox::Slot().AutoHeight()
-            [Note(TEXT("會另送室內預覽與已提供的參考照至 OpenAI，費用另計。確認套用後才改動原稿。"))]
+            SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->bAgentRunning?EVisibility::Visible:EVisibility::Collapsed;})
+            [Button([](AB09Walker&){return FString(TEXT("停止設計"));},[](AB09Walker& W){W.StopDesignAgent();})]
         ]
         + SVerticalBox::Slot().AutoHeight().Padding(0,4)
         [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelAccent).AutoWrapText(true)
@@ -342,19 +345,8 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                     ]
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,5,0,0)
-                [
-                    SNew(SVerticalBox).Visibility_Lambda([this](){
-                        const auto* W=Owner.Get();
-                        return W && W->bDesign && !W->bAiBusy && (!W->AiAttachments.IsEmpty() || !W->AiDraft.TrimStartAndEnd().IsEmpty()) && W->AiLocal()?EVisibility::Visible:EVisibility::Collapsed;
-                    })
-                    + SVerticalBox::Slot().AutoHeight()
-                    [Button(TEXT("送出並自動審查一次"),[this](AB09Walker& W){
-                        W.AskAi(AiInput->GetText().ToString(),true);
-                        if (W.AiDraft.IsEmpty()) AiInput->SetText(FText::GetEmpty());
-                    })]
-                    + SVerticalBox::Slot().AutoHeight()
-                    [Note(TEXT("將室內渲染圖送至 OpenAI 比對設計需求，審查另計費。"))]
-                ]
+                [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->AiLocal()?EVisibility::Visible:EVisibility::Collapsed;})
+                    [Note(TEXT("送出後會自動試擺及修正，最多 6 次 OpenAI 請求，包含材質、案例縮圖與室內預覽，按用量計費。確認套用前不改原稿。"))]]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,0)
                 [
                     SNew(SHorizontalBox)

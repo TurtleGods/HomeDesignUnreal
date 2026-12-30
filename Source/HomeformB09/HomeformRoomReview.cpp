@@ -66,28 +66,38 @@ FString Work(const FString& Input, double Timeout=25)
 void Run(AB09Walker* W, const Json& Job, TFunction<void(FString)> Next)
 {
     W->bAiBusy = true;
+#if WITH_DEV_AUTOMATION_TESTS
+    if (W->bAgentRunning && FParse::Param(FCommandLine::Get(),TEXT("HomeformAgentSmoke")))
+    {
+        const auto Output=Work(Doc::ToString(Job),120);
+        W->bAiBusy=false;
+        Next(Output);
+        return;
+    }
+#endif
     TArray<FString> Missing;
     const Values* Catalog=nullptr;
     const bool Visual=Job->TryGetArrayField(TEXT("catalog"),Catalog);
-    if (Visual)
+    if (Visual && !Job->HasField(TEXT("inspect")))
         for (const auto& V:*Catalog)
         {
             const auto Row=V->AsObject();
             if (Doc::String(Row,TEXT("png")).IsEmpty()) continue;
             const FString Path=FPaths::ProjectSavedDir()/TEXT("CatalogThumbs/v1")/Doc::String(Row,TEXT("png"));
             if (!FPaths::FileExists(Path)) Missing.Add(Doc::String(Row,TEXT("glb")));
-            Row->RemoveField(TEXT("glb"));
+            if (!Job->HasField(TEXT("inspect"))) Row->RemoveField(TEXT("glb"));
         }
     auto* Codec=Missing.IsEmpty()?nullptr:&FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
-    Async(EAsyncExecution::ThreadPool,[Missing=MoveTemp(Missing),Codec,Visual,Weak=TWeakObjectPtr<AB09Walker>(W),Chat=W->AiChat,Owner=W->AiOwner,
+    Async(EAsyncExecution::ThreadPool,[Missing=MoveTemp(Missing),Codec,Visual,Weak=TWeakObjectPtr<AB09Walker>(W),Chat=W->AiChat,Owner=W->AiOwner,Serial=W->DesignSerial,
         Input=Doc::ToString(Job),Next=MoveTemp(Next)]()
     {
         for (const auto& Filename:Missing) FHomeformGlb::Thumbnail(Filename,*Codec);
         FString Result=Work(Input,Visual?600:25);
-        AsyncTask(ENamedThreads::GameThread,[Weak,Chat,Owner,Next,Result=MoveTemp(Result)]()
+        AsyncTask(ENamedThreads::GameThread,[Weak,Chat,Owner,Serial,Next,Result=MoveTemp(Result)]()
         {
             if (auto* Walker=Weak.Get())
             {
+                if (Walker->DesignSerial!=Serial) return;
                 Walker->bAiBusy=false;
                 if (Walker->AiChat==Chat && Walker->AiOwner==Owner) Next(Result);
             }
@@ -420,6 +430,8 @@ void AddCatalog(const AHomeformWorld& W,const Json& Job)
         auto Material=MakeShared<FJsonObject>();
         Material->SetStringField(TEXT("ref"),FString::Printf(TEXT("T%d"),Materials.Num()+1));
         Material->SetStringField(TEXT("name"),S.Name);
+        Material->SetStringField(TEXT("key"),S.Key);
+        if (FPaths::FileExists(S.Color)) Material->SetStringField(TEXT("texture"),FPaths::ConvertRelativePathToFull(S.Color));
         Material->SetStringField(TEXT("label"),S.Name+TEXT(" ")+S.Category+TEXT(" ")+S.Tone+TEXT(" ")+S.Keywords);
         Materials.Add(MakeShared<FJsonValueObject>(Material));
     }
@@ -448,88 +460,24 @@ void AB09Walker::IndexFurniture()
     });
 }
 
-void AB09Walker::RequestDesign(FString Text,FString Previous,TArray<FString> Pictures,TFunction<void(int32,FString)> Done,int32 Views)
-{
-    using namespace RoomReview;
-    const FString Stamp=AiSceneStamp();
-    auto Job=MakeShared<FJsonObject>();
-    Job->SetStringField(TEXT("prompt"),Text.Left(2000));
-    Values Images;
-    for (const auto& Picture:Pictures) Images.Add(MakeShared<FJsonValueString>(Picture));
-    Job->SetArrayField(TEXT("images"),Images);
-    AddCatalog(*World,Job);
-    Job->SetNumberField(TEXT("references"),Pictures.Num()-Views);
-    Values Used;
-    const auto PreviousPlan=Parse(Previous);
-    const Values* Actions=nullptr;
-    if (Views && PreviousPlan && PreviousPlan->TryGetArrayField(TEXT("actions"),Actions))
-        for (const auto& A:*Actions) Used.Add(MakeShared<FJsonValueString>(Doc::String(A->AsObject(),TEXT("source"))));
-    Job->SetArrayField(TEXT("previousModels"),Used);
-    AiStatus=TEXT("正在本機比對設計需求、家具與材質…");
-    Run(this,Job,[this,Stamp,Text,Previous,Pictures,Done,Views](FString Measurements)
-    {
-        if (Stamp!=AiSceneStamp() || !AiLocal()) { Done(409,{}); return; }
-        FString Brief=DesignBrief();
-        const auto Local=Parse(Measurements);
-        const FString Board=Doc::String(Local,TEXT("board"));
-        auto InputPictures=Pictures;
-        if (Local)
-        {
-            Local->RemoveField(TEXT("board"));
-            Local->RemoveField(TEXT("stats"));
-            Local->RemoveField(TEXT("libraryError"));
-            Brief+=TEXT("\nLocal OpenCV measurements in photo order; approximate model hints [id,kind,style,material,shape,colour]: ")+Doc::ToString(Local);
-        }
-        if (!Board.IsEmpty())
-        {
-            // References, then the catalogue, then optional trial views.
-            InputPictures.Insert(Board,Pictures.Num()-Views);
-            Brief+=FString::Printf(TEXT("\nImage %d is a contact sheet, not a reference or a render. Labels are exact catalogue IDs and dimensions in cm. Use the shortlist and suggestedFinishes as hints only. Choose better alternatives from the full installed catalogue when needed."),Pictures.Num()-Views+1);
-        }
-        const int32 References=Pictures.Num()-Views;
-        Brief+=References?FString::Printf(TEXT("\nThe first %d images are user references."),References):
-            FString(TEXT("\nTEXT-ONLY BRIEF: no reference photo was provided or needed. Use the requested style and available furniture and finishes. Do not ask for an image."));
-        if (Views) Brief+=FString::Printf(TEXT("\nVISUAL REVIEW: last %d images are trial views of PENDING. Compare with the user's written request and any actual references. Check each requested zone, silhouettes, finish choices, illumination, clearances and failed placements. Fix omissions. Return the COMPLETE corrected list relative to the ORIGINAL design, even if unchanged. Explain corrections and remaining issues."),Views);
-        AiStatus=Views?TEXT("AI 正在比對渲染結果與設計需求…"):TEXT("AI 正在規劃配置…");
-        AskLocalRoom(FurnishBody(Text,Brief,Previous,InputPictures),[this,Stamp,Done,Missing=Measurements.IsEmpty(),NoBoard=Board.IsEmpty()](int32 Code,FString Data)
-        {
-            const auto Reply=Parse(Data);
-            const auto Plan=Doc::Child(Reply,TEXT("room"));
-            if (Code!=200 || Stamp!=AiSceneStamp() || !Plan || !Plan->HasTypedField<EJson::Array>(TEXT("actions")))
-            { Done(Code,Data); return; }
-            if (Missing) Plan->SetStringField(TEXT("note"),Doc::String(Plan,TEXT("note"))+TEXT("\n未取得 OpenCV 影像分析。"));
-            if (NoBoard) Plan->SetStringField(TEXT("note"),Doc::String(Plan,TEXT("note"))+TEXT("\n未取得候選縮圖，本次使用文字目錄。"));
-            AiStatus=TEXT("正在檢查家具位置及門前淨空…");
-            Prepare(*World,Plan);
-            Run(this,Layout(*World,Plan),[this,Stamp,Reply,Plan,Done](FString Result)
-            {
-                if (Stamp!=AiSceneStamp()) { Done(409,{}); return; }
-                Adjust(*World,Plan,Result);
-                Plan->SetStringField(TEXT("_scene"),Stamp);
-                if (!Plan->GetArrayField(TEXT("actions")).IsEmpty() && !bDragging && !IsPlacing())
-                {
-                    Doc Backup;
-                    Backup.Root=Doc::Clone(World->Document.Root);
-                    Swap(Backup,World->Document);
-                    const FString Trial=ApplyActions(Plan,true);
-                    Swap(Backup,World->Document);
-                    const int32 Failed=Trial.Find(TEXT("未套用的項目"));
-                    if (Failed!=INDEX_NONE) Plan->SetStringField(TEXT("note"),Doc::String(Plan,TEXT("note"))+TEXT("\n試擺仍有衝突，套用時會略過。\n")+Trial.Mid(Failed));
-                }
-                Done(200,Doc::ToString(Reply));
-            });
-        });
-    });
-}
-
 namespace RoomReview
 {
 // Use PCG point density bounds to reject camera positions inside solids.
 // Prefer opposite corners of the most edited zone, below the ceiling.
-TArray<TPair<FVector,FVector>> Cameras(const AHomeformWorld& W,const FHomeformDocument& Original)
+TArray<TPair<FVector,FVector>> Cameras(const AHomeformWorld& W,const FHomeformDocument& Original,const Json& Focus)
 {
     auto Areas=Zones(W);
     TArray<FVector2D> Changed;
+    // Also show explicitly requested rooms where the proposal placed nothing.
+    if (Focus) for (const auto& Zone:Focus->Values)
+    {
+        for (const auto& Row:Zone.Value->AsArray())
+        {
+            const FString Ref=Doc::String(Row->AsObject(),TEXT("floor"));
+            const int32 Index=FCString::Atoi(*Ref.Mid(1))-1;
+            if (Original.Items().IsValidIndex(Index)) Changed.Add(Bounds(Original.Items()[Index]->AsObject()).GetCenter());
+        }
+    }
     TArray<FBox2D> Blocks;
     for (const auto& V:W.Document.Items())
     {
@@ -550,9 +498,10 @@ TArray<TPair<FVector,FVector>> Cameras(const AHomeformWorld& W,const FHomeformDo
     }
     Ranked.Sort([](const auto& A,const auto& B){ return A.Key>B.Key; });
     TArray<TPair<FVector,FVector>> Shots;
+    TArray<TPair<FVector,FVector>> Alternatives;
     for (const auto& Candidate:Ranked)
     {
-        if (Shots.Num()>=4 || (!Shots.IsEmpty() && Candidate.Key<1)) break;
+        if (Shots.Num()>=7 || (!Shots.IsEmpty() && Candidate.Key<1)) break;
         const auto& Room=Candidate.Value;
         const FVector Look(Room.GetCenter(),FMath::Min(155.,W.RoomHeight()*50));
         TArray<FPCGPoint> Points;
@@ -580,13 +529,14 @@ TArray<TPair<FVector,FVector>> Cameras(const AHomeformWorld& W,const FHomeformDo
             if (Dist>Far) { Far=Dist; Other=P.Transform.GetLocation(); }
         }
         Shots.Emplace(Out[0],Look);
-        if (Far>100 && Shots.Num()==1) Shots.Emplace(Other,Look);
+        if (Far>100) Alternatives.Emplace(Other,Look);
     }
+    for (const auto& Alt:Alternatives) if (Shots.Num()<7) Shots.Add(Alt);
     return Shots;
 }
 }
 
-TArray<FString> AB09Walker::RenderProposal(const TSharedPtr<FJsonObject>& Plan,FString& Report)
+TArray<FString> AB09Walker::RenderProposal(const TSharedPtr<FJsonObject>& Plan,FString& Report,TSharedPtr<FJsonObject>* Result)
 {
     using namespace RoomReview;
     TArray<FString> Shots;
@@ -610,9 +560,10 @@ TArray<FString> AB09Walker::RenderProposal(const TSharedPtr<FJsonObject>& Plan,F
         ApplyLighting();
     };
     Report=ApplyActions(Plan).Replace(TEXT("，可一次復原"),TEXT("（僅預覽）"));
+    if (Result) *Result=World->Document.Root;
     // Even if all placements failed, show the original room together with the failure report.
     World->SetWorkspace(true,WorkspaceGlow(),false,false,bDay);
-    const auto Positions=Cameras(*World,Trial);
+    const auto Positions=Cameras(*World,Trial,Doc::Child(Plan,TEXT("_focus")));
     if (Positions.IsEmpty()) return Shots;
     World->SetCeilingsVisible(true);
 #if WITH_EDITOR
@@ -693,54 +644,9 @@ TArray<FString> AB09Walker::RenderProposal(const TSharedPtr<FJsonObject>& Plan,F
     return Shots;
 }
 
-bool AB09Walker::CanReviewRoom() const
-{
-    if (AiRoom.IsEmpty() || !bDesign || bAiBusy || !AiLocal()) return false;
-    return AiRoom.Contains(TEXT("\"actions\""));
-}
-
-void AB09Walker::ReviewRoom()
-{
-    using namespace RoomReview;
-    if (!CanReviewRoom()) return;
-    const auto Plan=Parse(AiRoom);
-    const FString Stamp=AiSceneStamp();
-    if (Doc::String(Plan,TEXT("_scene"))!=Stamp) { AiStatus=TEXT("設計稿已變更，請重新規劃。"); return; }
-    TArray<FString> Pictures;
-    FString Prompt;
-    for (int32 I=AiLines.Num()-1;I>=0;--I)
-    {
-        const auto& Line=AiLines[I];
-        if (!Line.User) continue;
-        Prompt=Line.Text+TEXT("\n")+Prompt;
-        // Do not attach photos from unrelated, older prompts.
-        for (const auto& File:Line.Images)
-        {
-            TArray<uint8> Data;
-            if (File!=FPaths::GetCleanFilename(File) || !FFileHelper::LoadFileToArray(Data,*(AiFolder/File)) || Data.IsEmpty())
-            { AiStatus=TEXT("參考照已遺失，請重新加入。"); return; }
-            Pictures.Add(FBase64::Encode(Data));
-        }
-        break;
-    }
-    FString Report;
-    auto Shots=RenderProposal(Plan,Report);
-    if (Shots.IsEmpty() || AiSceneStamp()!=Stamp)
-    {
-        AiStatus=TEXT("無法產生預覽，未送出審查。")+Report;
-        AiLines.Add(FAiLine{false,AiStatus,{}});
-        ++AiRevision; SaveChat(); return;
-    }
-    AiLines.Add(FAiLine{false,FString::Printf(TEXT("已渲染 %d 個視角，正在審查。試擺結果：%s"),Shots.Num(),*Report),{}});
-    ++AiRevision; SaveChat();
-    Pictures.Append(Shots);
-    Plan->RemoveField(TEXT("_scene"));
-    RequestDesign(Prompt.Right(6000)+TEXT("\nPreview execution report (temporary only): ")+Report,
-        Doc::ToString(Plan),Pictures,[this,Stamp](int32 Code,FString Data){AcceptDesign(Stamp,Code,Data,true);},Shots.Num());
-}
-
 namespace RoomReview
 {
+bool AgentSmoke(AB09Walker&,const Json&);
 bool NordicSmoke(AB09Walker& Walker)
 {
     auto& W=*Walker.World;
@@ -806,6 +712,9 @@ bool NordicSmoke(AB09Walker& Walker)
             Doc::Number(Curtain,TEXT("Height"))>3.2 && FMath::Abs(Doc::Number(Lamp,TEXT("Y"))-2.45)<.01;
     }
     if (Count) { Good=D.Undo() && Good; W.Sync(); }
+#if WITH_DEV_AUTOMATION_TESTS
+    if (Good && FParse::Param(FCommandLine::Get(),TEXT("HomeformAgentSmoke"))) Good=AgentSmoke(Walker,Plan);
+#endif
     return Good && D.Items().Num()==Before;
 }
 

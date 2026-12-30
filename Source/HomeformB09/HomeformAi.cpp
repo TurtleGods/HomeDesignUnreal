@@ -187,6 +187,7 @@ TArray<FString> ReadNames(const TSharedPtr<FJsonObject>& Obj)
 
 void AB09Walker::ResetChats()
 {
+    if (bAgentRunning) StopDesignAgent();
     bAiMenu = bAiUnread = false;
     AiOwner.Reset(); AiFolder.Reset(); AiChat.Reset(); AiTitle.Reset(); AiQuota.Reset();
     AiLines.Reset(); AiRoom.Reset(); AiThreads.Reset(); AiAttachments.Reset(); AiDraft.Reset();
@@ -338,7 +339,7 @@ void AB09Walker::OpenAi()
     });
 }
 
-void AB09Walker::AskAi(const FString& Prompt, bool bAutoReview)
+void AB09Walker::AskAi(const FString& Prompt)
 {
     FString Text = Prompt.TrimStartAndEnd();
     if (Text.IsEmpty() && !AiAttachments.IsEmpty()) Text = TEXT("請依照參考圖片規劃房間。");
@@ -372,19 +373,14 @@ void AB09Walker::AskAi(const FString& Prompt, bool bAutoReview)
     if (const auto Previous = ReadJson(AiRoom); Previous && !IsFurnish(AiRoom)) Request->SetObjectField(TEXT("previous"), Previous);
     if (!Images.IsEmpty()) Request->SetArrayField(TEXT("images"), Images);
     const FString SceneStamp = AiLocal() ? AiSceneStamp() : FString();
-    const TFunction<void(int32, FString)> Done = [this, SceneStamp, bAutoReview](int32 Code, FString Data)
-    {
-        AcceptDesign(SceneStamp,Code,Data,false);
-        // Review at most once per explicit request. Never recurse on the revision.
-        if (bAutoReview && Code==200 && SceneStamp==AiSceneStamp() && CanReviewRoom()) ReviewRoom();
-    };
+    const auto Done = [this, SceneStamp](int32 Code,FString Data){AcceptDesign(SceneStamp,Code,Data,false);};
     // Asked directly, the assistant works on the design that is open. The server still only draws a new plain room.
     if (AiLocal())
     {
         auto PendingPlan = ReadJson(AiRoom);
         if (!PendingPlan || D::String(PendingPlan,TEXT("_scene")) != SceneStamp) PendingPlan.Reset();
         else PendingPlan->RemoveField(TEXT("_scene"));
-        RequestDesign(Text, PendingPlan ? D::ToString(PendingPlan) : FString(), Pictures, Done);
+        StartDesignAgent(Text, PendingPlan ? D::ToString(PendingPlan) : FString(), Pictures);
     }
     else AiRequest(Images.IsEmpty() ? TEXT("/rooms") : TEXT("/rooms-with-images"), D::ToString(Request), Done);
 }

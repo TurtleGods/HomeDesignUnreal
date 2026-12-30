@@ -91,6 +91,14 @@ def _solve(scene, radius):
 
 
 def run(job):
+    script = Path(__file__).resolve()
+    if 'scene' in job:
+        sys.path.insert(0,str(script.parent))
+        import design_agent
+        if 'inspect' in job:
+            return design_agent.inspect(job)
+        if 'original' in job:
+            return design_agent.audit(job)
     if 'images' in job or 'catalog' in job:
         result = {'measurements':[measure(im) for im in job.get('images', [])]}
         if 'catalog' in job:
@@ -102,6 +110,8 @@ def run(job):
                 result.update(library(job,script.parents[2]/'Saved'))
             except Exception as error:
                 result['libraryError'] = type(error).__name__
+        if 'scene' in job:
+            design_agent.brief(job,result)
         return result
     return solve(job)
 
