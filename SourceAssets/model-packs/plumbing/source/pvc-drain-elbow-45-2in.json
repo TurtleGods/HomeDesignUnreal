@@ -1,0 +1,60 @@
+{
+  "id": "pvc-drain-elbow-45-2in",
+  "name": "灰色 PVC 排水彎頭 45 度 · 2 吋",
+  "file": "models/pvc-drain-elbow-45-2in.glb",
+  "dimensions_m": [
+    0.103,
+    0.068,
+    0.0903
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "ceiling_offset_m": 0.166,
+    "ports": [
+      {
+        "kind": "socket",
+        "nominal": "2 吋",
+        "socket_depth_m": 0.028,
+        "position_m": [
+          -0.0515,
+          0.034,
+          -0.0112
+        ],
+        "direction": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "socket",
+        "nominal": "2 吋",
+        "socket_depth_m": 0.028,
+        "position_m": [
+          0.0281,
+          0.034,
+          0.0218
+        ],
+        "direction": [
+          0.7071,
+          0,
+          0.7071
+        ]
+      }
+    ]
+  },
+  "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+  "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+  "construction": {
+    "nominal": "2 吋",
+    "pipe_outer_diameter_mm": 60,
+    "pipe_wall_mm": 3,
+    "angle_degrees": 45,
+    "socket_depth_mm": 28,
+    "socket_outer_diameter_mm": 68,
+    "bend_radius_mm": 45
+  },
+  "sha256": "8884bd2589d534087857e800de5094301dee526579289aacf7aae8d8128bc372",
+  "pack_id": "homeform-plumbing"
+}

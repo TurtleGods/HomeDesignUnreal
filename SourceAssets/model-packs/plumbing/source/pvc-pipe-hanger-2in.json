@@ -1,0 +1,28 @@
+{
+  "id": "pvc-pipe-hanger-2in",
+  "name": "鍍鋅吊架 · 2 吋管用",
+  "file": "models/pvc-pipe-hanger-2in.glb",
+  "dimensions_m": [
+    0.04,
+    0.2335,
+    0.067
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "ceiling_offset_m": 0
+  },
+  "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+  "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+  "construction": {
+    "nominal": "2 吋",
+    "pipe_outer_diameter_mm": 60,
+    "pipe_wall_mm": 3,
+    "rod_diameter_mm": 9.5,
+    "band_width_mm": 30,
+    "band_thickness_mm": 3,
+    "pipe_centre_below_ceiling_m": 0.2
+  },
+  "sha256": "163d03b21a185f04d6dd485392f33191b11efbef2bd5539d418268733935483e",
+  "pack_id": "homeform-plumbing"
+}

@@ -1,0 +1,54 @@
+{
+  "id": "pvc-drain-pipe-4in-100",
+  "name": "灰色 PVC 排水管 4 吋 · 100 cm",
+  "file": "models/pvc-drain-pipe-4in-100.glb",
+  "dimensions_m": [
+    1,
+    0.114,
+    0.114
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "ceiling_offset_m": 0.143,
+    "ports": [
+      {
+        "kind": "spigot",
+        "nominal": "4 吋",
+        "position_m": [
+          -0.5,
+          0.057,
+          0
+        ],
+        "direction": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "spigot",
+        "nominal": "4 吋",
+        "position_m": [
+          0.5,
+          0.057,
+          0
+        ],
+        "direction": [
+          1,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "accuracy": "Outer diameters are the nominal standard ones; wall, socket depth, bend radius and hanger are estimated",
+  "reference": "Taiwan grey PVC pipe, nominal sizes after CNS 1298. No manufacturer drawing was available.",
+  "construction": {
+    "nominal": "4 吋",
+    "pipe_outer_diameter_mm": 114,
+    "pipe_wall_mm": 4.5
+  },
+  "sha256": "719c25f7dddccf3885abf22ccf86cb41096934491585f13f0fbef235f32bfc2c",
+  "pack_id": "homeform-plumbing"
+}
