@@ -211,6 +211,12 @@ def describe(items, zone, height):
         shell = all(items[int(s['id'][1:])-1].get('Name', '').startswith('房間') for s in area['solids']
                     if _touches(s['box'], w)) and any(_touches(s['box'], w) for s in area['solids'])
         note += _taken(w, area['fixed'])
+        if w.get('column'):
+            # Seen from the room: what stands against the south face of a column has the column to its north.
+            face = SIDE[dict(N='S', S='N', E='W', W='E')[w['side']]]
+            lines.append(f"{w['id']} {face} face of column {w['column']}, {_run(w)} at {'z' if w['side'] in 'NS' else 'x'} {w['at']:.0f}, "
+                         f"{w['length']:.0f} cm{_taken(w, area['fixed'])}")
+            continue
         lines.append(f"{w['id']} {SIDE[w['side']]} wall, {_run(w)}, {w['length']:.0f} cm{note}{' (edge of the room, no wall is drawn there)' if shell else ''}")
     if area['openings']:
         lines.append('DOORS id, side, where, leads to. Their clearance is kept free for you.')

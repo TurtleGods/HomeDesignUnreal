@@ -306,6 +306,28 @@ class PieceTests(unittest.TestCase):
                                                               options=[], previous=dict(pieces=out['pieces'], at=out['at']))))
         self.assertFalse(other.get('same'), other['report'])
 
+    def test_a_column_in_the_room_offers_its_faces_as_walls(self):
+        scene = json.loads(B9.with_name('B03F07.homeform.json').read_text(encoding='utf-8-sig'))
+        found = 0
+        for plan, zone in [(s, z) for s in (scene, json.loads(B9.read_text(encoding='utf-8-sig')))
+                           for z in zone_design.context(job(s, '設計全屋', catalog=CATALOG))]:
+            for wid, col, axis, at, length in re.findall(r'(W\d+) \w+ face of column (I\d+), [xz] [^ ]+ at ([xz]) (-?\d+), (\d+) cm', zone['text']):
+                if int(length) < 50:
+                    continue
+                small = CATALOG+[model(50, '邊櫃 45', 'cabinet', 45, 30, 80)]
+                out = run(job(plan, catalog=small, compile=dict(floors=zone['floors'], pieces=[piece(1, 50, against=wid)])))
+                self.assertEqual(out['status'], 'ok', out['report'])
+                if out['moved']:
+                    continue        # a face beside a door or in a passage takes nothing, and the solver says so
+                found += 1
+                p = out['at']['N1']
+                # Its back is on the face: 15 cm, half its depth, from it.
+                self.assertAlmostEqual(abs(p[axis]-int(at)), 15, delta=1.5, msg=out['report'])
+        self.assertGreater(found, 0)
+        # The walls of the room keep their numbers: column faces come after them.
+        living = zone_design.context(job(scene, '設計客廳', catalog=CATALOG))[0]['text']
+        self.assertIn('W6 south wall, x 88', living)
+
     def test_a_wall_says_what_already_stands_along_it(self):
         scene = json.loads(B9.read_text(encoding='utf-8-sig'))
         zones = zone_design.context(job(scene, '設計廚房', catalog=self.catalog))

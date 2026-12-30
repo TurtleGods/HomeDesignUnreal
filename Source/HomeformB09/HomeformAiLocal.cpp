@@ -143,7 +143,18 @@ int32 AB09Walker::LocalRoomReply(int32 Http, const FString& Body, FString& Out, 
     if (Http < 200 || Http >= 300 || !Json) { Out = LocalFailure(FString::Printf(TEXT("OpenAI 回覆了錯誤（%d），請稍後再試。"), Http)); return 500; }
     const TSharedPtr<FJsonObject>* Usage = nullptr;
     if (Json->TryGetObjectField(TEXT("usage"), Usage))
-        Cost = (D::Number(*Usage, TEXT("input_tokens")) * LocalInput + D::Number(*Usage, TEXT("output_tokens")) * LocalOutput) / 1e6;
+    {
+        // The stronger tier, when one is set up, has its own price. OpenAI answers with the model it used.
+        double In = LocalInput, Outp = LocalOutput;
+        FString Strong;
+        GConfig->GetString(TEXT("HomeformAi"), TEXT("StrongModel"), Strong, GGameUserSettingsIni);
+        if (!Strong.IsEmpty() && D::String(Json, TEXT("model")).StartsWith(Strong))
+        {
+            GConfig->GetDouble(TEXT("HomeformAi"), TEXT("StrongInputUsd"), In, GGameUserSettingsIni);
+            GConfig->GetDouble(TEXT("HomeformAi"), TEXT("StrongOutputUsd"), Outp, GGameUserSettingsIni);
+        }
+        Cost = (D::Number(*Usage, TEXT("input_tokens")) * In + D::Number(*Usage, TEXT("output_tokens")) * Outp) / 1e6;
+    }
     FString Text, Refusal;
     TSharedPtr<FJsonObject> Tool;
     const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;

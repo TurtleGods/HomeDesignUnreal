@@ -81,7 +81,7 @@ def space(items, floors, movable=()):
         if kind == 'floorzone' or ref in movable or not _overlap(box, near):
             continue
         if kind in STRUCTURE:
-            solids.append(dict(id=ref, box=box, window=kind == 'windowwall'))
+            solids.append(dict(id=ref, box=box, window=kind == 'windowwall', column=kind == 'column'))
         elif kind in DOORS:
             doors.append(dict(id=ref, box=box, sliding=kind == 'slidingdoor'))
         elif kind not in ('beam', 'ceilingpanel') and _stands(item) and _overlap(box, bounds):
@@ -142,6 +142,26 @@ def space(items, floors, movable=()):
     order = {s: n for n, s in enumerate('NESW')}
     walls.sort(key=lambda w: (order[w['side']], w['at'], w['range'][0]))
     openings.sort(key=lambda w: (order[w['side']], w['at'], w['range'][0]))
+    # A column that stands into the room has faces of its own: a cabinet can stand with its back on one.
+    # They are numbered after the walls of the room, so those keep their ids.
+    faces = []
+    for s in solids:
+        if not s['column']:
+            continue
+        for r in rects:
+            c = [max(s['box'][0], r[0]), max(s['box'][1], r[1]), min(s['box'][2], r[2]), min(s['box'][3], r[3])]
+            if c[2]-c[0] < 5 or c[3]-c[1] < 5:
+                continue
+            # side is where the face stands as seen from the furniture: its north wall is the south face of the column.
+            for side, at, lo, hi, probe in (('N', c[3], c[0], c[2], [c[0], c[3]+5, c[2], c[3]+45]), ('S', c[1], c[0], c[2], [c[0], c[1]-45, c[2], c[1]-5]),
+                                            ('W', c[2], c[1], c[3], [c[2]+5, c[1], c[2]+45, c[3]]), ('E', c[0], c[1], c[3], [c[0]-45, c[1], c[0]-5, c[3]])):
+                inside = any(q[0] <= probe[0]+.1 and q[1] <= probe[1]+.1 and q[2] >= probe[2]-.1 and q[3] >= probe[3]-.1 for q in rects)
+                clear = not any(_overlap(o['box'], probe) for o in solids if o is not s)
+                known = any(w['side'] == side and abs(w['at']-at) < 2 and w['range'][0] < hi and w['range'][1] > lo for w in walls+faces)
+                if hi-lo >= 30 and inside and clear and not known:
+                    faces.append(dict(side=side, at=at, edge=at, range=[lo, hi], windowCm=0, column=s['id']))
+    faces.sort(key=lambda w: (order[w['side']], w['at'], w['range'][0]))
+    walls += faces
     for n, w in enumerate(walls, 1):
         w.update(id=f'W{n}', length=round(w['range'][1]-w['range'][0], 1))
     for n, o in enumerate(openings, 1):
