@@ -101,7 +101,8 @@ def space(items, floors, movable=()):
                 if other is not r and _overlap(other, beyond):
                     marks.append((*span(other), 0, None))
             for d in doors:
-                if _overlap(d['box'], beyond):
+                # A door may be drawn just inside the edge of the floor. One that only crosses the edge is on another side.
+                if _overlap(d['box'], strip(a, b, -15, 25)) and span(d['box'])[1]-span(d['box'])[0] >= 30:
                     marks.append((*span(d['box']), 1, d))
             for s in solids:
                 if _overlap(s['box'], strip(a, b, -2, 25)):
@@ -118,22 +119,26 @@ def space(items, floors, movable=()):
                     else:
                         windows.append(dict(item=source['id'], side=side, at=at, range=[lo, hi]))
                 kind = 3 if kind == 2 else kind     # a window is still a wall to stand furniture against
+                # A wall drawn partly on the floor: furniture stands against its face, not the edge of the floor.
+                inset = max((_inside(m[3]['box'], side, at) for m in over if m[2] >= 2), default=0)
                 if runs and runs[-1][2] == kind and (kind != 1 or runs[-1][3] is source):
                     runs[-1][1] = hi
                     runs[-1][4] += glass
+                    runs[-1][5] = max(runs[-1][5], inset)
                 else:
-                    runs.append([lo, hi, kind, source, glass])
-            for lo, hi, kind, source, glass in runs:
+                    runs.append([lo, hi, kind, source, glass, inset])
+            for lo, hi, kind, source, glass, inset in runs:
                 if kind == 0:
                     continue
                 if kind == 1:
-                    inward = strip(lo, hi, 0, -DOOR_CLEAR)
+                    face = _inside(source['box'], side, at)
+                    inward = strip(lo, hi, -face, -face-DOOR_CLEAR)
                     openings.append(dict(item=source['id'], side=side, at=at, range=[lo, hi], sliding=source['sliding'], clear=inward))
                 elif kind == 4:
                     if hi-lo >= LANE:
                         gaps.append(dict(side=side, at=at, range=[lo, hi]))
                 elif hi-lo >= 30:
-                    walls.append(dict(side=side, at=at, range=[lo, hi], windowCm=round(glass)))
+                    walls.append(dict(side=side, at=at-out*inset, edge=at, range=[lo, hi], windowCm=round(glass)))
     order = {s: n for n, s in enumerate('NESW')}
     walls.sort(key=lambda w: (order[w['side']], w['at'], w['range'][0]))
     openings.sort(key=lambda w: (order[w['side']], w['at'], w['range'][0]))
@@ -148,6 +153,12 @@ def space(items, floors, movable=()):
         g['id'] = f'G{n}'
     return dict(floors=rects, bounds=bounds, holes=_holes(bounds, rects), solids=solids, fixed=fixed,
                 walls=walls, openings=openings, open=gaps, windows=windows)
+
+
+def _inside(box, side, at):
+    """How far a wall's body reaches onto the floor from the floor's edge, in cm. Thick intrusions are furniture, not wall."""
+    deep = {'N': box[3]-at, 'S': at-box[1], 'W': box[2]-at, 'E': at-box[0]}[side]
+    return deep if 0 < deep <= 40 else 0
 
 
 def _stands(item):

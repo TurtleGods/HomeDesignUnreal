@@ -284,6 +284,8 @@ void AB09Walker::ToggleAi()
 void AB09Walker::OpenAi()
 {
     const bool bLocal = AiLocal();
+    static bool bOptionsRead = false;
+    if (!bOptionsRead && !bDesignSmoke) { bOptionsRead = true; LoadAgentOptions(); }
     if (!bLocal && IsOffline()) { AccountAction(); return; }
     if (!bLocal && (!Auth || !Auth->CanSync())) { Notice = TEXT("登入後才能使用 AI 設計助理。"); return; }
     // Conversations held without an account are kept apart from every account's.
@@ -342,6 +344,8 @@ void AB09Walker::OpenAi()
 void AB09Walker::AskAi(const FString& Prompt)
 {
     FString Text = Prompt.TrimStartAndEnd();
+    // A design that waits for the user takes what is typed as a note on the brief, then goes on.
+    if (bAgentRunning && !AiPause.IsEmpty()) { AiDraft.Reset(); ContinueDesignAgent(Text.Left(600)); return; }
     if (Text.IsEmpty() && !AiAttachments.IsEmpty()) Text = TEXT("請依照參考圖片規劃房間。");
     if (AiChat.IsEmpty() || bAiBusy || Text.IsEmpty() || (!AiLocal() && (!Auth || !Auth->CanSync()))) return;
     if (Text.Len() > 2000) { AiStatus = TEXT("描述請在 2000 字以內。"); return; }

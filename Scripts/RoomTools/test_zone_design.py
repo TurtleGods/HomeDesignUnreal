@@ -193,6 +193,24 @@ class PieceTests(unittest.TestCase):
         self.assertNotIn('bed', listing)                       # not a living room piece and not asked for
         self.assertIn('curtain 窗簾', listing)
 
+    def test_a_wall_says_what_already_stands_along_it(self):
+        scene = json.loads(B9.read_text(encoding='utf-8-sig'))
+        zones = zone_design.context(job(scene, '設計廚房', catalog=self.catalog))
+        text = zones[0]['text']
+        self.assertEqual(zones[0]['key'], 'kitchen')
+        self.assertRegex(text, r'east wall, z 19\.\.274, 255 cm, I\d+ stands at z 19\.\.274, longest free stretch 0 cm')
+        self.assertRegex(text, r'south wall, [^\n]*longest free stretch 1[67]\d cm')
+
+    def test_an_unusual_piece_is_offered_only_when_there_is_one_zone(self):
+        pieces = [dict(piece='bed', label='床', asked=True, refs=['M9']), dict(piece='sofa', label='沙發', asked=False, refs=['M1'])]
+        one = zone_design.context(job(self.scene, '客廳放一張床', catalog=self.catalog, pieces=pieces))
+        self.assertIn('bed 床, asked for', one[0]['text'])
+        scene = json.loads(B9.read_text(encoding='utf-8-sig'))
+        many = zone_design.context(job(scene, '客廳、餐廳、玄關和廚房都要設計，還要一張床', catalog=self.catalog, pieces=pieces))
+        self.assertEqual(len(many), 4)
+        self.assertFalse(any('bed' in z['text'] for z in many))
+        self.assertIn('sofa 沙發', many[0]['text'])
+
     def test_a_sofa_too_wide_for_its_wall_is_replaced_by_a_smaller_one(self):
         # Two 200 cm sofas on a 380 cm wall.
         ask = dict(floors=['I1'], pieces=[piece(1, 1, against='W3'), piece(2, 1, against='W3')])
@@ -200,9 +218,46 @@ class PieceTests(unittest.TestCase):
         self.assertEqual((out['status'], out['swapped']), ('ok', 1))
         self.assertEqual(out['actions'][0]['source'], 'M12')
         self.assertIn('N1: M1 布沙發 200 did not fit, replaced by the smaller M12 布沙發 160', out['report'])
-        # Without a smaller model of the same kind it stays blocked.
+        # Without a smaller model of the same kind the second sofa is left out, and the answer says so.
         out = run(job(self.scene, compile=ask))
-        self.assertEqual((out['status'], out['swapped']), ('blocked', 0))
+        self.assertEqual((out['status'], out['swapped'], out['left'], len(out['actions'])), ('ok', 0, 1, 1))
+        self.assertIn('N2: M1 布沙發 200 left out', out['report'])
+
+    def test_a_piece_that_fits_no_place_on_its_wall_is_told_where_it_fits(self):
+        # The only piece cannot be left out: the answer names the walls that take it.
+        out = run(job(self.scene, catalog=[self.catalog[-1]], compile=dict(floors=['I1'], pieces=[piece(1, 13, against='W3')])))
+        self.assertEqual(out['status'], 'blocked')
+        self.assertIn('N1 alone fits against: no wall, use a smaller model', out['report'])
+
+    def test_furniture_stands_against_the_face_of_a_wall_drawn_on_the_floor(self):
+        scene = json.loads(B9.read_text(encoding='utf-8-sig'))
+        kitchen = next(z for z in zone_design.context(job(scene, '設計廚房', catalog=self.catalog)) if z['key'] == 'kitchen')
+        west = next(w for w in zone_design.placement.space(zone_design.scene_items(scene), kitchen['floors'])['walls'] if w['side'] == 'W')
+        self.assertEqual((west['edge'], west['at']), (265, 277))
+        ask = dict(floors=kitchen['floors'], pieces=[piece(1, 30, against=west['id'])])
+        out = run(job(scene, catalog=CATALOG+[model(30, '邊櫃 60', 'cabinet', 60, 40, 80)], compile=ask))
+        self.assertEqual(out['status'], 'ok')
+        self.assertIn('occupies x 277..317', out['report'])
+
+
+class KitchenTests(unittest.TestCase):
+    def test_counter_keeps_an_aisle_and_the_hood_hangs_over_the_cooktop(self):
+        catalog = CATALOG+[model(20, '廚房下櫃（含水槽）', 'cabinet', 225, 60, 90), model(21, '雙門冰箱', 'object', 91, 72, 178),
+                           model(22, '三口瓦斯爐', 'cooktop', 86, 45, 4, rests_on_surfaces=True, default_elevation_m=.86),
+                           model(23, '抽油煙機', 'object', 92, 42, 75, default_elevation_m=1.42), model(24, '中島櫃', 'cabinet', 128, 68, 92)]
+        self.assertEqual([zone_design.function(m) for m in catalog[-5:]], ['counter', 'fridge', 'cooktop', 'hood', 'counter'])
+        self.assertEqual(zone_design.role(catalog[-5])['clear'], dict(front=90))
+        scene = dict(Items=flat(), Room=dict(UseDefaultShell=False, Width=10, Depth=10))
+        out = run(job(scene, catalog=catalog, compile=dict(floors=['I1'], pieces=[
+            piece(1, 20, against='W1'), piece(2, 22, on='N1'), piece(3, 23, against='W1', on='N2'), piece(4, 21, against='W3'),
+            piece(5, 24, facing='N1', near=[dict(to='N1', cm=100)])])))
+        self.assertEqual(out['status'], 'ok', out['report'])
+        at = {a['target']: fields(a) for a in out['actions']}
+        self.assertEqual(at['N2']['Support'], 'N1')
+        self.assertEqual(at['N3']['X'], at['N1']['X'])                       # over the cooktop, which sits at the middle of the counter
+        counter, island = (placement.rect(dict(X=float(at[n]['X'])/100, Z=float(at[n]['Z'])/100, Width=w/100, Depth=d/100,
+                                               Rotation=0)) for n, w, d in (('N1', 225, 60), ('N5', 128, 68)))
+        self.assertGreaterEqual(island[1]-counter[3], 90)                     # the aisle in front of the counter
 
 
 class ShippedLayoutTests(unittest.TestCase):

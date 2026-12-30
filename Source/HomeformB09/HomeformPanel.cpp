@@ -455,7 +455,7 @@ void SHomeformPanel::Filter(const FText& Text)
 void SHomeformPanel::SendAi()
 {
     auto* Walker = Owner.Get();
-    if (!Walker || !AiInput || Walker->bAiBusy) return;
+    if (!Walker || !AiInput || (Walker->bAiBusy && Walker->AiPause.IsEmpty())) return;
     Walker->AskAi(AiInput->GetText().ToString());
     if (Walker->AiDraft.IsEmpty()) AiInput->SetText(FText::GetEmpty());
 }

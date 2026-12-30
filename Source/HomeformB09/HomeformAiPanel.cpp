@@ -313,7 +313,13 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
         + SVerticalBox::Slot().AutoHeight()
         [
             SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->bAgentRunning?EVisibility::Visible:EVisibility::Collapsed;})
-            [Button([](AB09Walker&){return FString(TEXT("停止設計"));},[](AB09Walker& W){W.StopDesignAgent();})]
+            [SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1)
+            [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->AiPause.IsEmpty()?EVisibility::Visible:EVisibility::Collapsed;})
+                [Button(TEXT("繼續設計"),[](AB09Walker& W){W.ContinueDesignAgent({});})]]
+            + SHorizontalBox::Slot().FillWidth(1)
+            [Button([](AB09Walker& W){return FString(W.AiPause.IsEmpty()?TEXT("停止設計"):TEXT("停止，保留已完成的部分"));},[](AB09Walker& W){W.StopDesignAgent();})]
+            ]
         ]
         + SVerticalBox::Slot().AutoHeight().Padding(0,4)
         [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelAccent).AutoWrapText(true)
@@ -334,7 +340,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                     [
                         SAssignNew(AiInput,SMultiLineEditableTextBox).Font(PanelFont(11)).AutoWrapText(true)
                         .HintText(FText::FromString(TEXT("描述設計想法，或拖曳、貼上圖片…")))
-                        .IsReadOnly_Lambda([this](){return !Owner.IsValid() || Owner->bAiBusy;})
+                        .IsReadOnly_Lambda([this](){return !Owner.IsValid() || (Owner->bAiBusy && Owner->AiPause.IsEmpty());})
                         .OnTextChanged_Lambda([this](const FText& Value){
                             if (Owner.IsValid() && AiSelected==Owner->AiChat)
                             {
@@ -346,7 +352,29 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,5,0,0)
                 [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->AiLocal()?EVisibility::Visible:EVisibility::Collapsed;})
-                    [Note(TEXT("送出後會自動試擺及修正，最多 6 次 OpenAI 請求，包含材質、案例縮圖與室內預覽，按用量計費。確認套用前不改原稿。"))]]
+                    [SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,4)
+                    [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->bAiBusy?EVisibility::Visible:EVisibility::Collapsed;})
+                    [SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().FillWidth(1).Padding(0,0,2,0)
+                    [Button([](AB09Walker& W){return FString::Printf(TEXT("預算 US$%.2f"),W.AiBudgetUsd);},[](AB09Walker& W){
+                        // One design never spends more than this. Each press moves to the next step.
+                        const double Steps[]={.05,.10,.20,.50};
+                        int32 Next=0;
+                        for (int32 I=0;I<4;++I) if (W.AiBudgetUsd>=Steps[I]-.001) Next=(I+1)%4;
+                        W.AiBudgetUsd=Steps[Next];
+                        W.SaveAgentOptions();
+                    })]
+                    + SHorizontalBox::Slot().FillWidth(1).Padding(2,0)
+                    [Button([](AB09Walker& W){return FString(W.bAiConfirmBrief?TEXT("✓ 先確認摘要"):TEXT("先確認摘要"));},[](AB09Walker& W){
+                        W.bAiConfirmBrief=!W.bAiConfirmBrief; W.SaveAgentOptions(); })]
+                    + SHorizontalBox::Slot().FillWidth(1).Padding(2,0,0,0)
+                    [Button([](AB09Walker& W){return FString(W.bAiConfirmZones?TEXT("✓ 逐區確認"):TEXT("逐區確認"));},[](AB09Walker& W){
+                        W.bAiConfirmZones=!W.bAiConfirmZones; W.SaveAgentOptions(); })]
+                    ]]
+                    + SVerticalBox::Slot().AutoHeight()
+                    [Note(TEXT("送出後會先整理設計摘要，再逐區試擺、渲染與修正，每區最多 4 次 OpenAI 請求，總花費不超過上方預算，按用量計費。確認套用前不改原稿。"))]
+                    ]]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,0)
                 [
                     SNew(SHorizontalBox)
@@ -355,7 +383,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                     + SHorizontalBox::Slot().AutoWidth()
                     [
                         SNew(SButton).ContentPadding(FMargin(14,5)).ButtonStyle(&PanelChip()).ButtonColorAndOpacity(Lavender)
-                        .IsEnabled_Lambda([this](){return Owner.IsValid() && !Owner->bAiBusy && (!Owner->AiAttachments.IsEmpty() || !Owner->AiDraft.TrimStartAndEnd().IsEmpty());})
+                        .IsEnabled_Lambda([this](){return Owner.IsValid() && (!Owner->bAiBusy || !Owner->AiPause.IsEmpty()) && (!Owner->AiAttachments.IsEmpty() || !Owner->AiDraft.TrimStartAndEnd().IsEmpty());})
                         .OnClicked_Lambda([this](){SendAi();return FReply::Handled();})
                         [SNew(STextBlock).Font(PanelFont(11)).ColorAndOpacity(FLinearColor::Black).Text(FText::FromString(TEXT("送出 ↑")))]
                     ]

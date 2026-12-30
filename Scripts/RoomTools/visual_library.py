@@ -99,7 +99,12 @@ PIECES = {
     'cabinet': ('收納櫃', 'storage cabinet', ('收納', '鞋櫃', '櫃子', '衣櫃')),
     'shelf': ('層架', 'bookshelf', ('層架', '書櫃', '書架')),
     'bed': ('床', 'bed', ('床',)),
-    'appliance': ('家電', 'kitchen appliance', ('冰箱', '家電')),
+    'counter': ('廚房下櫃', 'kitchen base cabinet with worktop', ('流理台', '下櫃', '檯面', '中島', '廚具')),
+    'fridge': ('冰箱', 'refrigerator', ('冰箱',)),
+    'cooktop': ('爐具', 'cooktop', ('瓦斯爐', '爐具', '爐台')),
+    'hood': ('抽油煙機', 'range hood', ('抽油煙機',)),
+    'wall_cabinet': ('吊櫃', 'kitchen wall cabinet', ('吊櫃',)),
+    'appliance': ('小家電', 'small kitchen appliance', ('微波爐', '烤箱', '家電')),
     'decor': ('擺飾', 'home decoration', ('擺飾', '抱枕', '掛畫')),
 }
 # The pieces a room usually has, most important first.
@@ -107,7 +112,7 @@ ZONE_PIECES = {
     'living room': ['sofa', 'tvstand', 'tv', 'coffee_table', 'rug', 'curtain', 'pendant', 'armchair', 'floor_lamp', 'plant', 'decor'],
     'dining room': ['dining_table', 'dining_chair', 'pendant', 'bench', 'cabinet'],
     'entryway': ['cabinet', 'bench', 'rug', 'pendant'],
-    'kitchen': ['cabinet', 'appliance', 'shelf'],
+    'kitchen': ['counter', 'fridge', 'cooktop', 'hood', 'wall_cabinet', 'cabinet', 'appliance'],
     'bedroom': ['bed', 'side_table', 'cabinet', 'curtain', 'table_lamp', 'rug'],
 }
 _notes = None
@@ -132,6 +137,12 @@ def function(item):
     k, name = kind(item), item['name'].lower()
     w, d, h = item['size']
     props = item.get('props') or {}
+    if props.get('variant_of'):
+        return 'other'                       # the same model with its door open or its blind raised
+    for key, words in (('hood', ('抽油煙機',)), ('cooktop', ('瓦斯爐', '電磁爐', 'ih 爐')), ('fridge', ('冰箱',)), ('wall_cabinet', ('吊櫃',)),
+                       ('counter', ('下櫃', '中島', '流理台'))):
+        if any(t in name for t in words):
+            return key
     if any(t in name for t in ('長凳', '板凳', '長椅', 'bench')):
         return 'bench'
     if k == 'sofa':

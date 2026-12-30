@@ -26,5 +26,9 @@
   "homeform-lounge/rabbit-plywood-chair-245": {
     "function": "other",
     "why": "a child-size chair"
+  },
+  "homeform-b03/b03-sideboard-wall": {
+    "function": "cabinet",
+    "why": "a floor-standing sideboard whose name mentions its wall cabinet"
   }
 }
