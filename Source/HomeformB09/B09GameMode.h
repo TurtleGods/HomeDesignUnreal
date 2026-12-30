@@ -267,7 +267,7 @@ public:
     int32 DesignSerial = 0;
     bool bAgentRunning = false;
     // What one design may spend, and where it stops to ask. Kept between sessions.
-    double AiBudgetUsd = .10;
+    double AiBudgetUsd = .50;
     bool bAiConfirmBrief = false, bAiConfirmZones = false;
     // Set while a running design waits for the user: "brief" or "zone".
     FString AiPause;

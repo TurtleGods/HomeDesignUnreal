@@ -146,13 +146,15 @@ int32 AB09Walker::LocalRoomReply(int32 Http, const FString& Body, FString& Out, 
     {
         // The stronger tier, when one is set up, has its own price. OpenAI answers with the model it used.
         double In = LocalInput, Outp = LocalOutput;
-        FString Strong;
-        GConfig->GetString(TEXT("HomeformAi"), TEXT("StrongModel"), Strong, GGameUserSettingsIni);
-        if (!Strong.IsEmpty() && D::String(Json, TEXT("model")).StartsWith(Strong))
+        FString Strong = TEXT("gpt-6.3-astra"), Named;
+        double StrongIn = 8, StrongOut = 40;
+        if (GConfig->GetString(TEXT("HomeformAi"), TEXT("StrongModel"), Named, GGameUserSettingsIni))
         {
-            GConfig->GetDouble(TEXT("HomeformAi"), TEXT("StrongInputUsd"), In, GGameUserSettingsIni);
-            GConfig->GetDouble(TEXT("HomeformAi"), TEXT("StrongOutputUsd"), Outp, GGameUserSettingsIni);
+            Strong = Named;
+            GConfig->GetDouble(TEXT("HomeformAi"), TEXT("StrongInputUsd"), StrongIn, GGameUserSettingsIni);
+            GConfig->GetDouble(TEXT("HomeformAi"), TEXT("StrongOutputUsd"), StrongOut, GGameUserSettingsIni);
         }
+        if (!Strong.IsEmpty() && D::String(Json, TEXT("model")).StartsWith(Strong)) { In = StrongIn; Outp = StrongOut; }
         Cost = (D::Number(*Usage, TEXT("input_tokens")) * In + D::Number(*Usage, TEXT("output_tokens")) * Outp) / 1e6;
     }
     FString Text, Refusal;

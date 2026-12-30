@@ -409,7 +409,10 @@ def _fits(area, spec):
 def compile_zone(job):
     """Relations for one zone in, an action list and a report out. Other arrangements of the same pieces are solved as well
     and the one that holds best is kept, so that comparing them costs no further request."""
+    global _UNTIL
     ask, started = job['compile'], time.time()
+    # Someone is waiting for the render. Past this, no further rescue is tried and the zone is reported as it stands.
+    _UNTIL = started+LIMIT
     first = _compile(job)
     first['pieces'] = ask['pieces']
     last = ask.get('previous') or {}
@@ -440,6 +443,14 @@ def compile_zone(job):
         n+': '+('not solvable' if o['status'] != 'ok' else '%d placed, compromise %.0f' % (o['placed'], _cost(o))) for n, o in tried)
     line += f'. Kept: {name}. The pieces below are that arrangement: revise from it.'
     return dict(best, report=line+'\n'+best['report'], strategy=name, strategies=len(tried))
+
+
+LIMIT = 90
+_UNTIL = float('inf')
+
+
+def _late():
+    return time.time() > _UNTIL
 
 
 def _cost(out):
@@ -605,7 +616,7 @@ def _compile(job, swaps=(), left=(), moved=(), quick=False):
         again = placement.place(area, loose)
         if again['status'] == 'ok':
             result, relaxed = again, True
-    if result['status'] == 'blocked' and len(swaps) < 3 and not quick:
+    if result['status'] == 'blocked' and len(swaps) < 3 and not quick and not _late():
         # The relations hold for a smaller model of the same kind: use it and say so.
         swap = _smaller(result.get('conflicts', []), meta, catalog, {s[0] for s in swaps})
         if swap:
@@ -617,7 +628,7 @@ def _compile(job, swaps=(), left=(), moved=(), quick=False):
     stuck = [s for s in specs if s.get('against', '')[:1] == 'W' and f"{s['piece']}.against" in result.get('conflicts', [])][:3] \
         if result['status'] == 'blocked' else []
     fits = {s['piece']: _fits(area, s) for s in stuck}
-    if stuck and not swaps and not left and not moved and not quick:
+    if stuck and not swaps and not left and not moved and not quick and not _late():
         # Another strategy before giving a piece up: the wall it was given cannot take it, another one can.
         for s in stuck:
             for wall in [w for w in fits[s['piece']] if s['against'] not in fits[s['piece']]][:2]:
@@ -625,7 +636,7 @@ def _compile(job, swaps=(), left=(), moved=(), quick=False):
                 out = _compile(dict(job, compile=dict(ask, pieces=pieces)), (), (), ((s['piece'], s['against'], wall),))
                 if out['status'] == 'ok':
                     return out
-    if result['status'] == 'blocked' and not swaps and len(left) < 2 and not quick:
+    if result['status'] == 'blocked' and not swaps and len(left) < 2 and not quick and not _late():
         # Better most of the zone than none of it: leave out the piece the conflict names, the least important first.
         named = {c.split('.')[0] for c in result.get('conflicts', [])}
         order = [s['piece'] for s in specs]
@@ -712,6 +723,8 @@ def _compile(job, swaps=(), left=(), moved=(), quick=False):
         report.append('These relations cannot all hold in this zone: '+', '.join(result.get('conflicts', [])) +
                       '. Use smaller models, another wall, or fewer pieces.')
         report += hints
+        if _late():
+            report.append(f'The solver stopped after {LIMIT} seconds without trying every rescue. Ask for less: fewer pieces, smaller models, fewer near relations.')
     if result['status'] == 'timeout':
         report.append('No arrangement was found in time. Simplify: fewer pieces or fewer near relations.')
     report += lines

@@ -1,5 +1,6 @@
 """Zone design checks on invented rooms and an invented catalogue. No API, no Unreal."""
 import json
+import time
 import re
 import unittest
 from pathlib import Path
@@ -327,6 +328,21 @@ class PieceTests(unittest.TestCase):
         # The walls of the room keep their numbers: column faces come after them.
         living = zone_design.context(job(scene, '設計客廳', catalog=CATALOG))[0]['text']
         self.assertIn('W6 south wall, x 88', living)
+
+    def test_the_solver_gives_up_its_rescues_when_time_is_up(self):
+        scene = json.loads(B9.read_text(encoding='utf-8-sig'))
+        zone = zone_design.context(job(scene, '設計客廳', catalog=CATALOG))[0]
+        # Three sofas facing each other in one room need rescuing. With no time for it the answer is a plain no, at once.
+        ask = dict(floors=zone['floors'], pieces=[piece(1, 1, against='W1'), piece(2, 1, against='W1'), piece(3, 1, against='W1')])
+        limit, zone_design.LIMIT = zone_design.LIMIT, 0
+        try:
+            began = time.time()
+            out = run(job(scene, catalog=CATALOG, compile=ask))
+        finally:
+            zone_design.LIMIT = limit
+        self.assertEqual(out['status'], 'blocked', out['report'])
+        self.assertIn('The solver stopped after', out['report'])
+        self.assertLess(time.time()-began, 60)
 
     def test_a_wall_says_what_already_stands_along_it(self):
         scene = json.loads(B9.read_text(encoding='utf-8-sig'))

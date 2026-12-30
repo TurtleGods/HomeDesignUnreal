@@ -359,7 +359,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                     + SHorizontalBox::Slot().FillWidth(1).Padding(0,0,2,0)
                     [Button([](AB09Walker& W){return FString::Printf(TEXT("預算 US$%.2f"),W.AiBudgetUsd);},[](AB09Walker& W){
                         // One design never spends more than this. Each press moves to the next step.
-                        const double Steps[]={.05,.10,.20,.50};
+                        const double Steps[]={.10,.25,.50,1.};
                         int32 Next=0;
                         for (int32 I=0;I<4;++I) if (W.AiBudgetUsd>=Steps[I]-.001) Next=(I+1)%4;
                         W.AiBudgetUsd=Steps[Next];
@@ -373,7 +373,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                         W.bAiConfirmZones=!W.bAiConfirmZones; W.SaveAgentOptions(); })]
                     ]]
                     + SVerticalBox::Slot().AutoHeight()
-                    [Note(TEXT("送出後會先整理設計摘要，再逐區試擺、渲染與修正，每區最多 4 次 OpenAI 請求，總花費不超過上方預算，按用量計費。確認套用前不改原稿。"))]
+                    [Note(TEXT("送出後會先整理設計摘要，再逐區試擺、渲染與修正，每區最多 4 次 OpenAI 請求，總花費不超過上方預算，按用量計費。每區看過渲染圖後的修改交給較強的模型，一區約 US$0.10；預算不夠時改由一般模型修改。確認套用前不改原稿。"))]
                     ]]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,0)
                 [
