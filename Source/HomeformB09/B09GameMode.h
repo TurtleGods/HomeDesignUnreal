@@ -263,8 +263,13 @@ public:
     void ToggleAi();
     int32 AiRevision = 0;
     void OpenAi();
-    void AskAi(const FString& Prompt);
+    void AskAi(const FString& Prompt, bool bAutoReview=false);
     void BuildAiRoom();
+    bool CanReviewRoom() const;
+    void ReviewRoom();
+    TArray<FString> RenderProposal(const TSharedPtr<FJsonObject>& Plan, FString& Report);
+    void RequestDesign(FString Text, FString Previous, TArray<FString> Pictures, TFunction<void(int32,FString)> Done, int32 Views = 0);
+    void AcceptDesign(const FString& Stamp, int32 Code, FString Data, bool bReview);
     // The other half of the assistant's window builds furniture from photos and sizes.
     FHomeformMaker Maker;
     bool bAiMake = false;

@@ -1,6 +1,7 @@
 // Automated check of the design flow: run with -HomeformDesignSmoke.
 // Optional -HomeformPackZip=<file> also installs a pack from a ZIP archive.
 #include "B09GameMode.h"
+namespace RoomReview { bool Smoke(AB09Walker& Walker); }
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Components/DirectionalLightComponent.h"
@@ -943,6 +944,8 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         {
             auto& Doc=World->Document;
             const FString State=Doc.Serialize();
+            if (FParse::Param(FCommandLine::Get(),TEXT("HomeformReviewSmoke")))
+                Check(RoomReview::Smoke(*this) && State==Doc.Serialize(),TEXT("solver, preview, image measurements and original document"));
             Check(World->HasShell() && !World->Surfaces.IsEmpty(),TEXT("test shell and materials"));
             const FString Spec=FString::Printf(TEXT(R"json({"_scene":"%s","actions":[
              {"op":"edit","target":"room","source":"","changes":[{"field":"Room.WallSurface.Material","value":"T1"},{"field":"Room.WallSurface.Width","value":"140"},{"field":"Room.WallSurface.RotationDegrees","value":"90"}]},

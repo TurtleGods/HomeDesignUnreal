@@ -266,6 +266,14 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
             SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->AiRoom.IsEmpty()?EVisibility::Visible:EVisibility::Collapsed;})
             [Button([](AB09Walker& W){return FString(AB09Walker::IsFurnish(W.AiRoom)?TEXT("套用到目前的設計稿"):TEXT("使用提案建立新設計稿"));},[](AB09Walker& W){W.BuildAiRoom();})]
         ]
+        + SVerticalBox::Slot().AutoHeight()
+        [
+            SNew(SVerticalBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->CanReviewRoom()?EVisibility::Visible:EVisibility::Collapsed;})
+            + SVerticalBox::Slot().AutoHeight()
+            [Button([](AB09Walker&){return FString(TEXT("渲染預覽並請 AI 修正"));},[](AB09Walker& W){W.ReviewRoom();})]
+            + SVerticalBox::Slot().AutoHeight()
+            [Note(TEXT("會另送參考照和室內預覽至 OpenAI，費用另計。確認套用後才改動原稿。"))]
+        ]
         + SVerticalBox::Slot().AutoHeight().Padding(0,4)
         [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelAccent).AutoWrapText(true)
             .Text_Lambda([this](){return Owner.IsValid()?FText::FromString(Owner->AiStatus):FText::GetEmpty();})]
@@ -290,6 +298,20 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                             }
                         })
                     ]
+                ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0,5,0,0)
+                [
+                    SNew(SVerticalBox).Visibility_Lambda([this](){
+                        const auto* W=Owner.Get();
+                        return W && W->bDesign && !W->bAiBusy && !W->AiAttachments.IsEmpty() && W->AiLocal()?EVisibility::Visible:EVisibility::Collapsed;
+                    })
+                    + SVerticalBox::Slot().AutoHeight()
+                    [Button(TEXT("送出並自動審查一次"),[this](AB09Walker& W){
+                        W.AskAi(AiInput->GetText().ToString(),true);
+                        if (W.AiDraft.IsEmpty()) AiInput->SetText(FText::GetEmpty());
+                    })]
+                    + SVerticalBox::Slot().AutoHeight()
+                    [Note(TEXT("額外送出室內渲染圖與參考照至 OpenAI，審查另計費。"))]
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,0)
                 [

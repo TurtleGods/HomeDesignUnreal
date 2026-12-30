@@ -333,7 +333,7 @@ void AB09Walker::OpenAi()
     });
 }
 
-void AB09Walker::AskAi(const FString& Prompt)
+void AB09Walker::AskAi(const FString& Prompt, bool bAutoReview)
 {
     FString Text = Prompt.TrimStartAndEnd();
     if (Text.IsEmpty() && !AiAttachments.IsEmpty()) Text = TEXT("請依照參考圖片規劃房間。");
@@ -367,56 +367,11 @@ void AB09Walker::AskAi(const FString& Prompt)
     if (const auto Previous = ReadJson(AiRoom); Previous && !IsFurnish(AiRoom)) Request->SetObjectField(TEXT("previous"), Previous);
     if (!Images.IsEmpty()) Request->SetArrayField(TEXT("images"), Images);
     const FString SceneStamp = AiLocal() ? AiSceneStamp() : FString();
-    const TFunction<void(int32, FString)> Done = [this, SceneStamp](int32 Code, FString Data)
+    const TFunction<void(int32, FString)> Done = [this, SceneStamp, bAutoReview](int32 Code, FString Data)
     {
-        const auto Json = ReadJson(Data);
-        const FString Reason = D::String(Json, TEXT("code"));
-#if !UE_BUILD_SHIPPING // Dollar amounts are for development; customers do not see them.
-        const TSharedPtr<FJsonObject>* Usage = nullptr;
-        if (Json && Json->TryGetObjectField(TEXT("usage"), Usage) && D::Boolean(*Usage, TEXT("local")))
-            AiQuota = FString::Printf(TEXT("本機直連｜輸入 %.0f、輸出 %.0f tokens｜估計 %s，累計 US$%.4f"), D::Number(*Usage,TEXT("inputTokens")), D::Number(*Usage,TEXT("outputTokens")), *Dollars(*Usage, TEXT("costUsd")), AiLocalSpent);
-        else if (Json && Json->TryGetObjectField(TEXT("usage"), Usage))
-            AiQuota = FString::Printf(TEXT("這次 %s，本月剩餘 %s"), *Dollars(*Usage, TEXT("costUsd")), *Dollars(*Usage, TEXT("remainingUsd")));
-#endif
-        const TSharedPtr<FJsonObject>* Room = nullptr;
-        FAiRoom Plan;
-        FString Answer;
-        // A plan for the open design is told apart by its shape; it is carried out here, not in a new project.
-        if (Code == 200 && Json && Json->TryGetObjectField(TEXT("room"), Room) && IsFurnish(D::ToString(*Room)))
-        {
-            const bool Actions = (*Room)->HasTypedField<EJson::Array>(TEXT("actions"));
-            if (Actions) (*Room)->SetStringField(TEXT("_scene"),SceneStamp);
-            const auto& Wanted = (*Room)->GetArrayField(Actions ? TEXT("actions") : TEXT("items"));
-            const FString Colours = D::String(*Room, TEXT("wallColour")) + D::String(*Room, TEXT("floorColour")) + D::String(*Room, TEXT("ceilingColour"));
-            if (Actions && (SceneStamp.IsEmpty() || SceneStamp != AiSceneStamp())) { Answer = TEXT("等待期間設計稿或素材已變更，請重新規劃。"); AiRoom.Reset(); }
-            else
-            {
-                Answer = DescribeFurnish(D::ToString(*Room));
-                if (Wanted.IsEmpty() && Colours.IsEmpty() && !D::Number(*Room, TEXT("kelvin")) && !D::Number(*Room, TEXT("brightnessPercent"))) AiRoom.Reset();
-                else { AiRoom = D::ToString(*Room); Answer += TEXT("\n\n按「套用到目前的設計稿」，或繼續描述要調整的地方。"); }
-            }
-        }
-        else if (Code == 200 && Json && Json->TryGetObjectField(TEXT("room"), Room) && ReadRoom(D::ToString(*Room), Plan))
-        {
-            if (Plan.Pieces.IsEmpty() && !Plan.Note.IsEmpty()) Answer = Plan.Note;
-            else { AiRoom = D::ToString(*Room); Answer = Describe(Plan) + TEXT("\n按「使用提案建立新設計稿」開啟，或繼續描述要調整的地方。"); }
-        }
-        else Answer = !D::String(Json, TEXT("local")).IsEmpty() ? D::String(Json, TEXT("local")) : Code == 404 ? TEXT("伺服器尚未支援圖片，請更新 AI 服務後重試。")
-            : Code == 0 ? TEXT("沒有收到回覆，請檢查網路後再試。若這次已完成，用量會算在本月額度內。")
-            : Code == 200 ? TEXT("AI 回傳的房間無法建立，請換個說法再試。")
-            : Code == 401 ? TEXT("請重新登入後再試。")
-            : Code == 402 ? TEXT("本月的 AI 額度已用完。")
-            : Code == 403 ? TEXT("此帳號尚未開通 AI 功能，請聯絡管理員。")
-            : Code == 422 ? TEXT("AI 無法處理這個要求：") + D::String(Json, TEXT("message"))
-            : Reason == TEXT("incomplete") ? TEXT("AI 沒有回傳可用的房間，請換個說法再試。")
-            : Reason == TEXT("disabled") ? TEXT("AI 功能尚未啟用。")
-            : Reason == TEXT("budget") ? TEXT("本月的 AI 服務預算已用完，請下個月再試或聯絡管理員。")
-            : FString::Printf(TEXT("AI 服務暫時無法使用（%d），請稍後再試。"), Code);
-        AiLines.Add(FAiLine{false,Answer,{}});
-        bAiUnread = !AiShown();
-        ++AiRevision;
-        AiStatus.Reset();
-        SaveChat();
+        AcceptDesign(SceneStamp,Code,Data,false);
+        // Review at most once per explicit request. Never recurse on the revision.
+        if (bAutoReview && Code==200 && SceneStamp==AiSceneStamp() && CanReviewRoom()) ReviewRoom();
     };
     // Asked directly, the assistant works on the design that is open. The server still only draws a new plain room.
     if (AiLocal())
@@ -424,9 +379,63 @@ void AB09Walker::AskAi(const FString& Prompt)
         auto PendingPlan = ReadJson(AiRoom);
         if (!PendingPlan || D::String(PendingPlan,TEXT("_scene")) != SceneStamp) PendingPlan.Reset();
         else PendingPlan->RemoveField(TEXT("_scene"));
-        AskLocalRoom(FurnishBody(Text, DesignBrief(), PendingPlan ? D::ToString(PendingPlan) : FString(), Pictures), Done);
+        RequestDesign(Text, PendingPlan ? D::ToString(PendingPlan) : FString(), Pictures, Done);
     }
     else AiRequest(Images.IsEmpty() ? TEXT("/rooms") : TEXT("/rooms-with-images"), D::ToString(Request), Done);
+}
+
+void AB09Walker::AcceptDesign(const FString& SceneStamp,int32 Code,FString Data,bool bReview)
+{
+    const auto Json = ReadJson(Data);
+    const FString Reason = D::String(Json, TEXT("code"));
+#if !UE_BUILD_SHIPPING // Dollar amounts are for development; customers do not see them.
+    const TSharedPtr<FJsonObject>* Usage = nullptr;
+    if (Json && Json->TryGetObjectField(TEXT("usage"), Usage) && D::Boolean(*Usage, TEXT("local")))
+        AiQuota = FString::Printf(TEXT("本機直連｜輸入 %.0f、輸出 %.0f tokens｜估計 %s，累計 US$%.4f"), D::Number(*Usage,TEXT("inputTokens")), D::Number(*Usage,TEXT("outputTokens")), *Dollars(*Usage, TEXT("costUsd")), AiLocalSpent);
+    else if (Json && Json->TryGetObjectField(TEXT("usage"), Usage))
+        AiQuota = FString::Printf(TEXT("這次 %s，本月剩餘 %s"), *Dollars(*Usage, TEXT("costUsd")), *Dollars(*Usage, TEXT("remainingUsd")));
+#endif
+    const TSharedPtr<FJsonObject>* Room = nullptr;
+    FAiRoom Plan;
+    FString Answer;
+    // A plan for the open design is told apart by its shape; it is carried out here, not in a new project.
+    if (Code == 200 && Json && Json->TryGetObjectField(TEXT("room"), Room) && IsFurnish(D::ToString(*Room)))
+    {
+        const bool Actions = (*Room)->HasTypedField<EJson::Array>(TEXT("actions"));
+        if (Actions) (*Room)->SetStringField(TEXT("_scene"),SceneStamp);
+        const auto& Wanted = (*Room)->GetArrayField(Actions ? TEXT("actions") : TEXT("items"));
+        const FString Colours = D::String(*Room, TEXT("wallColour")) + D::String(*Room, TEXT("floorColour")) + D::String(*Room, TEXT("ceilingColour"));
+        if (Actions && (SceneStamp.IsEmpty() || SceneStamp != AiSceneStamp())) { Answer = TEXT("等待期間設計稿或素材已變更，請重新規劃。"); AiRoom.Reset(); }
+        else
+        {
+            Answer = DescribeFurnish(D::ToString(*Room));
+            if (Wanted.IsEmpty() && Colours.IsEmpty() && !D::Number(*Room, TEXT("kelvin")) && !D::Number(*Room, TEXT("brightnessPercent"))) AiRoom.Reset();
+            else { AiRoom = D::ToString(*Room); Answer += TEXT("\n\n按「套用到目前的設計稿」，或繼續描述要調整的地方。"); }
+        }
+    }
+    else if (Code == 200 && Json && Json->TryGetObjectField(TEXT("room"), Room) && ReadRoom(D::ToString(*Room), Plan))
+    {
+        if (Plan.Pieces.IsEmpty() && !Plan.Note.IsEmpty()) Answer = Plan.Note;
+        else { AiRoom = D::ToString(*Room); Answer = Describe(Plan) + TEXT("\n按「使用提案建立新設計稿」開啟，或繼續描述要調整的地方。"); }
+    }
+    else if (Code==409) Answer=TEXT("設計稿已變更，請重新規劃。");
+    else Answer = !D::String(Json, TEXT("local")).IsEmpty() ? D::String(Json, TEXT("local")) : Code == 404 ? TEXT("伺服器尚未支援圖片，請更新 AI 服務後重試。")
+        : Code == 0 ? TEXT("沒有收到回覆，請檢查網路後再試。若這次已完成，用量會算在本月額度內。")
+        : Code == 200 ? TEXT("AI 回傳的房間無法建立，請換個說法再試。")
+        : Code == 401 ? TEXT("請重新登入後再試。")
+        : Code == 402 ? TEXT("本月的 AI 額度已用完。")
+        : Code == 403 ? TEXT("此帳號尚未開通 AI 功能，請聯絡管理員。")
+        : Code == 422 ? TEXT("AI 無法處理這個要求：") + D::String(Json, TEXT("message"))
+        : Reason == TEXT("incomplete") ? TEXT("AI 沒有回傳可用的房間，請換個說法再試。")
+        : Reason == TEXT("disabled") ? TEXT("AI 功能尚未啟用。")
+        : Reason == TEXT("budget") ? TEXT("本月的 AI 服務預算已用完，請下個月再試或聯絡管理員。")
+        : FString::Printf(TEXT("AI 服務暫時無法使用（%d），請稍後再試。"), Code);
+    if (bReview) Answer=TEXT("渲染審查（原稿未變更）\n")+Answer;
+    AiLines.Add(FAiLine{false,Answer,{}});
+    bAiUnread = !AiShown();
+    ++AiRevision;
+    AiStatus.Reset();
+    SaveChat();
 }
 
 // ---- Building furniture ----
