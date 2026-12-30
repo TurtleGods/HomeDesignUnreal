@@ -6,7 +6,7 @@ import math
 
 import placement
 from design_agent import AREAS, ZH, box, requested, zones as labelled
-from visual_library import ROOMS, kind as category
+from visual_library import PIECES, ROOMS, ZONE_PIECES, asked, function, kind as category
 
 SIDE = dict(N='north', S='south', W='west', E='east')
 LIBRARY = dict(living='living room', dining='dining room', entry='entryway', kitchen='kitchen')
@@ -159,8 +159,58 @@ def bottom(model, height):
     return .0 if category(model) == 'rug' else props.get('default_elevation_m', 0)*100
 
 
-def candidates(job, zone):
+HOW = dict(floor='stands on the floor', overhead='hangs from the ceiling, give on', curtain='hangs across a window or sliding door, give against',
+           rug='lies under furniture, give on', support='rests on another piece, give on', wall='mounted on a wall, give against')
+
+
+def by_piece(job, zone, area):
+    """The candidates of this zone, one group per piece. A piece without a model that fits says why."""
+    catalog = {m['ref']: m for m in job['catalog']}
+    named = asked(job.get('prompt', ''))
+    usual = [k for r in zone['rooms'] for k in ZONE_PIECES[LIBRARY[r]]]
+    x0, z0, x1, z1 = area['bounds']
+    hangs = bool(area['windows']) or any(o['sliding'] for o in area['openings'])
+    lines = ['CANDIDATES by piece: id, name, width x depth x height cm, main colour. Take one model per piece you use. A piece with no model goes in missing.']
+    refs = []
+    for entry in job['pieces']:
+        key = entry['piece']
+        if key not in usual and not (entry['asked'] and len(zone['rooms']) == len(zone_rooms(job))):
+            continue
+        rows, reason = [], entry.get('reason', '')
+        for ref in entry['refs']:
+            m = catalog.get(ref)
+            if not m:
+                continue
+            r = role(m)
+            w, d, _ = m['size']
+            if r['layer'] in ('floor', 'rug') and not ((w <= x1-x0 and d <= z1-z0) or (w <= z1-z0 and d <= x1-x0)):
+                reason = reason or 'every candidate is larger than this zone'
+                continue
+            rows.append((ref, m, r))
+        if key == 'curtain' and not hangs:
+            rows, reason = [], 'this zone has no window or sliding door to hang it on'
+        head = f"{key.replace('_', ' ')} {entry['label']}" + (', asked for' if key in named else '')
+        if not rows:
+            lines.append(f"{head}: none. {reason or 'nothing fits'}")
+            continue
+        lines.append(f"{head}. {HOW[rows[0][2]['layer']]}")
+        look = {row[0]: row for row in job.get('candidates', [])}
+        for ref, m, r in rows:
+            w, d, h = m['size']
+            tags = look.get(ref)
+            lines.append(f"  {ref} {m['name']}, {w:.0f} x {d:.0f} x {h:.0f}" + (f", colour {tags[5]}" if tags and len(tags) > 5 else ''))
+            refs.append(ref)
+    return '\n'.join(lines), refs
+
+
+def zone_rooms(job):
+    return requested(job.get('prompt', ''), job['scene'])
+
+
+def candidates(job, zone, area=None):
     """Catalogue rows offered for this zone: the visual shortlist first, in the categories its rooms use."""
+    if job.get('pieces') and area:
+        return by_piece(job, zone, area)
     wanted = list(dict.fromkeys(k for r in zone['rooms'] for k in ROOMS[LIBRARY[r]][1]))+['object']
     catalog = {m['ref']: m for m in job['catalog']}
     picked = [row[0] for row in job.get('candidates', []) if row[0] in catalog]
@@ -172,8 +222,7 @@ def candidates(job, zone):
             rows.append((wanted.index(r['kind']), ref, m, r))
     rows.sort(key=lambda t: t[0])
     lines = ['CANDIDATES id, category, name, width x depth x height cm, how it is placed']
-    how = dict(floor='stands on the floor', overhead='hangs from the ceiling, give on', curtain='hangs across a window or sliding door, give against',
-               rug='lies under furniture, give on', support='rests on another piece, give on', wall='mounted on a wall, give against')
+    how = HOW
     for _, ref, m, r in rows:
         w, d, h = m['size']
         lines.append(f"{ref} {r['kind']}, {m['name']}, {w:.0f} x {d:.0f} x {h:.0f}, {how[r['layer']]}")
@@ -185,8 +234,8 @@ def context(job):
     items, groups = zone_list(job['scene'], job['prompt'])
     out = []
     for zone in groups:
-        _, text = describe(items, zone, job['height'])
-        listing, refs = candidates(job, zone)
+        area, text = describe(items, zone, job['height'])
+        listing, refs = candidates(job, zone, area)
         rules = ' '.join(AREAS[r][1] for r in zone['rooms'])
         # The old rule kept curtains off doors. Here the solver hangs one across a sliding door and keeps the way through.
         rules = rules.replace('，窗簾避開門', '，窗簾掛在窗或落地拉門上')
@@ -199,7 +248,22 @@ def _number(ref, offset):
     return f"N{offset+int(ref[1:])}" if ref[:1] == 'N' and ref[1:].isdigit() else ref
 
 
-def compile_zone(job):
+def _smaller(conflicts, meta, catalog):
+    """A piece named in the conflicts and the closest smaller model that does the same job, or None."""
+    names = [c.split('.')[0] for c in conflicts if c.split('.')[0] in meta] or list(meta)
+    area = lambda m: m['size'][0]*m['size'][1]
+    for name in sorted(dict.fromkeys(names), key=lambda n: -area(meta[n]['model'])):
+        m = meta[name]['model']
+        if meta[name]['role']['layer'] not in ('floor', 'rug'):
+            continue
+        same = [o for o in catalog.values() if function(o) == function(m) and role(o)['layer'] == meta[name]['role']['layer']
+                and area(o) < .9*area(m) and o['size'][0] <= m['size'][0] and o['size'][1] <= m['size'][1]+10]
+        if same:
+            return name, max(same, key=area)
+    return None
+
+
+def compile_zone(job, swaps=()):
     """Relations for one zone in, an action list and a report out. Nothing is written anywhere."""
     ask = job['compile']
     items = scene_items(job['scene'])
@@ -270,6 +334,8 @@ def compile_zone(job):
         align = ref(p.get('align'), name, 'align')
         if align:
             spec['align'] = [dict(to=align, exact=r['layer'] == 'wall')]
+        elif gaps and r['kind'] == 'table' and r['layer'] == 'floor' and gaps[0]['to'] in names:
+            spec['align'] = [dict(to=gaps[0]['to'])]      # a table kept near a seat sits in front of it, not beside it
         if r['layer'] == 'wall' and on and not align:
             spec['align'] = [dict(to=on, exact=True)]
         if r['layer'] in ('rug', 'overhead'):
@@ -307,6 +373,18 @@ def compile_zone(job):
         again = placement.place(area, loose)
         if again['status'] == 'ok':
             result, relaxed = again, True
+    if result['status'] == 'blocked' and len(swaps) < 3:
+        # The relations hold for a smaller model of the same kind: use it and say so.
+        swap = _smaller(result.get('conflicts', []), meta, catalog)
+        if swap:
+            name, m = swap
+            pieces = [dict(p, model=m['ref']) if p.get('id') == name else p for p in ask['pieces']]
+            out = compile_zone(dict(job, compile=dict(ask, pieces=pieces)), swaps+((name, meta[name]['model'], m),))
+            if out['status'] == 'ok':
+                return out
+    for name, old, new in swaps:
+        notes.append(f"{name}: {old['ref']} {old['name']} did not fit, replaced by the smaller {new['ref']} {new['name']}, "
+                     f"{new['size'][0]:.0f} x {new['size'][1]:.0f} x {new['size'][2]:.0f}")
     actions, lines, at = [], [], {}
     if result['status'] == 'ok':
         for p in result['placements']:
@@ -367,7 +445,7 @@ def compile_zone(job):
         report.append(f"Not fully met: {d['relation']} is off by {d['offCm']:.0f} cm")
     report += notes
     return dict(status=result['status'], actions=actions, report='\n'.join(report), placed=len(result.get('placements', [])),
-                skipped=len(notes), relaxed=relaxed)
+                skipped=len(notes)-len(swaps), relaxed=relaxed, swapped=len(swaps))
 
 
 FACES = {0: 'south', 90: 'east', 180: 'north', 270: 'west'}

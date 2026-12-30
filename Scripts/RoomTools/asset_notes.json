@@ -1,0 +1,30 @@
+{
+  "homeform-b03/b03-pelmet": {
+    "function": "other",
+    "why": "a pelmet, not a curtain"
+  },
+  "homeform-b03/b03-tray": {
+    "function": "decor",
+    "why": "a tray, typed as a table"
+  },
+  "homeform-b03/b03-hex-floor": {
+    "function": "other",
+    "why": "floor tiles, not a rug"
+  },
+  "homeform-b03-bedroom/b03-pouf": {
+    "function": "bench",
+    "why": "a stool"
+  },
+  "homeform-lounge/office-chair-cognac-64": {
+    "function": "other",
+    "why": "an office chair"
+  },
+  "homeform-lounge/headboard-panel-oak-230": {
+    "function": "other",
+    "why": "a headboard panel, not a bed"
+  },
+  "homeform-lounge/rabbit-plywood-chair-245": {
+    "function": "other",
+    "why": "a child-size chair"
+  }
+}

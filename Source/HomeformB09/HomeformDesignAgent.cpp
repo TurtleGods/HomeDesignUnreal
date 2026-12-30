@@ -109,7 +109,7 @@ You never give coordinates. You choose catalogue models and state how they relat
 Use only ids that appear in the zone text: W walls, G windows, D doors, O open sides, I things already there, M catalogue models, T materials.
 Each piece has:
  id: N1, N2, … in the order you decide them.
- model: an M id from CANDIDATES. Read its size and compare it with the wall you choose.
+ model: an M id from CANDIDATES, which lists the models piece by piece. Read its size and compare it with the wall you choose. A piece listed with "none" has no model: put it in missing with the reason given, do not substitute a different kind of furniture.
  against: a W id to stand it with its back on that wall. For a curtain a G window or sliding door D id: a curtain across a sliding door is normal, it is drawn aside to pass. For a wall-mounted piece the W id it hangs on. "" when it stands free.
  facing: the id of what its front looks at (a piece, wall or opening). "" when it does not matter.
  near: up to four {to, cm}: the edge-to-edge distance to keep to another piece. Sofa to coffee table 35-45. Dining chair to its table 0-5. Armchair to table 40-50. Never negative.
@@ -118,7 +118,7 @@ Each piece has:
  optional: true when the piece may be left out if space is short.
 Design rules: decide the focal wall first and put the largest piece there. A sofa faces the TV console and a wall TV hangs on the console's wall. Do not put storage in front of a window lower than its height. Dining chairs each face the table. Prefer few well-related pieces over many. Keep to the palette and style of the request and, when user reference photos are given, to their furniture groups and how those are arranged.
 finishes: at most one material for the zone floor and one for its walls, T ids only, and only when the request asks for a material or colour change. missing: catalogue gaps with searchable name, quantity, size in cm (0 when irrelevant) and reason. Never invent ids.
-When a trial is shown, REPORT lists where the solver put each piece, what it could not satisfy and what local checks found. Judge the CURRENT renders, score them 0..10, then either accept_zone, or call place_zone again with the complete corrected list. Change only what the report or the images show to be wrong.)ai");
+When a trial is shown, REPORT lists where the solver put each piece, what it could not satisfy and what local checks found. Judge the CURRENT renders, score them 0..10, then either accept_zone, or call place_zone again with the complete corrected list. Change only what the report or the images show to be wrong. When the report says a model was replaced by a smaller one, keep the replacement.)ai");
 
 const TCHAR* ZoneSchema = TEXT(R"json({
  "type":"object","additionalProperties":false,"required":["pieces","finishes","missing","note"],
@@ -938,7 +938,7 @@ bool AgentSmoke(AB09Walker& W,const Json& Fixture)
             Fine &= !Body.Contains(TEXT("北歐日光")) && !Body.Contains(TEXT("For B9")) && !Body.Contains(TEXT("stage_design"));
             if (Asked==1)
             {
-                Fine &= Body.Contains(TEXT("ZONE living")) && Body.Contains(TEXT("WALLS id")) && Body.Contains(TEXT("CANDIDATES id")) && !Body.Contains(TEXT("Keep the best trial"));
+                Fine &= Body.Contains(TEXT("ZONE living")) && Body.Contains(TEXT("WALLS id")) && Body.Contains(TEXT("CANDIDATES by piece")) && Body.Contains(TEXT("sofa 沙發")) && !Body.Contains(TEXT("Keep the best trial"));
                 Args=Parse(FString::Printf(TEXT(R"json({"pieces":[
                     {"id":"N1","model":"%s","against":"W1","facing":"","near":[],"align":"","on":"","optional":false},
                     {"id":"N2","model":"%s","against":"W1","facing":"","near":[],"align":"N1","on":"","optional":false},

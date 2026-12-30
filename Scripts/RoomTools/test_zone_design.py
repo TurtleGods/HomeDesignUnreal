@@ -172,6 +172,39 @@ class CompileTests(unittest.TestCase):
             self.assertFalse(any(overlap(a, b) for b in boxes[i+1:]), a)
 
 
+class PieceTests(unittest.TestCase):
+    """Candidates are listed per piece, and a model that does not fit gives way to a smaller one."""
+    def setUp(self):
+        self.scene = dict(Items=flat(), Room=dict(UseDefaultShell=False, Width=10, Depth=10))
+        self.catalog = CATALOG+[model(12, '布沙發 160', 'sofa', 160, 85, 80), model(13, '巨型沙發 900', 'sofa', 900, 100, 80)]
+
+    def test_each_piece_lists_its_models_or_says_why_not(self):
+        pieces = [dict(piece='sofa', label='沙發', asked=True, refs=['M13', 'M1', 'M12']),
+                  dict(piece='coffee_table', label='茶几', asked=True, refs=['M4']),
+                  dict(piece='curtain', label='窗簾', asked=False, refs=['M7']),
+                  dict(piece='floor_lamp', label='立燈', asked=False, refs=[], reason='the catalogue has no floor lamp'),
+                  dict(piece='bed', label='床', asked=False, refs=['M9'])]
+        text = zone_design.context(job(self.scene, '北歐風客廳，要沙發和茶几', catalog=self.catalog, pieces=pieces))[0]['text']
+        listing = text[text.index('CANDIDATES'):]
+        self.assertIn('sofa 沙發, asked for. stands on the floor\n  M1 布沙發 200, 200 x 90 x 80\n  M12 布沙發 160', listing)
+        self.assertNotIn('M13', listing)                       # larger than the zone
+        self.assertIn('coffee table 茶几, asked for', listing)
+        self.assertIn('floor lamp 立燈: none. the catalogue has no floor lamp', listing)
+        self.assertNotIn('bed', listing)                       # not a living room piece and not asked for
+        self.assertIn('curtain 窗簾', listing)
+
+    def test_a_sofa_too_wide_for_its_wall_is_replaced_by_a_smaller_one(self):
+        # Two 200 cm sofas on a 380 cm wall.
+        ask = dict(floors=['I1'], pieces=[piece(1, 1, against='W3'), piece(2, 1, against='W3')])
+        out = run(job(self.scene, catalog=self.catalog, compile=ask))
+        self.assertEqual((out['status'], out['swapped']), ('ok', 1))
+        self.assertEqual(out['actions'][0]['source'], 'M12')
+        self.assertIn('N1: M1 布沙發 200 did not fit, replaced by the smaller M12 布沙發 160', out['report'])
+        # Without a smaller model of the same kind it stays blocked.
+        out = run(job(self.scene, compile=ask))
+        self.assertEqual((out['status'], out['swapped']), ('blocked', 0))
+
+
 class ShippedLayoutTests(unittest.TestCase):
     def test_b9_zones_are_found_without_reading_the_case(self):
         scene = json.loads(B9.read_text(encoding='utf-8-sig'))

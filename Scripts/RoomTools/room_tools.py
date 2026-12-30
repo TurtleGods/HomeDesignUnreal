@@ -126,7 +126,7 @@ def run(job):
             design_agent.brief(job,result)
             if job.get('design'):
                 import zone_design
-                result['design'] = zone_design.context(dict(job,candidates=result.get('candidates',[])))
+                result['design'] = zone_design.context(dict(job,candidates=result.get('candidates',[]),pieces=result.get('pieces',[])))
         return result
     return solve(job)
 
