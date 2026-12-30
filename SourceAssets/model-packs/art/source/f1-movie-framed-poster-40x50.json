@@ -1,0 +1,19 @@
+{
+  "id": "f1-movie-framed-poster-40x50",
+  "name": "F1 電影黑框海報 · 畫芯 40 × 50 cm",
+  "file": "models/f1-movie-framed-poster-40x50.glb",
+  "dimensions_m": [
+    0.424,
+    0.524,
+    0.02
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "default_elevation_m": 1.25
+  },
+  "reference": "User image, F1 The Movie poster artwork",
+  "accuracy": "40 × 50 cm sheet assumed from the 4 : 5 artwork; frame section estimated",
+  "sha256": "ddfd7e140292321821218cf48ddaa67b9709f6786ce9a85af52809d324b2c90b",
+  "pack_id": "homeform-art"
+}

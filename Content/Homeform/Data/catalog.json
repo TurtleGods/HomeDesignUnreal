@@ -1901,7 +1901,7 @@
       "mesh": "/Game/Homeform/Models/homeform_art_white_dog/SM_white_dog.SM_white_dog",
       "source": "models/white-dog.glb",
       "pack": "homeform-art",
-      "version": "1.1.0",
+      "version": "1.3.0",
       "sha1": "d8e78c5615afab44c721ec898f211bf8bb5bc14a"
     },
     {
@@ -1920,7 +1920,7 @@
       "mesh": "/Game/Homeform/Models/homeform_art_blue_organic_clock_28/SM_blue_organic_clock_28.SM_blue_organic_clock_28",
       "source": "models/blue-organic-clock-28.glb",
       "pack": "homeform-art",
-      "version": "1.1.0",
+      "version": "1.3.0",
       "sha1": "76eb5bcda5558151a05d6273fd7eb9f59e8579d6"
     },
     {
@@ -1939,8 +1939,65 @@
       "mesh": "/Game/Homeform/Models/homeform_art_calendar_april_2027/SM_calendar_april_2027.SM_calendar_april_2027",
       "source": "models/calendar-april-2027.glb",
       "pack": "homeform-art",
-      "version": "1.1.0",
+      "version": "1.3.0",
       "sha1": "282c29a10efbb27e4fc016e6c05ab7052df43a67"
+    },
+    {
+      "id": "homeform-art/pan-dorobou-poster-b2",
+      "name": "麵包小偷木框海報 · 畫芯 51.5 × 72.8 cm",
+      "dimensions_m": [
+        0.539,
+        0.752,
+        0.02
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "default_elevation_m": 1.13
+      },
+      "mesh": "/Game/Homeform/Models/homeform_art_pan_dorobou_poster_b2/SM_pan_dorobou_poster_b2.SM_pan_dorobou_poster_b2",
+      "source": "models/pan-dorobou-poster-b2.glb",
+      "pack": "homeform-art",
+      "version": "1.3.0",
+      "sha1": "4a93c99b09ff7144710d0637205fb7fd22a41816"
+    },
+    {
+      "id": "homeform-art/ns-yard-framed-poster-b2",
+      "name": "N's YARD 木框海報 · 畫芯 51.5 × 72.8 cm",
+      "dimensions_m": [
+        0.539,
+        0.752,
+        0.02
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "default_elevation_m": 1.13
+      },
+      "mesh": "/Game/Homeform/Models/homeform_art_ns_yard_framed_poster_b2/SM_ns_yard_framed_poster_b2.SM_ns_yard_framed_poster_b2",
+      "source": "models/ns-yard-framed-poster-b2.glb",
+      "pack": "homeform-art",
+      "version": "1.3.0",
+      "sha1": "3d15ad0173deadd0b87ce10484a4cc15ab16999f"
+    },
+    {
+      "id": "homeform-art/f1-movie-framed-poster-40x50",
+      "name": "F1 電影黑框海報 · 畫芯 40 × 50 cm",
+      "dimensions_m": [
+        0.424,
+        0.524,
+        0.02
+      ],
+      "properties": {
+        "type": "object",
+        "can_sit": false,
+        "default_elevation_m": 1.25
+      },
+      "mesh": "/Game/Homeform/Models/homeform_art_f1_movie_framed_poster_40x50/SM_f1_movie_framed_poster_40x50.SM_f1_movie_framed_poster_40x50",
+      "source": "models/f1-movie-framed-poster-40x50.glb",
+      "pack": "homeform-art",
+      "version": "1.3.0",
+      "sha1": "c25f21cacf1a90e2527d2be68a303e43a650a9af"
     },
     {
       "id": "homeform-clothes/oak-hanger-42",
