@@ -1,7 +1,7 @@
 // Automated check of the design flow: run with -HomeformDesignSmoke.
 // Optional -HomeformPackZip=<file> also installs a pack from a ZIP archive.
 #include "B09GameMode.h"
-namespace RoomReview { bool Smoke(AB09Walker& Walker); }
+namespace RoomReview { bool NordicSmoke(AB09Walker& Walker); bool Smoke(AB09Walker& Walker); }
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Components/DirectionalLightComponent.h"
@@ -864,6 +864,8 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         case 1:
         {
             Check(World->SavePath.IsEmpty() && World->SuggestedSave().EndsWith(TEXT("B9.homeform.json")), TEXT("new B9 suggests a name without selecting a save destination"));
+            if (FParse::Param(FCommandLine::Get(),TEXT("HomeformNordicSmoke")))
+                Check(RoomReview::NordicSmoke(*this),TEXT("B09 Nordic wall TV, lamp, curtain, rug, preview and undo"));
             const FString Brief = DesignBrief();
             FFileHelper::SaveStringToFile(Brief, *(FPaths::ProjectSavedDir() / TEXT("Tests/furnish-brief.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
             Check(Brief.Contains(TEXT("ROOMS")) && Brief.Contains(TEXT("CATALOGUE")) && Brief.Contains(TEXT("doorway|")) && Brief.Contains(TEXT("MATERIALS")), TEXT("the brief lists rooms, openings and the catalogue"));

@@ -30,6 +30,12 @@ class RoomTests(unittest.TestCase):
         result = solve(dict(pieces=[chair(3,190,0)], fixed=[[135,-60,150,60]]))
         self.assertEqual(result['moves'],[dict(index=3,x=175,z=0)])
 
+    def test_door_retry(self):
+        job = dict(pieces=[dict(index=1,box=[-205,170,280,40],room=[-365,150,53,444.5])],
+                   fixed=[[-460,185,-285,402]])
+        result = solve(job)
+        self.assertEqual(result['moves'],[dict(index=1,x=-145,z=170)])
+
     def test_pair(self):
         result = solve(dict(pieces=[chair(1,0,0),chair(4,0,0)],fixed=[]))
         centres = {m['index']:(m['x'],m['z']) for m in result['moves']}
@@ -38,7 +44,7 @@ class RoomTests(unittest.TestCase):
         self.assertEqual(max(delta),50)
 
     def test_infeasible_does_not_relocate(self):
-        self.assertEqual(solve(dict(pieces=[chair(0,0,0)],fixed=[[-50,-50,50,50]])),dict(status='blocked'))
+        self.assertEqual(solve(dict(pieces=[chair(0,0,0)],fixed=[[-60,-60,60,60]])),dict(status='blocked'))
 
 
 if __name__ == '__main__':

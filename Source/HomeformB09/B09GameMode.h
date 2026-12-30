@@ -248,7 +248,7 @@ public:
     bool bApplyingActions = false;
     FString AiSceneStamp() const;
     FString DescribeActions(const TSharedPtr<FJsonObject>& Plan) const;
-    FString ApplyActions(const TSharedPtr<FJsonObject>& Plan);
+    FString ApplyActions(const TSharedPtr<FJsonObject>& Plan, bool bTrial=false);
     FString DesignBrief() const;
     static FString FurnishBody(const FString& Prompt, const FString& Brief, const FString& Previous, const TArray<FString>& Images);
     static bool IsFurnish(const FString& Spec);

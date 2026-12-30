@@ -38,6 +38,14 @@ def measure(encoded):
 
 
 def solve(scene):
+    solution = _solve(scene, 400)
+    if solution['status'] == 'blocked':
+        # Only widen the search if the original neighbourhood is provably infeasible.
+        solution = _solve(scene, 800)
+    return solution
+
+
+def _solve(scene, radius):
     from ortools.sat.python import cp_model
     model = cp_model.CpModel()
     xs, zs, costs, pieces = [], [], [], []
@@ -49,19 +57,19 @@ def solve(scene):
         if not (0 < w <= 20000 and 0 < d <= 20000):
             return dict(status='invalid')
         left, top, right, bottom = (round(v*10) for v in obj['room'])
-        bounds = [(max(left+w,x-400),min(right-w,x+400)), (max(top+d,z-400),min(bottom-d,z+400))]
+        bounds = [(max(left+w,x-radius),min(right-w,x+radius)), (max(top+d,z-radius),min(bottom-d,z+radius))]
         if any(lo > hi for lo, hi in bounds):
             return dict(status='blocked')
         a, b = (model.new_int_var(lo, hi, f'p{index}_{i}') for i, (lo,hi) in enumerate(bounds))
         for axis, origin in ((a,x),(b,z)):
-            cost = model.new_int_var(0,400,'delta')
+            cost = model.new_int_var(0,radius,'delta')
             model.add_abs_equality(cost,axis-origin)
             costs.append(cost)
         xs.append(model.new_fixed_size_interval_var(a-w,2*w,'width'))
         zs.append(model.new_fixed_size_interval_var(b-d,2*d,'depth'))
         for rect in scene['fixed']:
             l,t,r,u = (round(v*10) for v in rect)
-            if x+w+400 <= l or x-w-400 >= r or z+d+400 <= t or z-d-400 >= u:
+            if x+w+radius <= l or x-w-radius >= r or z+d+radius <= t or z-d-radius >= u:
                 continue
             sides = [model.new_bool_var('clear') for _ in range(4)]
             for constraint, side in zip((a+w<=l, a-w>=r, b+d<=t, b-d>=u), sides):

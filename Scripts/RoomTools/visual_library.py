@@ -15,7 +15,7 @@ SHAPES = ['rounded', 'angular', 'slender legs', 'boxy']
 TYPES = {'sofa':'sofa', 'table':'coffee or dining table', 'chair':'chair', 'lamp':'lamp',
          'tvstand':'TV console', 'tv':'television screen', 'rug':'rug', 'shelf':'bookshelf',
          'cabinet':'cabinet', 'plant':'potted plant', 'bed':'bed', 'curtain':'curtain',
-         'object':'home decoration', 'other':'furniture'}
+         'object':'home decoration', 'appliance':'kitchen appliance', 'other':'furniture'}
 LABELS = STYLES + MATERIALS + SHAPES + list(TYPES.values())
 
 
@@ -40,8 +40,15 @@ class Encoder:
         prompts = ['a photo of '+label+(' furniture' if i < len(LABELS)-len(TYPES) else '')
                    for i, label in enumerate(LABELS)]
         ids = np.array([item.ids for item in tokenizer.encode_batch(prompts)], dtype=np.int64)
-        self.labels = normalized(session('text').run(None, {'input_ids':ids})[0])
+        self.tokenizer = tokenizer
+        self.text = session('text')
+        self.labels = normalized(self.text.run(None, {'input_ids':ids})[0])
         self.vision = session('vision')
+
+    def text_vectors(self, prompts):
+        self.tokenizer.enable_truncation(max_length=77)
+        ids = np.array([v.ids for v in self.tokenizer.encode_batch(prompts)], dtype=np.int64)
+        return normalized(self.text.run(None, {'input_ids':ids})[0])
 
     def encode(self, images):
         batch = []
@@ -59,7 +66,7 @@ class Encoder:
 
 def kind(item):
     name = (item['name']+' '+item['id']).lower()
-    for category, hints in [('tvstand',('電視櫃','tv-console','tv-stand')),
+    for category, hints in [('appliance',('冰箱','瓦斯爐','烤箱','微波爐')), ('tvstand',('電視櫃','tv-console','tv-stand')),
                             ('tv',('壁掛電視','薄型電視','wall-tv')), ('plant',('植栽','盆栽')),
                             ('curtain',('窗簾','curtain')), ('rug',('地毯',))]:
         if any(h in name for h in hints):
@@ -143,6 +150,53 @@ def lab(colors):
     return cv2.cvtColor(np.array(colors,np.uint8)[None,:,:],cv2.COLOR_BGR2LAB)[0].astype(float)
 
 
+# The local English CLIP vocabulary needs style and room cues for Chinese requests.
+CUES = {
+    'Scandinavian': ('北歐','nordic'), 'Japanese minimalist': ('日系','日式','無印'),
+    'minimalist': ('簡約','極簡'), 'industrial': ('工業',), 'modern': ('現代',),
+    'classic': ('古典',), 'rustic': ('鄉村',), 'warm natural': ('溫暖','自然','暖色'),
+    'light oak': ('橡木','淺木','原木'), 'walnut': ('胡桃',), 'cream white': ('奶油','米白','暖白'),
+    'white': ('白色',), 'grey': ('灰',), 'black': ('黑色',), 'green': ('綠',),
+    'fabric': ('布','亞麻'), 'leather': ('皮革',), 'marble': ('大理石',),
+    'stone': ('石材',), 'metal': ('金屬',), 'glass': ('玻璃',), 'round': ('圓形','圓桌'),
+}
+ROOMS = {
+    'living room': (('客廳','客餐廳','living'), ['sofa','tv','tvstand','table','rug','curtain','lamp','plant']),
+    'dining room': (('餐廳','客餐廳','餐桌','dining'), ['table','chair','lamp']),
+    'kitchen': (('廚房','kitchen'), ['cabinet','appliance','shelf']),
+    'bedroom': (('臥室','bedroom'), ['bed','lamp','cabinet']),
+}
+
+
+def design_terms(text):
+    text = text.lower()
+    cues = [name for name, terms in CUES.items() if name.lower() in text or any(t in text for t in terms)]
+    rooms = [name for name,(terms,_) in ROOMS.items()
+             if '全屋' in text or any(t in text for t in terms)]
+    style = ' '.join(cues) or 'coordinated interior'
+    return style,rooms
+
+
+def finishes(job):
+    # Both cooked Unreal textures and downloaded packs expose searchable material metadata.
+    query = job.get('prompt','').lower()
+    style,_ = design_terms(query)
+    ranked = []
+    for m in job.get('materials',[]):
+        label = m['label'].lower()
+        score = sum(4 for name,terms in CUES.items() if name in style and
+                    (name.lower() in label or any(t in label for t in terms)))
+        if 'Scandinavian' in style and any(t in label for t in ('淺橡','暖白','亞麻','米白','白色粉刷','light oak')):
+            score += 3
+        if any(term in query and term in label for term in ('淺橡木','灰橡木','深橡木','暖白','米白','奶油白','胡桃木')):
+            score += 6
+        if m['name'] and m['name'].lower() in query:
+            score += 12
+        if score:
+            ranked.append((score,m['ref'],m['name']))
+    return [[ref,name] for _,ref,name in sorted(ranked,key=lambda m:-m[0])[:16]]
+
+
 def shortlist(db, job, model):
     catalog = {i['id']:i for i in job['catalog']}
     rows = [(catalog[k],json.loads(meta),np.frombuffer(blob,'<f4'))
@@ -154,27 +208,35 @@ def shortlist(db, job, model):
         im = cv2.imdecode(np.frombuffer(base64.b64decode(text),np.uint8), cv2.IMREAD_COLOR)
         if im is not None:
             images.extend(regions(im))
-    if not images:
-        return []
-    views = np.vstack([model.encode(images[i:i+8]) for i in range(0,len(images),8)])
-    colors = lab([np.median(cv2.resize(im,(24,24)).reshape(-1,3),axis=0) for im in images])
+    style,rooms = design_terms(job.get('prompt',''))
+    wanted = list(dict.fromkeys(k for room in rooms for k in ROOMS[room][1]))
+    prompts = ['a photo of '+style+' '+TYPES[k] for k in TYPES]
+    text = model.text_vectors(prompts)
+    views = np.vstack([model.encode(images[i:i+8]) for i in range(0,len(images),8)]) if images else text
+    colors = lab([np.median(cv2.resize(im,(24,24)).reshape(-1,3),axis=0) for im in images]) if images else None
     similarities = views @ np.stack([r[2] for r in rows]).T
     evidence = views @ model.labels[-len(TYPES):].T
     evidence -= evidence.mean(axis=1,keepdims=True)
-    styles = model.labels[:len(STYLES)] @ views[::14].mean(axis=0)
+    styles = model.labels[:len(STYLES)] @ (views[::14] if images else text).mean(axis=0)
     scene_style = STYLES[styles.argmax()]
     used = set(job.get('previousModels',[]))
     groups = {}
     for i,(item,meta,_) in enumerate(rows):
-        category = meta['kind']
+        category = meta['kind'] = kind(item)
         w,d,h = item['size']
         if h>job['height'] or (job['areas'] and not any(
                 (w<=a and d<=b) or (w<=b and d<=a) for a,b in job['areas'])):
             continue
-        match = evidence[:,list(TYPES).index(category)]
-        distance = np.linalg.norm(colors-lab([meta['color']])[0],axis=1)
-        visual = similarities[:,i] + .55*match + .045*np.exp(-distance/48)
-        score = float(visual.max() + .15*similarities[::14,i].mean())
+        column = list(TYPES).index(category)
+        semantic = float(similarities[column,i] if not images else text[column] @ rows[i][2])
+        match = evidence[:,column]
+        score = semantic
+        if images:
+            distance = np.linalg.norm(colors-lab([meta['color']])[0],axis=1)
+            visual = similarities[:,i] + .55*match + .045*np.exp(-distance/48)
+            score = float(visual.max() + .15*similarities[::14,i].mean() + .18*semantic)
+        if category == 'table' and 'dining room' in rooms and 68 <= h <= 82:
+            score += .025
         if meta['tags'][0]==scene_style:
             score += .012
         if item['ref'] in used:
@@ -182,10 +244,20 @@ def shortlist(db, job, model):
         groups.setdefault(category,[]).append((score,item,meta))
     for group in groups.values():
         group.sort(key=lambda r:-r[0])
+    if rooms and 'bedroom' not in rooms and '床' not in job.get('prompt',''):
+        groups.pop('bed',None)
     ordered = sorted(groups,key=lambda k:-groups[k][0][0])
+    ordered = [k for k in wanted if k in groups] + [k for k in ordered if k not in wanted]
     choices = []
-    for key in ordered[:10]:
-        choices.extend(groups[key][:3])
+    for key in ordered[:max(10,len(wanted))]:
+        group = groups[key]
+        if key == 'table' and 'dining room' in rooms and 'living room' in rooms:
+            # Keep both table functions in a combined space.
+            low = next((r for r in group if r[1]['size'][2] <= 55),None)
+            high = next((r for r in group if 68 <= r[1]['size'][2] <= 82),None)
+            front = [row for row in (low,high) if row]
+            group = front + [row for row in group if row not in front]
+        choices.extend(group[:3])
     return choices
 
 def board(choices,cache):
@@ -213,7 +285,8 @@ def library(job, root):
         with db:
             counts = sync(db,job['catalog'],model,cache)
         result = dict(stats=counts)
-        if job.get('references'):
+        if job.get('references') or job.get('prompt'):
+            result['suggestedFinishes'] = finishes(job)
             result.update(board(shortlist(db,job,model),cache))
         return result
     finally:

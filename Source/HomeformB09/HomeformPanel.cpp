@@ -29,16 +29,6 @@
 
 namespace
 {
-// Let child controls handle input first. Stop unhandled presses at the painted
-// panel, leaving the viewport free to receive releases for drags begun outside.
-class SHomeformPanelBorder final : public SBorder
-{
-public:
-    FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
-    FReply OnMouseButtonDoubleClick(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
-    FReply OnMouseWheel(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
-};
-
 struct FPiece { const TCHAR* Kind; const TCHAR* Name; };
 
 struct FPlacementGroup

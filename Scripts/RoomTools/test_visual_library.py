@@ -8,7 +8,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from visual_library import Encoder, board, foreground, shortlist, sync
+from visual_library import design_terms, finishes, Encoder, board, foreground, shortlist, sync
 
 
 def png(color):
@@ -60,6 +60,35 @@ class LibraryTest(unittest.TestCase):
         self.assertTrue(base64.b64decode(result['board']).startswith(b'\xff\xd8'))
         job['height']=50
         self.assertFalse(shortlist(self.db,job,self.encoder))
+
+    def test_text_only_and_review(self):
+        prompt='使用現有家具與材質，設計北歐風客餐廳，淺橡木暖白色'
+        style, areas = design_terms(prompt)
+        self.assertIn('Scandinavian',style)
+        self.assertEqual(areas,['living room','dining room'])
+        self.assertIn('kitchen',design_terms(prompt+' 廚房')[1])
+        for i,item in enumerate(self.items):
+            item.update(type='table',size=[90,60,38 if i==3 else 75])
+        self.update()
+        job=dict(prompt=prompt,catalog=self.items,areas=[[418,294]],height=330,images=[],references=0,
+                 materials=[dict(ref='T1',name='霧黑',label='霧黑'),dict(ref='T7',name='淺橡木',label='淺橡木')])
+        self.assertEqual(finishes(job)[0][0],'T7')
+        a=shortlist(self.db,job,self.encoder)
+        self.assertEqual([r[1]['size'][2] for r in a[:2]],[38,75])
+        job['images']=['trial render must not be read as a reference']
+        self.assertEqual(a,shortlist(self.db,job,self.encoder))
+
+    def test_kitchen_and_finish_priority(self):
+        self.items[0].update(name='雙門冰箱',type='other')
+        self.items[1].update(name='床',type='bed')
+        self.items[2].update(name='收納櫃',type='storage')
+        self.update()
+        job=dict(prompt='用淺橡木佈置客餐廳和廚房',catalog=self.items,areas=[[418,294]],height=330,
+                 images=[],references=0,materials=[dict(ref='T2',name='北歐灰橡木',label='北歐灰橡木'),
+                                                dict(ref='T3',name='淺橡木',label='淺橡木')])
+        self.assertEqual(finishes(job)[0][0],'T3')
+        kinds={m['kind'] for _,_,m in shortlist(self.db,job,self.encoder)}
+        self.assertEqual(kinds,{'appliance','cabinet','chair'})
 
     def test_foreground(self):
         image = cv2.imdecode(np.frombuffer(png((120,80,40)),np.uint8),1)

@@ -148,7 +148,7 @@ void SHomeformPanel::RefreshAi(AB09Walker& W)
         AiList->AddSlot().AutoHeight().Padding(6,38,0,8)
         [ SNew(STextBlock).Font(PanelFont(17)).ColorAndOpacity(PanelInk).Text(FText::FromString(TEXT("今天想設計什麼？"))) ];
         AiList->AddSlot().AutoHeight().Padding(6,0,6,18)[Note(W.AiLocal()?TEXT("加入參考照或選取物件，讓 AI 依現有格局、家具與材質提出修改清單。確認套用後才會變更設計稿。"):TEXT("描述空間的尺寸與用途，或加入參考照，讓 AI 提出房間配置。"))];
-        const TArray<FString> Examples = W.AiLocal() ? TArray<FString>{TEXT("依照參考照規劃客廳牆面、燈光與軟裝"),TEXT("保留家具，只調整材質與照明，列出缺件")} : TArray<FString>{TEXT("規劃一間採光明亮的小客廳"),TEXT("依照參考圖片配置臥室")};
+        const TArray<FString> Examples = W.AiLocal() ? TArray<FString>{TEXT("用現有家具與材質設計北歐風客餐廳"),TEXT("依照參考照規劃客廳牆面、燈光與軟裝"),TEXT("保留家具，只調整材質與照明，列出缺件")} : TArray<FString>{TEXT("規劃一間採光明亮的小客廳"),TEXT("依照參考圖片配置臥室")};
         for (const FString& Prompt:Examples)
             AiList->AddSlot().AutoHeight().Padding(4,3)
             [Button(Prompt,[this,Prompt](AB09Walker&){
@@ -286,6 +286,15 @@ TSharedRef<SWidget> SHomeformPanel::AiOrb()
 
 TSharedRef<SWidget> SHomeformPanel::AiPanel()
 {
+    auto Rooms=SNew(SHorizontalBox);
+    for (const FString Zone : {FString(TEXT("客廳")),FString(TEXT("餐廳")),FString(TEXT("廚房")),FString(TEXT("全屋"))})
+        Rooms->AddSlot().FillWidth(1).Padding(1,0)
+        [Button(FString(TEXT("＋"))+Zone,[this,Zone](AB09Walker& W){
+            if (W.bAiBusy || !AiInput) return;
+            FString Prompt=AiInput->GetText().ToString().TrimEnd();
+            if (Prompt.IsEmpty()) Prompt=TEXT("使用現有家具與材質設計");
+            AiInput->SetText(FText::FromString(Prompt+TEXT(" ")+Zone));
+        })];
     auto Chat=SNew(SVerticalBox)
         .Visibility_Lambda([this](){return bAiHistory?EVisibility::Collapsed:EVisibility::Visible;})
         + SVerticalBox::Slot().FillHeight(1)
@@ -301,7 +310,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
             + SVerticalBox::Slot().AutoHeight()
             [Button([](AB09Walker&){return FString(TEXT("渲染預覽並請 AI 修正"));},[](AB09Walker& W){W.ReviewRoom();})]
             + SVerticalBox::Slot().AutoHeight()
-            [Note(TEXT("會另送參考照和室內預覽至 OpenAI，費用另計。確認套用後才改動原稿。"))]
+            [Note(TEXT("會另送室內預覽與已提供的參考照至 OpenAI，費用另計。確認套用後才改動原稿。"))]
         ]
         + SVerticalBox::Slot().AutoHeight().Padding(0,4)
         [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelAccent).AutoWrapText(true)
@@ -311,6 +320,10 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
             SNew(SBorder).BorderImage(Paper()).BorderBackgroundColor(Card).Padding(10)
             [
                 SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,4)
+                [SNew(SBox).Visibility_Lambda([this](){
+                    return Owner.IsValid() && Owner->AiLocal() && !Owner->bAiBusy?EVisibility::Visible:EVisibility::Collapsed;
+                })[Rooms]]
                 + SVerticalBox::Slot().AutoHeight()[SAssignNew(AiTray,SVerticalBox)]
                 + SVerticalBox::Slot().AutoHeight()
                 [
@@ -332,7 +345,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                 [
                     SNew(SVerticalBox).Visibility_Lambda([this](){
                         const auto* W=Owner.Get();
-                        return W && W->bDesign && !W->bAiBusy && !W->AiAttachments.IsEmpty() && W->AiLocal()?EVisibility::Visible:EVisibility::Collapsed;
+                        return W && W->bDesign && !W->bAiBusy && (!W->AiAttachments.IsEmpty() || !W->AiDraft.TrimStartAndEnd().IsEmpty()) && W->AiLocal()?EVisibility::Visible:EVisibility::Collapsed;
                     })
                     + SVerticalBox::Slot().AutoHeight()
                     [Button(TEXT("送出並自動審查一次"),[this](AB09Walker& W){
@@ -340,7 +353,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                         if (W.AiDraft.IsEmpty()) AiInput->SetText(FText::GetEmpty());
                     })]
                     + SVerticalBox::Slot().AutoHeight()
-                    [Note(TEXT("額外送出室內渲染圖與參考照至 OpenAI，審查另計費。"))]
+                    [Note(TEXT("將室內渲染圖送至 OpenAI 比對設計需求，審查另計費。"))]
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,0)
                 [
@@ -408,8 +421,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
         .HeightOverride_Lambda([this](){return FOptionalSize(FMath::Clamp(GetCachedGeometry().GetLocalSize().Y-190,300.,760.));})
         .Visibility_Lambda([this](){return Owner.IsValid() && Owner->AiShown()?EVisibility::Visible:EVisibility::Collapsed;})
         [
-            SNew(SBorder).BorderImage(Paper()).BorderBackgroundColor(FLinearColor(.021f,.023f,.032f)).Padding(14)
-            .OnMouseButtonDown_Lambda([](const FGeometry&,const FPointerEvent&){return FReply::Handled();})
+            SNew(SHomeformPanelBorder).BorderImage(Paper()).BorderBackgroundColor(FLinearColor(.021f,.023f,.032f)).Padding(14)
             [
                 SNew(SOverlay)
                 + SOverlay::Slot()

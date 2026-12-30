@@ -414,7 +414,11 @@ void AB09Walker::AcceptDesign(const FString& SceneStamp,int32 Code,FString Data,
         else
         {
             Answer = DescribeFurnish(D::ToString(*Room));
-            if (Wanted.IsEmpty() && Colours.IsEmpty() && !D::Number(*Room, TEXT("kelvin")) && !D::Number(*Room, TEXT("brightnessPercent"))) AiRoom.Reset();
+            if (Wanted.IsEmpty() && Colours.IsEmpty() && !D::Number(*Room, TEXT("kelvin")) && !D::Number(*Room, TEXT("brightnessPercent")))
+            {
+                if (bReview && Actions) Answer+=TEXT("\n審查未提供修訂操作，已保留原提案。");
+                else AiRoom.Reset();
+            }
             else { AiRoom = D::ToString(*Room); Answer += TEXT("\n\n按「套用到目前的設計稿」，或繼續描述要調整的地方。"); }
         }
     }
