@@ -141,6 +141,9 @@ const TCHAR* ZoneSchema = TEXT(R"json({
 
 const TCHAR* Scores[]={TEXT("requirements"),TEXT("layout"),TEXT("circulation"),TEXT("style"),TEXT("materials"),TEXT("lighting"),TEXT("details")};
 
+// A paid test may send the first review of each zone to the stronger model, to compare what the two make of the same trial.
+static bool LiveStrong=false;
+
 // The second tier: a stronger model named in the user settings, with its price per million tokens. None by default.
 struct FStrong { FString Model; double In=.10,Out=.50; };
 FStrong StrongTier()
@@ -501,7 +504,7 @@ public:
         const bool Revise=Trials<MaxZoneTrials && ZoneAsks<MaxZoneAsks-1;
         if (!Affordable(Text.Len(),Pictures.Num())) { Finish(TEXT("已達本次請求或預估費用上限。")); return; }
         // An answer the solver could not place, or a trial with local problems, is worth more thought the next time.
-        const bool Hard=Blocked>0 || (Review && Versions.Last().Hard>0);
+        const bool Hard=Blocked>0 || (Review && Versions.Last().Hard>0) || (LiveStrong && Review && Trials==1);
         const FString Body=ZoneBody(Text,Pictures,Review,Revise || !Review,Review && Photos.Num()>0,Hard);
         if (Body.IsEmpty()) { Finish(TEXT("無法建立設計請求。")); return; }
         ++ZoneAsks;
@@ -995,6 +998,16 @@ bool LiveStart(AB09Walker& W)
     FParse::Value(FCommandLine::Get(),TEXT("HomeformLiveCap="),CapText);
     FString BudgetText;
     LiveBudget=FParse::Value(FCommandLine::Get(),TEXT("HomeformLiveBudget="),BudgetText)?FMath::Clamp(FCString::Atod(*BudgetText),.02,1.):MaxUsd;
+    // -HomeformLiveStrong=<model>:<input usd>:<output usd> per million tokens. Set for this run only, never saved.
+    FString StrongText;
+    TArray<FString> StrongParts;
+    if (FParse::Value(FCommandLine::Get(),TEXT("HomeformLiveStrong="),StrongText) && StrongText.ParseIntoArray(StrongParts,TEXT(":"))==3)
+    {
+        GConfig->SetString(TEXT("HomeformAi"),TEXT("StrongModel"),*StrongParts[0],GGameUserSettingsIni);
+        GConfig->SetDouble(TEXT("HomeformAi"),TEXT("StrongInputUsd"),FCString::Atod(*StrongParts[1]),GGameUserSettingsIni);
+        GConfig->SetDouble(TEXT("HomeformAi"),TEXT("StrongOutputUsd"),FCString::Atod(*StrongParts[2]),GGameUserSettingsIni);
+        LiveStrong=true;
+    }
     W.AiBudgetUsd=LiveBudget;
     W.bAiConfirmBrief=W.bAiConfirmZones=false;
     LiveOut=FPaths::ProjectSavedDir()/TEXT("Tests/AgentLive")/FPaths::MakeValidFileName(Name);
@@ -1031,6 +1044,8 @@ void LiveEnd(AB09Walker& W)
 {
     if (!LiveAgent) return;
     const auto& A=*LiveAgent;
+    if (LiveStrong)
+        for (const TCHAR* Key : {TEXT("StrongModel"),TEXT("StrongInputUsd"),TEXT("StrongOutputUsd")}) GConfig->RemoveKey(TEXT("HomeformAi"),Key,GGameUserSettingsIni);
     const double Total=LiveSpent()-LiveBudget+A.Cost;
     FFileHelper::SaveStringToFile(FString::SanitizeFloat(Total),*LiveLedger());
     auto Out=MakeShared<FJsonObject>();
