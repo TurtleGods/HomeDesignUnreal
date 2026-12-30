@@ -96,7 +96,8 @@ PIECES = {
     'floor_lamp': ('立燈', 'floor lamp', ('立燈', '落地燈')),
     'table_lamp': ('桌燈', 'table lamp', ('桌燈', '檯燈')),
     'plant': ('植栽', 'potted plant', ('植栽', '盆栽', '植物')),
-    'cabinet': ('收納櫃', 'storage cabinet', ('收納', '鞋櫃', '櫃子', '衣櫃')),
+    'cabinet': ('收納櫃', 'storage cabinet', ('收納', '鞋櫃', '櫃子')),
+    'wardrobe': ('衣櫃', 'wardrobe', ('衣櫃', '衣櫥')),
     'shelf': ('層架', 'bookshelf', ('層架', '書櫃', '書架')),
     'bed': ('床', 'bed', ('床',)),
     'counter': ('廚房下櫃', 'kitchen base cabinet with worktop', ('流理台', '下櫃', '檯面', '中島', '廚具')),
@@ -113,7 +114,10 @@ ZONE_PIECES = {
     'dining room': ['dining_table', 'dining_chair', 'pendant', 'bench', 'cabinet'],
     'entryway': ['cabinet', 'bench', 'rug', 'pendant'],
     'kitchen': ['counter', 'fridge', 'cooktop', 'hood', 'wall_cabinet', 'cabinet', 'appliance'],
-    'bedroom': ['bed', 'side_table', 'cabinet', 'curtain', 'table_lamp', 'rug'],
+    'bedroom': ['bed', 'side_table', 'wardrobe', 'curtain', 'table_lamp', 'rug', 'desk', 'cabinet', 'pendant'],
+    'study': ['desk', 'dining_chair', 'shelf', 'cabinet', 'floor_lamp', 'table_lamp', 'rug', 'curtain', 'plant'],
+    'bathroom': ['cabinet', 'shelf', 'plant'],
+    'balcony': ['plant', 'armchair', 'side_table', 'bench'],
 }
 _notes = None
 
@@ -139,7 +143,7 @@ def function(item):
     props = item.get('props') or {}
     if props.get('variant_of'):
         return 'other'                       # the same model with its door open or its blind raised
-    for key, words in (('hood', ('抽油煙機',)), ('cooktop', ('瓦斯爐', '電磁爐', 'ih 爐')), ('fridge', ('冰箱',)), ('wall_cabinet', ('吊櫃',)),
+    for key, words in (('wardrobe', ('衣櫃', '衣櫥')), ('hood', ('抽油煙機',)), ('cooktop', ('瓦斯爐', '電磁爐', 'ih 爐')), ('fridge', ('冰箱',)), ('wall_cabinet', ('吊櫃',)),
                        ('counter', ('下櫃', '中島', '流理台'))):
         if any(t in name for t in words):
             return key
@@ -265,7 +269,10 @@ ROOMS = {
     'dining room': (('餐廳','客餐廳','餐桌','dining'), ['table','chair','lamp']),
     'entryway': (('玄關','玄关','entryway','foyer'), ['cabinet','chair','lamp','rug']),
     'kitchen': (('廚房','kitchen'), ['cabinet','appliance','shelf']),
-    'bedroom': (('臥室','bedroom'), ['bed','lamp','cabinet']),
+    'bedroom': (('臥室','臥房','主臥','次臥','bedroom'), ['bed','lamp','cabinet']),
+    'study': (('書房','工作室','study'), ['table','chair','shelf','lamp']),
+    'bathroom': (('浴室','衛浴','廁所','bathroom'), ['cabinet','shelf']),
+    'balcony': (('陽台','balcony'), ['plant','chair']),
 }
 
 

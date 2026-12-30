@@ -117,7 +117,7 @@ def space(items, floors, movable=()):
                     if windows and windows[-1]['item'] == source['id'] and windows[-1]['range'][1] == lo:
                         windows[-1]['range'][1] = hi
                     else:
-                        windows.append(dict(item=source['id'], side=side, at=at, range=[lo, hi]))
+                        windows.append(dict(item=source['id'], side=side, at=at, face=at-out*_inside(source['box'], side, at), range=[lo, hi]))
                 kind = 3 if kind == 2 else kind     # a window is still a wall to stand furniture against
                 # A wall drawn partly on the floor: furniture stands against its face, not the edge of the floor.
                 inset = max((_inside(m[3]['box'], side, at) for m in over if m[2] >= 2), default=0)
@@ -133,7 +133,7 @@ def space(items, floors, movable=()):
                 if kind == 1:
                     face = _inside(source['box'], side, at)
                     inward = strip(lo, hi, -face, -face-DOOR_CLEAR)
-                    openings.append(dict(item=source['id'], side=side, at=at, range=[lo, hi], sliding=source['sliding'], clear=inward))
+                    openings.append(dict(item=source['id'], side=side, at=at, face=at-out*face, range=[lo, hi], sliding=source['sliding'], clear=inward))
                 elif kind == 4:
                     if hi-lo >= LANE:
                         gaps.append(dict(side=side, at=at, range=[lo, hi]))
@@ -192,7 +192,8 @@ def _solve(area, pieces, lanes, seconds, taken=()):
     model = cp_model.CpModel()
     bx0, bz0, bx1, bz1 = (round(v*U) for v in area['bounds'])
     walls = {w['id']: w for w in area['walls']}
-    spans = {w['id']: w for w in area['openings']+area.get('windows', [])}
+    # A curtain hangs on the room side of the glass, also where the wall is drawn partly on the floor.
+    spans = {w['id']: dict(w, at=w.get('face', w['at'])) for w in area['openings']+area.get('windows', [])}
     anchors = {f['id']: f['box'] for f in area['fixed']+area['solids']}
     for w in area.get('windows', []):
         lo, hi = w['range']
@@ -252,7 +253,7 @@ def _solve(area, pieces, lanes, seconds, taken=()):
         # On the ground and in the way of feet: kept out of door clearances and passages.
         ground = layer not in ('rug', 'curtain') and y[0] < 180
         P[name] = dict(spec=p, x=x, z=z, on=on, turns=turns, hw=hw, hd=hd, body=body, reach=reach, layer=layer, y=y,
-                       ground=ground, flat=layer == 'rug')
+                       ground=ground, flat=layer == 'rug', half=(w, d))
         model.add(body[0] >= bx0); model.add(body[1] >= bz0); model.add(body[2] <= bx1); model.add(body[3] <= bz1)
         if pinned:
             model.add(x == round(pinned['x']*U)); model.add(z == round(pinned['z']*U))
@@ -364,8 +365,13 @@ def _solve(area, pieces, lanes, seconds, taken=()):
             side = model.new_int_var(-span, span, name+'.lateral')
             for o, t in zip(a['on'], a['turns']):
                 fx, fz = FRONT[t]
-                model.add((target[0]-x)*fx+(target[1]-z)*fz >= 10*U).only_enforce_if([o, lit])
+                ahead = (target[0]-x)*fx+(target[1]-z)*fz
+                model.add(ahead >= 10*U).only_enforce_if([o, lit])
                 model.add(side == (target[0]-x)*fz-(target[1]-z)*fx).only_enforce_if(o)
+                if not wall:
+                    # Looking at it, not past it: a free-standing piece has its target within about 60 degrees of straight ahead.
+                    model.add(side <= 2*ahead).only_enforce_if([o, lit])
+                    model.add(-side <= 2*ahead).only_enforce_if([o, lit])
             soft(f'{name}.facing', side, 3, span)
         for g in _listed(p.get('gap')):
             target = centre(g['to'])
@@ -381,6 +387,15 @@ def _solve(area, pieces, lanes, seconds, taken=()):
                 model.add(apartness <= round(g['maxCm']*U)).only_enforce_if(lit)
             if 'preferredCm' in g:
                 soft(f"{name}.gap.{g['to']}", apartness-round(g['preferredCm']*U), 2, 2*span)
+        if p.get('before') in P:
+            # On the front side of another piece, whichever way that one ends up turned: a low table before its sofa.
+            t, lit = P[p['before']], relation(f"{name}.before")
+            for o, turn in zip(t['on'], t['turns']):
+                fx, fz = FRONT[turn]
+                # Past its front edge and within its width.
+                model.add((x-t['x'])*fx+(z-t['z'])*fz >= t['half'][1]+5*U).only_enforce_if([o, lit])
+                model.add((x-t['x'])*fz-(z-t['z'])*fx <= t['half'][0]).only_enforce_if([o, lit])
+                model.add((x-t['x'])*fz-(z-t['z'])*fx >= -t['half'][0]).only_enforce_if([o, lit])
         for al in _listed(p.get('align')):
             target = centre(al['to'])
             if not target or al.get('axis') not in ('x', 'z', None):
@@ -613,13 +628,17 @@ def place(area, pieces, seconds=5):
     """
     pieces = [dict(p) for p in pieces]
     dropped, lanes = [], []
-    for _ in range(4):
+    for _ in range(8):
         result = _groups(area, pieces, lanes, seconds)
         if result['status'] == 'blocked':
             names = {c.split('.')[0] for c in result.get('conflicts', [])}
             spare = [p for p in pieces if p.get('optional') and (p['piece'] in names or not names)]
             if spare:
-                # Leave out what was marked as dispensable before giving up.
+                # Leave out what was marked as dispensable before giving up: one piece at a time, the least important
+                # first and, among equals, one that takes floor before a lamp or a curtain that does not.
+                worst = max(p.get('rank', 3) for p in spare)
+                spare = [p for p in spare if p.get('rank', 3) == worst]
+                spare = ([p for p in spare if p.get('layer', 'floor') == 'floor'] or spare)[-1:]
                 dropped += [p['piece'] for p in spare]
                 gone = set(dropped)
                 pieces = [_without(p, gone) for p in pieces if p['piece'] not in gone]
@@ -658,7 +677,7 @@ def _groups(area, pieces, lanes, seconds):
         return n
 
     for p in pieces:
-        refs = [p.get('facing'), (p.get('on') or {}).get('to')]
+        refs = [p.get('facing'), p.get('before'), (p.get('on') or {}).get('to')]
         refs += [r['to'] for key in ('gap', 'align') for r in _listed(p.get(key))]
         for r in refs:
             if r in names:
@@ -686,8 +705,9 @@ def _groups(area, pieces, lanes, seconds):
 def _without(piece, gone):
     """The same piece, minus the relations that pointed at something no longer being placed."""
     piece = dict(piece)
-    if piece.get('facing') in gone:
-        del piece['facing']
+    for key in ('facing', 'before'):
+        if piece.get(key) in gone:
+            del piece[key]
     if (piece.get('on') or {}).get('to') in gone:
         del piece['on']
     for key in ('gap', 'align'):

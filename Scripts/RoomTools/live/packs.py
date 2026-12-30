@@ -1,6 +1,6 @@
 """The installed packs as the catalogue rows the app sends, for checks that run without the app.
 
-M numbers here are not the app's: they belong to one run. Usage: packs.py [request text] prints each piece's candidates.
+M numbers here are not the app's: they belong to one run. Usage: packs.py [request text] [scene file] prints each zone as the model sees it.
 """
 import json
 import sqlite3
@@ -34,7 +34,7 @@ if __name__ == '__main__':
     import zone_design
     sys.stdout.reconfigure(encoding='utf-8')
     prompt = sys.argv[1] if len(sys.argv) > 1 else '北歐風客廳，要有沙發、電視櫃、茶几'
-    scene = json.loads((ROOT/'Content/Homeform/Data/B9.homeform.json').read_text(encoding='utf-8-sig'))
+    scene = json.loads(Path(sys.argv[2] if len(sys.argv) > 2 else ROOT/'Content/Homeform/Data/B9.homeform.json').read_text(encoding='utf-8-sig'))
     job = dict(scene=scene, prompt=prompt, catalog=catalog(), materials=[], height=330, areas=[], images=[], references=0, design=True)
     db = sqlite3.connect(ROOT/'Saved/RoomTools/visual-library.sqlite')
     job['pieces'], choices = visual_library.retrieve(db, job, visual_library.Encoder(ROOT/'Saved/RoomTools/clip-b32'))

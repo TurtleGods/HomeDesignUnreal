@@ -9,7 +9,8 @@ from design_agent import AREAS, ZH, box, requested, zones as labelled
 from visual_library import PIECES, ROOMS, ZONE_PIECES, asked, function, kind as category
 
 SIDE = dict(N='north', S='south', W='west', E='east')
-LIBRARY = dict(living='living room', dining='dining room', entry='entryway', kitchen='kitchen')
+LIBRARY = dict(living='living room', dining='dining room', entry='entryway', kitchen='kitchen', bedroom='bedroom', study='study',
+               bathroom='bathroom', balcony='balcony')
 WALL = .15
 
 
@@ -55,21 +56,123 @@ def zone_list(scene, prompt):
     found = labelled(items, rooms)
     shell = [f'I{n}' for n, i in enumerate(items, 1) if i.get('Shell') and i['Kind'] == 'floorzone']
     marked = any(i['Kind'] == 'floorzone' and not i.get('Shell') and not i.get('IsOutdoor') for i in items)
+    guessed = {}
+    if marked and any(not found[r] for r in rooms):
+        guessed = infer(items)
     groups = []
     for room in rooms:
-        floors = [f['floor'] for f in found[room]] or ([] if marked else shell)
-        if not floors:
-            continue
-        for g in groups:
-            if set(g['floors']) & set(floors):
-                g['rooms'].append(room)
-                g['floors'] = sorted(set(g['floors']) | set(floors), key=lambda f: int(f[1:]))
-                break
-        else:
-            groups.append(dict(rooms=[room], floors=floors))
+        floors = [f['floor'] for f in found[room]] or [f for f, r in guessed.items() if r == room] or ([] if marked else shell)
+        parts = _rooms(items, floors)
+        if len(parts) > 1:
+            # Three bedrooms are three zones. Naming one in the request picks it.
+            named = [p for p in parts if any(_title(items, f) and _title(items, f) in prompt for f in p)]
+            parts = (named or parts)[:4]
+        for part in parts:
+            for g in groups:
+                if set(g['floors']) & set(part):
+                    if room not in g['rooms']:
+                        g['rooms'].append(room)
+                    g['floors'] = sorted(set(g['floors']) | set(part), key=lambda f: int(f[1:]))
+                    break
+            else:
+                groups.append(dict(rooms=[room], floors=part, inferred=not found[room] and bool(guessed),
+                                   title=_title(items, max(part, key=lambda f: _size(items, f))) if len(parts) > 1 else ''))
+    seen = {}
     for g in groups:
-        g.update(key='+'.join(g['rooms']), label='、'.join(ZH[r] for r in g['rooms']))
+        key = '+'.join(g['rooms'])
+        seen[key] = seen.get(key, 0)+1
+        g.update(key=key if seen[key] == 1 else f'{key}{seen[key]}', label=g.pop('title') or '、'.join(ZH[r] for r in g['rooms']))
     return items, groups
+
+
+def _size(items, floor):
+    i = items[int(floor[1:])-1]
+    return i['Width']*i['Depth']
+
+
+def _title(items, floor):
+    """The name a floor goes by: 「B03F07 主臥室地板」 is 主臥室."""
+    import re
+    i = items[int(floor[1:])-1]
+    name = re.sub(r'^[A-Za-z0-9\-_]+\s*', '', (i.get('PlanLabel') or i.get('Name') or '').strip())
+    return re.sub(r'(地板|地面|floor)$', '', name).strip()
+
+
+def _rooms(items, floors):
+    """Floors that touch each other are one room."""
+    rest, parts = list(floors), []
+    while rest:
+        part, grew = [rest.pop(0)], True
+        while grew:
+            grew = False
+            for f in list(rest):
+                b = box(items[int(f[1:])-1])
+                for g in part:
+                    c = box(items[int(g[1:])-1])
+                    # A shared edge, or an overlap, of at least 30 cm, with no wall standing along most of it.
+                    dx, dz = min(b[2], c[2])-max(b[0], c[0]), min(b[3], c[3])-max(b[1], c[1])
+                    if dx >= -3 and dz >= -3 and max(dx, dz) >= 30 and not _walled(items, b, c):
+                        part.append(f); rest.remove(f); grew = True
+                        break
+        parts.append(sorted(part, key=lambda f: int(f[1:])))
+    # A threshold or a vestibule is no room of its own: it goes with the room it touches.
+    big = [p for p in parts if sum(_size(items, f) for f in p) >= 1.5] or parts[:1]
+    for small in [p for p in parts if p not in big]:
+        for f in small:
+            b = box(items[int(f[1:])-1])
+            for part in big:
+                if any(min(b[2], c[2])-max(b[0], c[0]) >= -3 and min(b[3], c[3])-max(b[1], c[1]) >= -3
+                       for c in (box(items[int(g[1:])-1]) for g in part)):
+                    part.append(f)
+                    break
+    return [sorted(p, key=lambda f: int(f[1:])) for p in big]
+
+
+def _walled(items, b, c):
+    """Whether walls or doors stand along most of the edge two floors share."""
+    l, u, r, d = max(b[0], c[0]), max(b[1], c[1]), min(b[2], c[2]), min(b[3], c[3])
+    along = 0 if r-l >= d-u else 1                      # the shared edge runs along x or along z
+    strip = [l, u-14, r, d+14] if along == 0 else [l-14, u, r+14, d]
+    length = (r-l) if along == 0 else (d-u)
+    covered = 0
+    for i in items:
+        if i['Kind'] in ('wall', 'doorway', 'windowwall', 'slidingdoor') and not i.get('Shell'):
+            w = box(i)
+            if min(w[2], strip[2]) > max(w[0], strip[0]) and min(w[3], strip[3]) > max(w[1], strip[1]):
+                covered += max(0, min(w[along+2], strip[along+2])-max(w[along], strip[along]))
+    return covered >= .6*length
+
+
+def infer(items):
+    """A guess at what each unlabelled floor is, from what stands on it and its size. Labelled floors are left alone."""
+    known = [a for aliases, _ in AREAS.values() for a in aliases]
+    floors = [(f'I{n}', i) for n, i in enumerate(items, 1) if i['Kind'] == 'floorzone' and not i.get('Shell')
+              and not any(a in ((i.get('PlanLabel') or '')+' '+(i.get('Name') or '')).lower() for a in known)]
+    guess = {}
+    inside = lambda i, b: b[0] <= i.get('X', 0)*100 <= b[2] and b[1] <= i.get('Z', 0)*100 <= b[3]
+    for f, i in floors:
+        b, area = box(i), i['Width']*i['Depth']
+        names = ' '.join((o.get('Name') or '')+(o.get('ModelId') or '') for o in items if o['Kind'] not in STRUCTURE and inside(o, b))
+        if i.get('IsOutdoor'):
+            guess[f] = 'balcony'
+        elif any(t in names for t in ('馬桶', '浴缸', '淋浴', '洗手台', 'toilet')):
+            guess[f] = 'bathroom'
+        elif any(t in names for t in ('檯面', '流理台', '瓦斯爐', '冰箱', '廚')):
+            guess[f] = 'kitchen'
+        elif area < 1.2:
+            continue                # a threshold or a recess
+        elif area < 4.5:
+            guess[f] = 'bathroom'
+        else:
+            guess[f] = 'bedroom'
+    # The largest room that is not wet, outdoors or a kitchen is where people sit together.
+    dry = [f for f, i in floors if guess.get(f) == 'bedroom']
+    if dry:
+        guess[max(dry, key=lambda f: _size(items, f))] = 'living'
+    return guess
+
+
+STRUCTURE = ('floorzone', 'wall', 'doorway', 'windowwall', 'slidingdoor', 'column', 'beam', 'ceilingpanel')
 
 
 def _beyond(items, edge, skip):
@@ -96,6 +199,8 @@ def describe(items, zone, height):
     b = area['bounds']
     lines = [f"ZONE {zone['key']} ({zone['label']}). x {b[0]:.0f}..{b[2]:.0f}, z {b[1]:.0f}..{b[3]:.0f} cm, ceiling {height:.0f} cm. "
              f"North is smaller z (top of the plan), west is smaller x."]
+    if zone.get('inferred'):
+        lines.append('The plan does not label this room. What it is was guessed from its size and what stands in it.')
     if area['holes']:
         lines.append('Not part of the zone: '+'; '.join(f"x {h[0]:.0f}..{h[2]:.0f} z {h[1]:.0f}..{h[3]:.0f}" for h in area['holes']))
     lines.append('WALLS id, side, where, free length')
@@ -115,6 +220,9 @@ def describe(items, zone, height):
         lines.append('OPEN SIDES id, side, where, continues into')
         for o in area['open']:
             lines.append(f"{o['id']} {SIDE[o['side']]}, {_run(o)}, {_beyond(items, o, zone['floors']) or 'the next space'}")
+    light = [f"{SIDE[g['side']]} ({g['id']})" for g in area['windows']]+[f"{SIDE[o['side']]} ({o['id']}, glass door)" for o in area['openings'] if o['sliding']]
+    lines.append('DAYLIGHT from '+', '.join(light)+'. Seats and desks gain from it; a screen facing it glares.' if light else
+                 'DAYLIGHT none: this zone has no window of its own. Rely on lamps.')
     if area['fixed']:
         lines.append('ALREADY THERE, not moved: id, name, footprint')
         for f in area['fixed'][:24]:
@@ -285,7 +393,13 @@ def _smaller(conflicts, meta, catalog, done=()):
     return None
 
 
-def compile_zone(job, swaps=(), left=()):
+def _fits(area, spec):
+    """The walls a piece can stand against when nothing else is in the zone."""
+    alone = {k: v for k, v in spec.items() if k in ('piece', 'size', 'layer', 'y', 'clear')}
+    return [w['id'] for w in area['walls'] if placement.place(area, [dict(alone, against=w['id'])])['status'] == 'ok']
+
+
+def compile_zone(job, swaps=(), left=(), moved=()):
     """Relations for one zone in, an action list and a report out. Nothing is written anywhere."""
     ask = job['compile']
     items = scene_items(job['scene'])
@@ -294,7 +408,12 @@ def compile_zone(job, swaps=(), left=()):
     area = placement.space(items, ask['floors'])
     known = {w['id'] for w in area['walls']+area['openings']+area['windows']+area['open']} | {f['id'] for f in area['fixed']}
     notes, specs, meta, riders = [], [], {}, []
-    wanted = [p for p in ask['pieces'] if p.get('id')]
+    # 「M82 橡木色收納床」 is M82: the model sometimes repeats the name it read.
+    short = lambda p: dict(p, model=str(p.get('model') or '').split(' ')[0])
+    # A revision moves only what it changes: a piece given exactly as before stays where the last trial put it.
+    previous = ask.get('previous') or {}
+    before, kept_from = previous.get('at') or {}, {q.get('id'): short(q) for q in previous.get('pieces') or []}
+    wanted = [short(p) for p in ask['pieces'] if p.get('id')]
     names = {p['id'] for p in wanted}
 
     def ref(value, piece, what):
@@ -306,6 +425,7 @@ def compile_zone(job, swaps=(), left=()):
         return None
 
     # What rests on a piece is not solved itself: something hung over it lines up with its support.
+    by_id = {p['id']: p for p in wanted}
     carried = {p['id']: p.get('on') for p in wanted if catalog.get(p.get('model')) and role(catalog[p['model']])['layer'] == 'support'}
     for p in wanted:
         name, m = p['id'], catalog.get(p.get('model'))
@@ -326,7 +446,12 @@ def compile_zone(job, swaps=(), left=()):
             riders.append((name, on))
             continue
         y0 = bottom(m, height)
-        spec = dict(piece=name, size=[w, d], layer=r['layer'], y=[y0, y0+h], optional=bool(p.get('optional')))
+        # 1 the zone is pointless without it, 2 expected, 3 good to have, 4 a finishing touch. From 3 on it may be left out.
+        rank = meta[name]['rank'] = min(4, max(1, int(p.get('priority') or (3 if p.get('optional') else 2))))
+        spec = dict(piece=name, size=[w, d], layer=r['layer'], y=[y0, y0+h], optional=rank >= 3, rank=rank)
+        last = before.get(name)
+        if last and kept_from.get(name) == p and last.get('model') == m['ref'] and r['layer'] in ('floor', 'wall'):
+            spec['fixed'] = dict(x=last['x'], z=last['z'], rotation=last['rotation'])     # not changed, so not moved
         if r.get('clear'):
             spec['clear'] = r['clear']
         against = ref(p.get('against'), name, 'against')
@@ -342,11 +467,27 @@ def compile_zone(job, swaps=(), left=()):
             notes.append(f"{name}: a curtain needs against with a window G or sliding door D id, skipped")
             del meta[name]
             continue
+        if r['layer'] == 'curtain':
+            # Cloth is cut to the window: a little wider than the glass, and never wider than the room at that wall.
+            glass = next(g for g in area['windows']+area['openings'] if g['id'] == spec['against'])
+            lo, hi = glass['range']
+            b0, b1 = (area['bounds'][0], area['bounds'][2]) if glass['side'] in 'NS' else (area['bounds'][1], area['bounds'][3])
+            fit = min(w, hi-lo+60, 2*min((lo+hi)/2-b0, b1-(lo+hi)/2)-2)
+            # A wall end or a column beside the window can still be in the way: narrow it until it hangs.
+            while fit > max(40, hi-lo-40) and placement.place(area, [dict(spec, size=[fit, d])])['status'] != 'ok':
+                fit -= 15
+            if 30 <= fit < w-1:
+                spec['size'], meta[name]['width'] = [fit, d], fit
         if r['layer'] == 'wall' and 'against' not in spec:
             notes.append(f"{name}: it is wall mounted and needs against with a wall id, skipped")
             del meta[name]
             continue
         facing = ref(p.get('facing'), name, 'facing')
+        screen = facing in names and catalog.get(by_id.get(facing, {}).get('model'))
+        asked_near = {g.get('to') for g in p.get('near') or []}
+        if screen and function(m) in ('sofa', 'armchair') and function(screen) in ('tv', 'tvstand') and facing not in asked_near:
+            # Nobody watches a screen from half a metre. Kept even when other distances are relaxed.
+            p = dict(p, near=list(p.get('near') or [])+[dict(to=facing, cm=250, least=110, most=450)])
         if facing and facing not in names and spec.get('against', '')[:1] == 'W':
             facing = None       # against a wall the front already points into the room
         if facing and r['layer'] == 'floor':
@@ -356,7 +497,8 @@ def compile_zone(job, swaps=(), left=()):
             to = ref(g.get('to'), name, 'near')
             if to and to[:1] != 'O':
                 cm = max(0, min(400, g.get('cm', 0)))   # the app refuses overlapping furniture
-                gaps.append(dict(to=to, preferredCm=cm, minCm=max(0, cm-15), maxCm=cm+45))
+                gaps.append(dict(to=to, preferredCm=cm, minCm=g['least'], maxCm=g['most'], keep=True) if 'least' in g else
+                            dict(to=to, preferredCm=cm, minCm=max(0, cm-15), maxCm=cm+45))
         if gaps:
             spec['gap'] = gaps
         align = ref(p.get('align'), name, 'align')
@@ -364,6 +506,9 @@ def compile_zone(job, swaps=(), left=()):
             spec['align'] = [dict(to=align, exact=r['layer'] == 'wall')]
         elif gaps and r['kind'] == 'table' and r['layer'] == 'floor' and gaps[0]['to'] in names:
             spec['align'] = [dict(to=gaps[0]['to'])]      # a table kept near a seat sits in front of it, not beside it
+        seat = next((g['to'] for g in gaps if g['to'] in names and function(catalog.get(by_id[g['to']].get('model')) or m) == 'sofa'), None)
+        if seat and function(m) == 'coffee_table':
+            spec['before'] = seat
         if r['layer'] == 'wall' and on and not align:
             spec['align'] = [dict(to=on, exact=True)]
         if r['layer'] in ('rug', 'overhead'):
@@ -397,9 +542,13 @@ def compile_zone(job, swaps=(), left=()):
     result = placement.place(area, specs) if specs else dict(
         status='ok' if any(on in known and on[:1] == 'I' for _, on in riders) else 'none', placements=[], deviations=[], dropped=[])
     relaxed = False
+    held = [s['piece'] for s in specs if 'fixed' in s]
+    if result['status'] != 'ok' and held:
+        return compile_zone(dict(job, compile={k: v for k, v in ask.items() if k != 'previous'}), swaps, left, moved)
     if result['status'] == 'blocked':
         # Distances are wishes. Try once more holding only walls, facing and clearances.
-        loose = [dict(s, gap=[dict(to=g['to'], preferredCm=g['preferredCm'], minCm=0) for g in s['gap']]) if 'gap' in s else s for s in specs]
+        loose = [dict(s, gap=[g if g.get('keep') else dict(to=g['to'], preferredCm=g['preferredCm'], minCm=0) for g in s['gap']])
+                 if 'gap' in s else s for s in specs]
         again = placement.place(area, loose)
         if again['status'] == 'ok':
             result, relaxed = again, True
@@ -409,18 +558,29 @@ def compile_zone(job, swaps=(), left=()):
         if swap:
             name, m = swap
             pieces = [dict(p, model=m['ref']) if p.get('id') == name else p for p in ask['pieces']]
-            out = compile_zone(dict(job, compile=dict(ask, pieces=pieces)), swaps+((name, meta[name]['model'], m),), left)
+            out = compile_zone(dict(job, compile=dict(ask, pieces=pieces)), swaps+((name, meta[name]['model'], m),), left, moved)
             if out['status'] == 'ok':
                 return out
+    stuck = [s for s in specs if s.get('against', '')[:1] == 'W' and f"{s['piece']}.against" in result.get('conflicts', [])][:3] \
+        if result['status'] == 'blocked' else []
+    fits = {s['piece']: _fits(area, s) for s in stuck}
+    if stuck and not swaps and not left and not moved:
+        # Another strategy before giving a piece up: the wall it was given cannot take it, another one can.
+        for s in stuck:
+            for wall in [w for w in fits[s['piece']] if s['against'] not in fits[s['piece']]][:2]:
+                pieces = [dict(p, against=wall) if p.get('id') == s['piece'] else p for p in ask['pieces']]
+                out = compile_zone(dict(job, compile=dict(ask, pieces=pieces)), (), (), ((s['piece'], s['against'], wall),))
+                if out['status'] == 'ok':
+                    return out
     if result['status'] == 'blocked' and not swaps and len(left) < 2:
         # Better most of the zone than none of it: leave out the piece the conflict names, the least important first.
         named = {c.split('.')[0] for c in result.get('conflicts', [])}
         order = [s['piece'] for s in specs]
         rest = order[:0:-1] + (order[:1] if len(order) > 1 or riders else [])      # the first piece goes last, and never alone
         solid = {s['piece'] for s in specs if s['layer'] == 'floor'}       # a lamp or a rug rarely is what does not fit
-        for name in sorted(rest, key=lambda n: (n not in named, n not in solid)):
+        for name in sorted(rest, key=lambda n: (meta[n]['rank'] == 1, n not in named, n not in solid, -meta[n]['rank'])):
             pieces = [p for p in ask['pieces'] if p.get('id') != name]
-            out = compile_zone(dict(job, compile=dict(ask, pieces=pieces)), (), left+((name, meta[name]['model']),))
+            out = compile_zone(dict(job, compile=dict(ask, pieces=pieces)), (), left+((name, meta[name]['model']),), moved)
             if out['status'] == 'ok':
                 return out
             if len(left) or name not in named:
@@ -428,12 +588,14 @@ def compile_zone(job, swaps=(), left=()):
     hints = []
     if result['status'] == 'blocked':
         # Say where a piece does fit, so the next answer does not try the same wall again.
-        for s in [s for s in specs if s.get('against', '')[:1] == 'W' and f"{s['piece']}.against" in result.get('conflicts', [])][:3]:
-            alone = {k: v for k, v in s.items() if k in ('piece', 'size', 'layer', 'y', 'clear')}
-            fits = [w['id'] for w in area['walls'] if placement.place(area, [dict(alone, against=w['id'])])['status'] == 'ok']
-            here = s['against'] in fits
-            hints.append(f"{s['piece']} alone fits against: {', '.join(fits) or 'no wall, use a smaller model'}"
-                         + ('' if here or not fits else f". It does not fit against {s['against']}."))
+        for s in stuck:
+            here = s['against'] in fits[s['piece']]
+            hints.append(f"{s['piece']} alone fits against: {', '.join(fits[s['piece']]) or 'no wall, use a smaller model'}"
+                         + ('' if here or not fits[s['piece']] else f". It does not fit against {s['against']}."))
+    for name, old, new in moved:
+        notes.append(f"{name}: it does not fit against {old}, placed against {new} instead. Keep {new} or choose another wall.")
+    if held and result['status'] == 'ok':
+        notes.append('Kept where the last trial put them, as you did not change them: '+', '.join(held))
     for name, m in left:
         notes.append(f"{name}: {m['ref']} {m['name']} left out, the zone has no arrangement with it. Leave it out or give it another wall or a smaller model.")
     for name, old, new in swaps:
@@ -447,6 +609,8 @@ def compile_zone(job, swaps=(), left=()):
             changes = [dict(field='X', value=f"{p['x']:.1f}"), dict(field='Z', value=f"{p['z']:.1f}")]
             if p['rotation']:
                 changes.append(dict(field='Rotation', value=str(p['rotation'])))
+            if 'width' in meta[p['piece']]:
+                changes.append(dict(field='Width', value=f"{meta[p['piece']]['width']:.0f}"))
             actions.append(dict(op='add', target=_number(p['piece'], offset), source=m['ref'], changes=changes))
             b = p['box']
             lines.append(f"{p['piece']} {m['name']}: centre x {p['x']:.0f} z {p['z']:.0f}, front faces {FACES[p['rotation']]}, "
@@ -478,7 +642,7 @@ def compile_zone(job, swaps=(), left=()):
                 dict(field='Support', value=_number(on, offset))]))
             lines.append(f"{name} {m['name']}: on {on}")
     for f in ask.get('finishes') or []:
-        material, surface = f.get('material', ''), f.get('surface')
+        material, surface = str(f.get('material') or '').split(' ')[0], f.get('surface')
         if material not in {m['ref'] for m in job.get('materials', [])}:
             notes.append(f"finish {material} is not a material id, ignored")
             continue
@@ -501,10 +665,13 @@ def compile_zone(job, swaps=(), left=()):
     if result.get('dropped'):
         report.append('Left out for lack of space (optional): '+', '.join(result['dropped']))
     for d in result.get('deviations', []):
-        report.append(f"Not fully met: {d['relation']} is off by {d['offCm']:.0f} cm")
+        # Centring on a wall is only a tie-break: reporting it sends the next answer after something that is not wrong.
+        if not d['relation'].endswith('.centre'):
+            report.append(f"Not fully met: {d['relation']} is off by {d['offCm']:.0f} cm")
     report += notes
     return dict(status=result['status'], actions=actions, report='\n'.join(report), placed=sum(a['op'] == 'add' for a in actions),
-                skipped=len(notes)-len(swaps), relaxed=relaxed, swapped=len(swaps), left=len(left))
+                skipped=len(notes)-len(swaps), relaxed=relaxed, swapped=len(swaps), left=len(left), moved=len(moved), held=len(held),
+                at={n: dict(x=p['x'], z=p['z'], rotation=p['rotation'], model=meta[n]['model']['ref']) for n, p in at.items()})
 
 
 FACES = {0: 'south', 90: 'east', 180: 'north', 270: 'west'}

@@ -16,14 +16,22 @@ AREAS = {
     'dining': (('餐廳','餐厅','餐桌','dining','過渡帶'), '核對用餐人數，長凳靠牆，保留椅子拉出空間。吊燈對準桌面，避開行走區。'),
     'entry': (('玄關','玄关','entryway','foyer'), '鞋櫃及換鞋凳避開入口與門扇，核對柱邊淨寬，安排照明與置物。'),
     'kitchen': (('廚房','厨房','kitchen'), '依實際櫃體檢查水槽、爐具、冰箱、備餐區和抽油煙機。水槽上不可放電器，保留陽台入口。'),
+    'bedroom': (('臥室','卧室','臥房','主臥','次臥','bedroom'), '床頭靠實牆，不放在窗下，也不正對房門。床的兩側或至少一側與床尾留走道。衣櫃靠牆，門前可開啟。床頭櫃貼著床頭兩側。'),
+    'study': (('書房','工作室','study','home office'), '書桌靠牆或面向房內，側面採光優於背光。椅子後方留退椅空間。書櫃靠實牆，不擋窗。'),
+    'bathroom': (('浴室','衛浴','廁所','bathroom'), '只放不怕潮的收納與小物，不擋門與既有衛浴設備。'),
+    'balcony': (('陽台','阳台','balcony'), '保留通行與晾曬空間，只放少量植栽或一張椅子，不擋門。'),
 }
-NEEDS = {'living':['sofa','tv'], 'dining':['table','seat'], 'entry':['storage'], 'kitchen':['sink','cooktop','fridge']}
+# What 全屋 means: the rooms people furnish. Bathrooms and balconies are designed only when named.
+WHOLE = ('living', 'dining', 'entry', 'kitchen', 'bedroom', 'study')
+NEEDS = {'living':['sofa','tv'], 'dining':['table','seat'], 'entry':['storage'], 'kitchen':['sink','cooktop','fridge'],
+         'bedroom':['bed'], 'study':['desk'], 'bathroom':[], 'balcony':[]}
 TERMS = {'tv':('電視','电视','television',' tv'), 'pendant':('吊燈','吊灯','pendant'), 'sofa':('沙發','沙发','sofa'),
          'fridge':('冰箱','fridge'), 'table':('餐桌','dining table'), 'storage':('鞋櫃','鞋柜'), 'sink':('水槽',),
-         'cooktop':('瓦斯爐','爐具','cooktop'), 'rug':('地毯','rug'), 'curtain':('窗簾','curtain')}
+         'cooktop':('瓦斯爐','爐具','cooktop'), 'rug':('地毯','rug'), 'curtain':('窗簾','curtain'),
+         'bed':('雙人床','單人床','床架','床組'), 'desk':('書桌','辦公桌')}
 LABEL = dict(tv='電視',sofa='沙發',table='餐桌',seat='餐椅或長凳',storage='玄關收納',sink='水槽',
-             cooktop='爐具',fridge='冰箱',pendant='吊燈',rug='地毯',curtain='窗簾')
-ZH = dict(living='客廳', dining='餐廳', entry='玄關', kitchen='廚房')
+             cooktop='爐具',fridge='冰箱',pendant='吊燈',rug='地毯',curtain='窗簾',bed='床',desk='書桌')
+ZH = dict(living='客廳', dining='餐廳', entry='玄關', kitchen='廚房', bedroom='臥室', study='書房', bathroom='浴室', balcony='陽台')
 
 
 def has(text, words):
@@ -33,7 +41,9 @@ def has(text, words):
 def requested(text):
     import re
     positive = re.sub(r'(?:不需要|不用|不要|不含|不設計|不動|保留原有|維持原樣|except |without |no )[^，。；、,\n]{0,18}', '', text.lower())
-    rooms = [k for k,(aliases,_) in AREAS.items() if has(positive, aliases) or '全屋' in positive]
+    # A room that is only passed on the way is not a room to design: 「保留通往陽台的動線」.
+    positive = re.sub(r'(?:通往|通到|前往|靠近|面向|鄰近|連接|朝向)[^，。；、,\n]{0,8}', '', positive)
+    rooms = [k for k,(aliases,_) in AREAS.items() if has(positive, aliases) or ('全屋' in positive and k in WHOLE)]
     return rooms, {k for k,t in TERMS.items() if has(positive,t)}
 
 
@@ -146,7 +156,7 @@ def roles(i):
     name = i.get('Name','')+' '+i.get('ModelId','')
     kind = (i.get('Properties') or {}).get('type',i['Kind'])
     keys = {k for k,t in TERMS.items() if has(name,t)}
-    if kind in ('sofa','sink','fridge','cooktop','rug','curtain','tv'):
+    if kind in ('sofa','sink','fridge','cooktop','rug','curtain','tv','bed'):
         keys.add(kind)
     if '電視櫃' in name or 'tv-console' in name:
         keys.discard('tv')

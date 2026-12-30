@@ -1,5 +1,6 @@
 """Zone design checks on invented rooms and an invented catalogue. No API, no Unreal."""
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -146,8 +147,10 @@ class CompileTests(unittest.TestCase):
 
     def test_too_much_furniture_says_which_relations_clash(self):
         out = self.compile([piece(n, 1, against='W4') for n in range(1, 4)])
-        self.assertEqual((out['status'], out['actions']), ('blocked', []))
-        self.assertIn('N1.against', out['report'])
+        # Three sofas on a wall that takes one: the first stays, the report names the two left out.
+        self.assertEqual((out['status'], len(out['actions']), out['left']), ('ok', 1, 2))
+        self.assertIn('N3: M1', out['report'])
+        self.assertIn('left out', out['report'])
         out = self.compile([piece(1, 1, against='W1'), piece(2, 4, near=[dict(to='N1', cm=0)], against='W3')])
         self.assertEqual(out['status'], 'ok')
         self.assertTrue(out['relaxed'])
@@ -192,6 +195,87 @@ class PieceTests(unittest.TestCase):
         self.assertIn('floor lamp 立燈: none. the catalogue has no floor lamp', listing)
         self.assertNotIn('bed', listing)                       # not a living room piece and not asked for
         self.assertIn('curtain 窗簾', listing)
+
+    def test_the_least_important_piece_is_the_one_left_out(self):
+        # Two sofas on a wall for one. The later one would go, unless it is the one that matters.
+        ask = dict(floors=['I1'], pieces=[piece(1, 1, against='W3', priority=3), piece(2, 1, against='W3', priority=1)])
+        out = run(job(self.scene, compile=ask))
+        self.assertEqual(out['status'], 'ok')
+        self.assertIn('Left out for lack of space (optional): N1', out['report'])
+        self.assertEqual([a['target'] for a in out['actions']], ['N2'])
+        # With equal priorities it is the later one.
+        out = run(job(self.scene, compile=dict(floors=['I1'], pieces=[piece(1, 1, against='W3'), piece(2, 1, against='W3')])))
+        self.assertEqual([a['target'] for a in out['actions']], ['N1'])
+
+    def test_a_piece_that_does_not_fit_its_wall_is_tried_on_another(self):
+        scene = json.loads(B9.read_text(encoding='utf-8-sig'))
+        kitchen = next(z for z in zone_design.context(job(scene, '設計廚房', catalog=self.catalog)) if z['key'] == 'kitchen')
+        fridge = model(31, '雙門冰箱', 'object', 85, 70, 178)
+        # 70 deep on the west wall reaches into the clearance of the north door, and the rest of that wall is too short.
+        ask = dict(floors=kitchen['floors'], pieces=[piece(1, 31, against='W5')])
+        out = run(job(scene, catalog=CATALOG+[fridge], compile=ask))
+        self.assertEqual((out['status'], out['moved']), ('ok', 1))
+        self.assertRegex(out['report'], r'N\d: it does not fit against W5, placed against W\d instead')
+
+    def test_a_revision_moves_only_what_it_changes(self):
+        first = [piece(1, 1, against='W3'), piece(2, 4, near=[dict(to='N1', cm=40)])]
+        one = run(job(self.scene, catalog=self.catalog, compile=dict(floors=['I1'], pieces=first)))
+        self.assertEqual(one['status'], 'ok')
+        # The table changes, the sofa is sent again as it was.
+        second = [first[0], piece(2, 4, near=[dict(to='N1', cm=60)])]
+        two = run(job(self.scene, catalog=self.catalog, compile=dict(floors=['I1'], pieces=second, previous=dict(pieces=first, at=one['at']))))
+        self.assertEqual((two['status'], two['held']), ('ok', 1))
+        self.assertEqual(two['at']['N1'], one['at']['N1'])
+        self.assertIn('Kept where the last trial put them, as you did not change them: N1', two['report'])
+
+    def test_bedrooms_are_separate_zones_and_a_named_one_is_picked(self):
+        scene = json.loads(B9.read_text(encoding='utf-8-sig'))
+        zones = zone_design.context(job(scene, '全屋北歐風設計', catalog=self.catalog))
+        self.assertEqual([z['key'] for z in zones], ['living', 'dining', 'entry', 'kitchen', 'bedroom', 'bedroom2', 'bedroom3'])
+        self.assertEqual(len({z['label'] for z in zones}), 7)
+        self.assertEqual({tuple(z['rooms']) for z in zones[4:]}, {('bedroom',)})
+        # A balcony on the way to somewhere is not a balcony to design.
+        self.assertEqual([z['key'] for z in zone_design.context(job(scene, '設計客廳，保留通往陽台的動線', catalog=self.catalog))], ['living'])
+        self.assertIn('DAYLIGHT', zones[0]['text'])
+        label = zones[5]['label']
+        only = zone_design.context(job(scene, f'設計{label}', catalog=self.catalog))
+        self.assertEqual([(z['key'], z['floors']) for z in only], [('bedroom', zones[5]['floors'])])
+
+    def test_unlabelled_floors_are_guessed_from_their_size(self):
+        scene = json.loads(B9.read_text(encoding='utf-8-sig'))
+        for n, i in enumerate(scene['Items']):
+            if i['Kind'] == 'floorzone':
+                i['Name'], i['PlanLabel'] = f'floor {n}', ''
+        zones = zone_design.context(job(scene, '設計客廳和臥室', catalog=self.catalog))
+        self.assertEqual(zones[0]['key'], 'living')
+        self.assertIn('does not label this room', zones[0]['text'])
+        self.assertGreaterEqual(len([z for z in zones if z['rooms'] == ['bedroom']]), 2)
+        # The largest dry room is the living room.
+        sizes = {f: i['Width']*i['Depth'] for f, i in ((f'I{n}', i) for n, i in enumerate(scene['Items'], 1)) if i['Kind'] == 'floorzone'}
+        self.assertEqual(max(sizes, key=sizes.get), zones[0]['floors'][0])
+
+    def test_on_another_plan_a_sofa_keeps_its_distance_and_a_curtain_is_cut_to_the_window(self):
+        scene = json.loads(B9.with_name('B03F07.homeform.json').read_text(encoding='utf-8-sig'))
+        catalog = CATALOG+[model(40, '紗簾 275', 'curtain', 275, 14, 250), model(41, '雙人床', 'bed', 152, 190, 45)]
+        bedroom = zone_design.context(job(scene, '設計主臥室', catalog=catalog))[0]
+        self.assertEqual(bedroom['key'], 'bedroom')
+        window = re.search(r'window (G\d) at z (\d+)\.\.(\d+)', bedroom['text'])
+        ask = dict(floors=bedroom['floors'], pieces=[piece(1, 41, against='W4'), piece(2, 40, against=window.group(1))])
+        out = run(job(scene, catalog=catalog, compile=ask))
+        self.assertEqual((out['status'], out['left']), ('ok', 0))
+        curtain = fields(out['actions'][1])
+        # Narrower than the model, at least as wide as the glass, and on the room side of the wall.
+        self.assertTrue(int(window.group(3))-int(window.group(2)) <= float(curtain['Width']) < 275)
+        self.assertLess(float(curtain['X']), 395)
+        # The living room is 287 cm deep with ways in on three sides. The sofa still looks at the screen from 110 cm or more.
+        living = zone_design.context(job(scene, '設計客廳', catalog=catalog))[0]
+        wall = re.search(r'(W\d) south wall, x 88', living['text']).group(1)
+        ask = dict(floors=living['floors'], pieces=[piece(1, 2, against=wall), piece(2, 1, facing='N1')])
+        out = run(job(scene, catalog=catalog, compile=ask))
+        self.assertEqual((out['status'], out['left']), ('ok', 0), out['report'])
+        boxes = {n: [float(v) for v in re.search(n+r' [^\n]*occupies x (-?\d+)\.\.(-?\d+) z (-?\d+)\.\.(-?\d+)', out['report']).groups()] for n in ('N1', 'N2')}
+        a, b = boxes['N1'], boxes['N2']
+        self.assertGreaterEqual(max(max(a[0], b[0])-min(a[1], b[1]), max(a[2], b[2])-min(a[3], b[3])), 109, out['report'])
 
     def test_a_wall_says_what_already_stands_along_it(self):
         scene = json.loads(B9.read_text(encoding='utf-8-sig'))
