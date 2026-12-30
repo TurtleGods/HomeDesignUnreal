@@ -2,6 +2,7 @@
 
 Reads the scene and the catalogue. Never returns a project, a path or a command.
 """
+import time
 import math
 
 import placement
@@ -399,8 +400,52 @@ def _fits(area, spec):
     return [w['id'] for w in area['walls'] if placement.place(area, [dict(alone, against=w['id'])])['status'] == 'ok']
 
 
-def compile_zone(job, swaps=(), left=(), moved=()):
-    """Relations for one zone in, an action list and a report out. Nothing is written anywhere."""
+def compile_zone(job):
+    """Relations for one zone in, an action list and a report out. Other arrangements of the same pieces are solved as well
+    and the one that holds best is kept, so that comparing them costs no further request."""
+    ask, started = job['compile'], time.time()
+    first = _compile(job)
+    first['pieces'] = ask['pieces']
+    last = ask.get('previous') or {}
+    if last and first['status'] == 'ok':
+        # A revision may solve to what is already on screen, when the model it asked for did not fit either.
+        spot = lambda at: {n: (round(p['x']), round(p['z']), p['rotation'], p['model']) for n, p in at.items()}
+        rest = lambda pieces: [p for p in pieces if p.get('id') not in first['at']]
+        first['same'] = spot(first['at']) == spot(last.get('at') or {}) and rest(ask['pieces']) == rest(last.get('pieces') or [])
+    options = [o for o in ask.get('options') or [] if o.get('moves')][:2]
+    if not options or ask.get('previous') or first['status'] == 'invalid':
+        return first
+    tried = [('as given', first)]
+    for n, o in enumerate(options, 1):
+        if time.time()-started > 150:
+            break       # comparing is a bonus: the person is waiting for the first render
+        moves = {m.get('id'): m for m in o['moves']}
+        # What the first arrangement learnt about sizes holds for the others: start from the models that fitted.
+        fitted = lambda p: dict(p, model=first['at'][p['id']]['model']) if p.get('id') in first['at'] else p
+        pieces = [dict(fitted(p), against=moves[p['id']].get('against', ''), facing=moves[p['id']].get('facing', '')) if p.get('id') in moves
+                  else fitted(p) for p in ask['pieces']]
+        # One direct attempt each: an arrangement that needs rescuing is not the better one.
+        out = _compile(dict(job, compile=dict(ask, pieces=pieces)), quick=True)
+        out['pieces'] = pieces
+        tried.append((str(o.get('name') or f'option {n}'), out))
+    # A clear margin: the arrangement the designer put first wins unless another is plainly better.
+    name, best = min(tried, key=lambda t: _cost(t[1])+(0 if t[1] is first else 20))
+    line = 'ARRANGEMENTS solved locally: '+'; '.join(
+        n+': '+('not solvable' if o['status'] != 'ok' else '%d placed, compromise %.0f' % (o['placed'], _cost(o))) for n, o in tried)
+    line += f'. Kept: {name}. The pieces below are that arrangement: revise from it.'
+    return dict(best, report=line+'\n'+best['report'], strategy=name, strategies=len(tried))
+
+
+def _cost(out):
+    """How much an arrangement gives up: pieces left out weigh most, then swaps and moves. Distances are not counted:
+    an arrangement that asks for less, a sofa turned to the window instead of the screen, would win for asking less."""
+    if out['status'] != 'ok':
+        return 1e6
+    return 120*out['left']+50*out['dropped']+40*out['skipped']+30*out['swapped']+25*out['moved']
+
+
+def _compile(job, swaps=(), left=(), moved=(), quick=False):
+    """One arrangement: relations in, an action list and a report out. Nothing is written anywhere."""
     ask = job['compile']
     items = scene_items(job['scene'])
     catalog = {m['ref']: m for m in job['catalog']}
@@ -469,6 +514,8 @@ def compile_zone(job, swaps=(), left=(), moved=()):
             continue
         if r['layer'] == 'curtain':
             # Cloth is cut to the window: a little wider than the glass, and never wider than the room at that wall.
+            # The app refuses furniture under a short blind as an overlap, so a curtain takes its strip of floor at every height.
+            spec['y'] = [0, height]
             glass = next(g for g in area['windows']+area['openings'] if g['id'] == spec['against'])
             lo, hi = glass['range']
             b0, b1 = (area['bounds'][0], area['bounds'][2]) if glass['side'] in 'NS' else (area['bounds'][1], area['bounds'][3])
@@ -544,7 +591,7 @@ def compile_zone(job, swaps=(), left=(), moved=()):
     relaxed = False
     held = [s['piece'] for s in specs if 'fixed' in s]
     if result['status'] != 'ok' and held:
-        return compile_zone(dict(job, compile={k: v for k, v in ask.items() if k != 'previous'}), swaps, left, moved)
+        return _compile(dict(job, compile={k: v for k, v in ask.items() if k != 'previous'}), swaps, left, moved)
     if result['status'] == 'blocked':
         # Distances are wishes. Try once more holding only walls, facing and clearances.
         loose = [dict(s, gap=[g if g.get('keep') else dict(to=g['to'], preferredCm=g['preferredCm'], minCm=0) for g in s['gap']])
@@ -552,27 +599,27 @@ def compile_zone(job, swaps=(), left=(), moved=()):
         again = placement.place(area, loose)
         if again['status'] == 'ok':
             result, relaxed = again, True
-    if result['status'] == 'blocked' and len(swaps) < 3:
+    if result['status'] == 'blocked' and len(swaps) < 3 and not quick:
         # The relations hold for a smaller model of the same kind: use it and say so.
         swap = _smaller(result.get('conflicts', []), meta, catalog, {s[0] for s in swaps})
         if swap:
             name, m = swap
             pieces = [dict(p, model=m['ref']) if p.get('id') == name else p for p in ask['pieces']]
-            out = compile_zone(dict(job, compile=dict(ask, pieces=pieces)), swaps+((name, meta[name]['model'], m),), left, moved)
+            out = _compile(dict(job, compile=dict(ask, pieces=pieces)), swaps+((name, meta[name]['model'], m),), left, moved)
             if out['status'] == 'ok':
                 return out
     stuck = [s for s in specs if s.get('against', '')[:1] == 'W' and f"{s['piece']}.against" in result.get('conflicts', [])][:3] \
         if result['status'] == 'blocked' else []
     fits = {s['piece']: _fits(area, s) for s in stuck}
-    if stuck and not swaps and not left and not moved:
+    if stuck and not swaps and not left and not moved and not quick:
         # Another strategy before giving a piece up: the wall it was given cannot take it, another one can.
         for s in stuck:
             for wall in [w for w in fits[s['piece']] if s['against'] not in fits[s['piece']]][:2]:
                 pieces = [dict(p, against=wall) if p.get('id') == s['piece'] else p for p in ask['pieces']]
-                out = compile_zone(dict(job, compile=dict(ask, pieces=pieces)), (), (), ((s['piece'], s['against'], wall),))
+                out = _compile(dict(job, compile=dict(ask, pieces=pieces)), (), (), ((s['piece'], s['against'], wall),))
                 if out['status'] == 'ok':
                     return out
-    if result['status'] == 'blocked' and not swaps and len(left) < 2:
+    if result['status'] == 'blocked' and not swaps and len(left) < 2 and not quick:
         # Better most of the zone than none of it: leave out the piece the conflict names, the least important first.
         named = {c.split('.')[0] for c in result.get('conflicts', [])}
         order = [s['piece'] for s in specs]
@@ -580,7 +627,7 @@ def compile_zone(job, swaps=(), left=(), moved=()):
         solid = {s['piece'] for s in specs if s['layer'] == 'floor'}       # a lamp or a rug rarely is what does not fit
         for name in sorted(rest, key=lambda n: (meta[n]['rank'] == 1, n not in named, n not in solid, -meta[n]['rank'])):
             pieces = [p for p in ask['pieces'] if p.get('id') != name]
-            out = compile_zone(dict(job, compile=dict(ask, pieces=pieces)), (), left+((name, meta[name]['model']),), moved)
+            out = _compile(dict(job, compile=dict(ask, pieces=pieces)), (), left+((name, meta[name]['model']),), moved)
             if out['status'] == 'ok':
                 return out
             if len(left) or name not in named:
@@ -670,6 +717,7 @@ def compile_zone(job, swaps=(), left=(), moved=()):
             report.append(f"Not fully met: {d['relation']} is off by {d['offCm']:.0f} cm")
     report += notes
     return dict(status=result['status'], actions=actions, report='\n'.join(report), placed=sum(a['op'] == 'add' for a in actions),
+                dropped=len(result.get('dropped') or []), off=sum(d['offCm'] for d in result.get('deviations', []) if not d['relation'].endswith('.centre')),
                 skipped=len(notes)-len(swaps), relaxed=relaxed, swapped=len(swaps), left=len(left), moved=len(moved), held=len(held),
                 at={n: dict(x=p['x'], z=p['z'], rotation=p['rotation'], model=meta[n]['model']['ref']) for n, p in at.items()})
 

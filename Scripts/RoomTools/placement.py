@@ -687,13 +687,18 @@ def _groups(area, pieces, lanes, seconds):
         groups.setdefault(find(p['piece']), []).append(p)
     if len(groups) < 2:
         return _solve(area, pieces, lanes, seconds)
-    order = sorted(groups.values(), key=lambda g: -sum(p['size'][0]*p['size'][1] for p in g if p.get('layer', 'floor') == 'floor'))
+    # A curtain has one place, its window: it goes first and the furniture is arranged clear of it.
+    order = sorted(groups.values(), key=lambda g: (any(p.get('layer') != 'curtain' for p in g),
+                                                   -sum(p['size'][0]*p['size'][1] for p in g if p.get('layer', 'floor') == 'floor')))
     merged = dict(status='ok', optimal=True, placements=[], deviations=[])
     for group in order:
         taken = [(p['box'], p['y']) for p in merged['placements'] if p['layer'] != 'rug']
         part = _solve(area, group, lanes, seconds, taken)
         if part['status'] != 'ok':
-            return part if part['status'] == 'invalid' else _solve(area, pieces, lanes, seconds*3)
+            # The first group had the zone to itself: what it cannot do, the whole cannot do either.
+            if part['status'] == 'invalid' or (part['status'] == 'blocked' and group is order[0]):
+                return part
+            return _solve(area, pieces, lanes, seconds*3)
         merged['placements'] += part['placements']
         merged['deviations'] += part['deviations']
         merged['optimal'] &= part['optimal']

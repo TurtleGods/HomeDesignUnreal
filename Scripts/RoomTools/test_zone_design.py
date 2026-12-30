@@ -267,6 +267,12 @@ class PieceTests(unittest.TestCase):
         # Narrower than the model, at least as wide as the glass, and on the room side of the wall.
         self.assertTrue(int(window.group(3))-int(window.group(2)) <= float(curtain['Width']) < 275)
         self.assertLess(float(curtain['X']), 395)
+        # A short blind still keeps furniture off its strip of floor: the app counts the two as overlapping.
+        blind = catalog+[model(42, '羅馬簾 150', 'curtain', 150, 14, 120), model(43, '矮櫃 60', 'cabinet', 60, 40, 60)]
+        ask = dict(floors=bedroom['floors'], pieces=[piece(1, 42, against=window.group(1)), piece(2, 43, against='W3')])
+        out = run(job(scene, catalog=blind, compile=ask))
+        self.assertEqual(out['status'], 'ok', out['report'])
+        self.assertGreaterEqual(abs(out['at']['N2']['z']-out['at']['N1']['z']), 75+30, out['report'])     # beside it, not under it
         # The living room is 287 cm deep with ways in on three sides. The sofa still looks at the screen from 110 cm or more.
         living = zone_design.context(job(scene, '設計客廳', catalog=catalog))[0]
         wall = re.search(r'(W\d) south wall, x 88', living['text']).group(1)
@@ -276,6 +282,29 @@ class PieceTests(unittest.TestCase):
         boxes = {n: [float(v) for v in re.search(n+r' [^\n]*occupies x (-?\d+)\.\.(-?\d+) z (-?\d+)\.\.(-?\d+)', out['report']).groups()] for n in ('N1', 'N2')}
         a, b = boxes['N1'], boxes['N2']
         self.assertGreaterEqual(max(max(a[0], b[0])-min(a[1], b[1]), max(a[2], b[2])-min(a[3], b[3])), 109, out['report'])
+
+    def test_other_arrangements_are_compared_locally_and_the_one_that_holds_is_kept(self):
+        scene = json.loads(B9.with_name('B03F07.homeform.json').read_text(encoding='utf-8-sig'))
+        living = zone_design.context(job(scene, '設計客廳', catalog=CATALOG))[0]
+        short = re.search(r'(W\d) north wall, x 52', living['text']).group(1)      # 42 cm: nothing of 180 cm stands here
+        long = re.search(r'(W\d) south wall, x 88', living['text']).group(1)
+        pieces = [piece(1, 2, against=short), piece(2, 1, facing='N1')]
+        ask = dict(floors=living['floors'], pieces=pieces, options=[dict(name='south wall', moves=[dict(id='N1', against=long, facing='')])])
+        out = run(job(scene, catalog=CATALOG, compile=ask))
+        self.assertEqual((out['status'], out['strategy'], out['strategies']), ('ok', 'south wall', 2), out['report'])
+        self.assertEqual(out['pieces'][0]['against'], long)
+        self.assertIn('Kept: south wall', out['report'])
+        # The first arrangement stays when it is as good, and a revision compares nothing.
+        same = run(job(scene, catalog=CATALOG, compile=dict(ask, pieces=[piece(1, 2, against=long), piece(2, 1, facing='N1')],
+                                                             options=[dict(name='east', moves=[dict(id='N1', against='W4', facing='')])])))
+        self.assertEqual(same['strategy'], 'as given', same['report'])
+        again = run(job(scene, catalog=CATALOG, compile=dict(ask, pieces=out['pieces'], previous=dict(pieces=out['pieces'], at=out['at']))))
+        self.assertNotIn('strategy', again)
+        # ... and says so when it lands on what is already rendered, which saves a render and a review.
+        self.assertTrue(again['same'])
+        other = run(job(scene, catalog=CATALOG, compile=dict(ask, pieces=[piece(1, 2, against='W4'), piece(2, 1, facing='N1')],
+                                                              options=[], previous=dict(pieces=out['pieces'], at=out['at']))))
+        self.assertFalse(other.get('same'), other['report'])
 
     def test_a_wall_says_what_already_stands_along_it(self):
         scene = json.loads(B9.read_text(encoding='utf-8-sig'))
