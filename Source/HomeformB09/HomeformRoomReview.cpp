@@ -189,6 +189,9 @@ void Prepare(const AHomeformWorld& W,const Json& Plan)
         };
         const double Ceiling=W.RoomHeight()*100;
         const auto Hanging=Doc::Child(E->Properties,TEXT("hanging"));
+        if (Hanging && Fields.Contains(TEXT("Mount")) &&
+            Doc::String(Fields[TEXT("Mount")],TEXT("value")).Equals(TEXT("Ceiling"),ESearchCase::IgnoreCase))
+            Put(TEXT("Mount"),Ceiling);
         if (Hanging && (Fields.Contains(TEXT("Y")) || Fields.Contains(TEXT("Height"))))
         {
             const double Mount=Get(TEXT("Mount"),Ceiling);

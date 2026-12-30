@@ -3,6 +3,8 @@
 #include "HomeformWorld.h"
 #include "Misc/Base64.h"
 #include "Misc/FileHelper.h"
+#include "Serialization/JsonSerializer.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
 
 namespace RoomReview
 {
@@ -18,6 +20,14 @@ void AddCatalog(const AHomeformWorld&,const Json&);
 
 constexpr int MaxRequests=6, MaxDrafts=3, MaxTokens=125000;
 constexpr double MaxUsd=.10;
+
+// Keep trial data compact so formatting whitespace doesn't consume the review budget.
+static FString CompactJson(const Json& Object)
+{
+    FString Out;
+    FJsonSerializer::Serialize(Object.ToSharedRef(),TJsonWriterFactory<TCHAR,TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out));
+    return Out;
+}
 
 struct FVersion
 {
@@ -132,6 +142,7 @@ public:
         W.AiStatus=TEXT("正在分析格局、分區與動線，從本機比對案例、家具和材質…");
         auto J=Job(W);
         AddCatalog(*W.World,J);
+        J->SetBoolField(TEXT("followup"),!Previous.IsEmpty());
         J->SetNumberField(TEXT("references"),Photos.Num());
         J->SetArrayField(TEXT("images"),Strings(Photos));
         Run(&W,J,[Self=AsShared()](FString Raw)
@@ -140,14 +151,22 @@ public:
             if (!Walker) return;
             Self->Brief=Walker->DesignBrief();
             auto Local=Parse(Raw);
+            auto Seed=Local ? Doc::Child(Local,TEXT("seed")) : Json();
             if (Local)
             {
+                Local->RemoveField(TEXT("seed"));
                 Self->Focus=Doc::Child(Local,TEXT("zones"));
                 Self->ReadBoard(Local,TEXT("board"),Self->Boards,TEXT("furniture candidates"));
                 Self->ReadBoard(Local,TEXT("styleBoard"),Self->Boards,TEXT("case views and finish T swatches"));
-                Self->Brief+=TEXT("\nLocal room rules, plan bounds [minX,minZ,maxX,maxZ] cm and available examples:\n")+Doc::ToString(Local);
+                Self->Brief+=TEXT("\nLocal room rules, plan bounds [minX,minZ,maxX,maxZ] cm and available examples:\n")+CompactJson(Local);
             }
             Self->Limited=!Local || Self->Boards.IsEmpty() || Local->HasField(TEXT("libraryError"));
+            if (Seed && Self->Photos.IsEmpty() && Self->Previous.IsEmpty())
+            {
+                Prepare(*Walker->World,Seed);
+                Self->Stage(*Walker,Seed);
+                return;
+            }
             Self->Think();
         });
     }
@@ -178,7 +197,7 @@ public:
         if (Review)
         {
             const auto& V=Versions.Last();
-            PendingPlan=Doc::ToString(V.Plan);
+            PendingPlan=CompactJson(V.Plan);
             Pictures.Append(V.Shots);
             Context+=FString::Printf(TEXT("\nCheckpoint %d: LAST %d images show the pending trial. Report:\n%s"),Versions.Num(),V.Shots.Num(),*V.Report);
             for (int32 I=0;I<Versions.Num()-1;++I)
@@ -206,13 +225,28 @@ public:
         Inputs+=Doc::Number(Usage,TEXT("inputTokens"));
         Outputs+=Doc::Number(Usage,TEXT("outputTokens"));
         Cost+=Doc::Number(Usage,TEXT("costUsd"));
-        const FString Tool=Doc::String(Response,TEXT("tool"));
+        FString Tool=Doc::String(Response,TEXT("tool"));
         auto Args=Doc::Child(Response,TEXT("args"));
+        // Providers may deliver a complete action list in output_text instead of a function call.
+        if (Code==200 && !Args && Tool.IsEmpty())
+        {
+            auto Direct=Doc::Child(Response,TEXT("room"));
+            if (Direct && Direct->HasTypedField<EJson::Array>(TEXT("actions")))
+            {
+                Args=Direct;
+                Tool=TEXT("stage_design");
+                if (!Args->HasTypedField<EJson::Array>(TEXT("missing"))) Args->SetArrayField(TEXT("missing"),{});
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("HOMEFORM_AGENT_REPLY request=%d result=%d tool=%d args=%d versions=%d"),
+            Calls,Code,!Tool.IsEmpty(),Args.IsValid(),Versions.Num());
         if (Code!=200 || !Args)
         {
             FString Reason=Doc::String(Response,TEXT("local"));
-            if (Reason.IsEmpty()) Reason=Doc::String(Response,TEXT("code"))==TEXT("incomplete")?TEXT("本次回覆超過長度限制。"):TEXT("沒有收到可用的設計操作。");
-            Finish(Reason);
+            if (Code==422) Reason=TEXT("模型拒絕本次要求。")+Doc::String(Response,TEXT("message")).Left(300);
+            if (Reason.IsEmpty()) Reason=Code==0?TEXT("沒有收到網路回應。"):
+                Code==502?TEXT("本次模型輸出不完整或超過長度上限。"):TEXT("回覆未包含工具呼叫或設計清單。");
+            Finish(FString::Printf(TEXT("第 %d 次請求：%s"),Calls,*Reason));
             return;
         }
         if (Tool==TEXT("inspect_assets") && Queries<2)
@@ -258,6 +292,14 @@ public:
         const Values* A=nullptr;
         if (Tool!=TEXT("stage_design") || Versions.Num()>=MaxDrafts || !Args->TryGetArrayField(TEXT("actions"),A) || A->Num()>96)
         { Finish(TEXT("設計操作無效或已達版本上限。")); return; }
+        for (const auto& Row:*A)
+        {
+            const Json* Action=nullptr;
+            const Values* Fields=nullptr;
+            if (!Row->TryGetObject(Action) || !(*Action)->TryGetArrayField(TEXT("changes"),Fields) || Fields->Num()>40 ||
+                Fields->ContainsByPredicate([](const auto& Field){return Field->Type!=EJson::Object;}))
+            { Finish(TEXT("設計清單中的操作格式不完整，未執行。")); return; }
+        }
         if (A->IsEmpty()) { Finish(Doc::String(Args,TEXT("note"),TEXT("沒有可試擺的項目。"))); return; }
         W->AiStatus=FString::Printf(TEXT("第 %d 版，正在檢查 %d 項操作及門前淨空…"),Versions.Num()+1,A->Num());
         Prepare(*W->World,Args);
@@ -306,7 +348,7 @@ public:
                 Latest.Warnings=Notes.Num();
                 Problems.Append(Notes);
                 for (const auto& Note:Problems) Latest.Problems+=TEXT("\n・")+Note;
-                Latest.Report+=TEXT("\n")+Doc::ToString(Checks);
+                Latest.Report+=TEXT("\n")+CompactJson(Checks);
             }
             else
             {
@@ -448,6 +490,15 @@ bool AgentSmoke(AB09Walker& W,const Json& Fixture)
         Call->SetStringField(TEXT("type"),TEXT("function_call"));
         Call->SetStringField(TEXT("name"),Tool);
         Call->SetStringField(TEXT("arguments"),Doc::ToString(Args));
+        if (Step==2)
+        {
+            auto Part=MakeShared<FJsonObject>();
+            Part->SetStringField(TEXT("type"),TEXT("output_text"));
+            Part->SetStringField(TEXT("text"),Doc::ToString(Args));
+            Call=MakeShared<FJsonObject>();
+            Call->SetStringField(TEXT("type"),TEXT("message"));
+            Call->SetArrayField(TEXT("content"),{MakeShared<FJsonValueObject>(Part)});
+        }
         Response->SetStringField(TEXT("status"),TEXT("completed"));
         Response->SetArrayField(TEXT("output"),{MakeShared<FJsonValueObject>(Call)});
         FString Out;
@@ -473,6 +524,21 @@ bool AgentSmoke(AB09Walker& W,const Json& Fixture)
     A->Serial=W.DesignSerial;
     A->Stamp=TEXT("stale");
     Valid &= A->Current()==nullptr && !W.bAgentRunning && W.AiSceneStamp()==Original;
+    auto Offline=MakeShared<FAgent>();
+    Offline->Prompt=TEXT("請使用現有家具及材質庫，以北歐風格設計客廳、玄關、餐廳及廚房。整體採用淺橡木、奶油白與鼠尾草綠，兼顧美感、收納及生活動線。");
+    int32 Sent=0;
+    Offline->Transport=[&](const FString&,TFunction<void(int32,FString)> Done){ ++Sent; Done(0,FString()); };
+    W.AiRoom.Reset();
+    Offline->Begin(W);
+    UE_LOG(LogTemp,Display,TEXT("HOMEFORM_AGENT_OFFLINE calls=%d versions=%d"),Sent,Offline->Versions.Num());
+    Valid &= Sent==1 && Offline->Versions.Num()==1 && !W.AiRoom.IsEmpty() && !W.bAgentRunning && W.AiSceneStamp()==Original;
+    if (Offline->Versions.Num())
+    {
+        const auto& V=Offline->Versions[0];
+        UE_LOG(LogTemp,Display,TEXT("HOMEFORM_AGENT_SEED applied=%d hard=%d shots=%d %s %s"),V.Applied,V.Hard,V.Shots.Num(),*V.Problems,*V.Report);
+        Valid &= !V.Hard && V.Applied>=45 && V.Shots.Num()>=4;
+        W.SaveAgentCopy();
+    }
     UE_LOG(LogTemp,Display,TEXT("HOMEFORM_AGENT_VERIFIED result=%d issues=%d/%d"),Valid,
         A->Versions.Num()>0?A->Versions[0].Hard:-1,A->Versions.Num()>1?A->Versions[1].Hard:-1);
     W.ResetChats();
