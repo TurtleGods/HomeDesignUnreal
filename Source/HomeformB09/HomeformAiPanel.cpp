@@ -1,4 +1,5 @@
 #include "HomeformPanel.h"
+#include "HomeformDocument.h"
 #include "B09GameMode.h"
 #include "HomeformPanelStyle.h"
 #include "Brushes/SlateDynamicImageBrush.h"
@@ -163,6 +164,34 @@ void SHomeformPanel::RefreshAi(AB09Walker& W)
         Body->AddSlot().AutoHeight()[SNew(STextBlock).Font(PanelFont(11)).ColorAndOpacity(PanelInk).AutoWrapText(true).Text(FText::FromString(Line.Text))];
         AiList->AddSlot().AutoHeight().Padding(Line.User?32:0,8,6,8)
             [SNew(SBorder).BorderImage(Paper()).BorderBackgroundColor(Line.User?Card:FLinearColor::Transparent).Padding(Line.User?12:5)[Body]];
+        if (!Line.User && !Line.Needs.IsEmpty())
+        {
+            using D=FHomeformDocument;
+            for (const auto& Value:Line.Needs)
+            {
+                const auto Need=Value->AsObject();
+                const FString Name=D::String(Need,TEXT("name")).TrimStartAndEnd();
+                if (Name.IsEmpty() || D::Number(Need,TEXT("heightCm"))<=0 || D::Number(Need,TEXT("widthCm"))<=0) continue;
+                AiList->AddSlot().AutoHeight().Padding(3,2)
+                [Button(FString(TEXT("建立家具草稿 · "))+Name.Left(28),[Name,Need](AB09Walker& Walker){
+                    if (Walker.bAiBusy || Walker.Maker.Busy()) {Walker.AiStatus=TEXT("請等待目前工作完成。");return;}
+                    auto& Maker=Walker.Maker;
+                    if (Maker.IsOpen() && Maker.Name.IsEmpty() && Maker.Photos.IsEmpty() &&
+                        (!Maker.Details.IsEmpty() || Maker.Sizes.Num() || Maker.Functions.Num()))
+                    {Walker.AiStatus=TEXT("請先為目前的家具草稿命名。");return;}
+                    Walker.ShowMake(true);
+                    Maker.New();
+                    Maker.Name=Name;
+                    Maker.Details=D::String(Need,TEXT("reason"));
+                    Maker.Sizes.Add(TEXT("w"),FString::SanitizeFloat(D::Number(Need,TEXT("widthCm"))));
+                    Maker.Sizes.Add(TEXT("h"),FString::SanitizeFloat(D::Number(Need,TEXT("heightCm"))));
+                    if (D::Number(Need,TEXT("depthCm"))>0)
+                        Maker.Sizes.Add(TEXT("d"),FString::SanitizeFloat(D::Number(Need,TEXT("depthCm"))));
+                    Maker.Save();
+                    Walker.MakeStatus=TEXT("已帶入建議尺寸，請核對並加入家具照片。");
+                })];
+            }
+        }
     }
     for (auto It=AiBrushes.CreateIterator();It;++It)
     {
@@ -328,8 +357,13 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                 ]
             ]
         ]
+#if !UE_BUILD_SHIPPING
+        + SVerticalBox::Slot().AutoHeight().Padding(0,4,0,0)
+        [SNew(SBox).IsEnabled_Lambda([this](){return Owner.IsValid() && !Owner->bAiBusy;})
+            [Button(TEXT("建立／更新本機家具視覺庫"),[](AB09Walker& W){ W.IndexFurniture(); })]]
+#endif
         + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,2)
-        [Note(TEXT("對話存於本機。送出會傳送文字、附件與提案。本機直連也會傳送設計稿摘要與素材清單給 OpenAI。"))]
+        [Note(TEXT("對話存於本機。送出會傳送文字、附件與提案。本機直連也會傳送設計稿摘要、素材清單及候選家具縮圖給 OpenAI。"))]
         + SVerticalBox::Slot().AutoHeight()
         [SNew(STextBlock).Font(PanelFont(9)).ColorAndOpacity(PanelMuted)
             .Text_Lambda([this](){return Owner.IsValid()?FText::FromString(Owner->AiQuota):FText::GetEmpty();})];

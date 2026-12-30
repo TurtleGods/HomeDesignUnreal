@@ -208,6 +208,7 @@ bool AB09Walker::SaveChat()
         Msg->SetBoolField(TEXT("user"), Line.User);
         Msg->SetStringField(TEXT("text"), Line.Text);
         Msg->SetArrayField(TEXT("images"), ImageNames(Line.Images));
+        if (!Line.Needs.IsEmpty()) Msg->SetArrayField(TEXT("missing"), Line.Needs);
         Messages.Add(MakeShared<FJsonValueObject>(Msg));
     }
     Obj->SetArrayField(TEXT("messages"), Messages);
@@ -249,7 +250,11 @@ void AB09Walker::SelectChat(FString Id)
             {
                 const TSharedPtr<FJsonObject>* Msg = nullptr;
                 if (Value->TryGetObject(Msg))
+                {
                     AiLines.Add(FAiLine{D::Boolean(*Msg,TEXT("user")), D::String(*Msg,TEXT("text")), ReadNames(*Msg)});
+                    const TArray<TSharedPtr<FJsonValue>>* Needs=nullptr;
+                    if ((*Msg)->TryGetArrayField(TEXT("missing"),Needs)) AiLines.Last().Needs=*Needs;
+                }
             }
     }
     SaveChat();
@@ -432,6 +437,9 @@ void AB09Walker::AcceptDesign(const FString& SceneStamp,int32 Code,FString Data,
         : FString::Printf(TEXT("AI 服務暫時無法使用（%d），請稍後再試。"), Code);
     if (bReview) Answer=TEXT("渲染審查（原稿未變更）\n")+Answer;
     AiLines.Add(FAiLine{false,Answer,{}});
+    const TArray<TSharedPtr<FJsonValue>>* Needs=nullptr;
+    if (Room && Room->IsValid() && SceneStamp==AiSceneStamp() && (*Room)->TryGetArrayField(TEXT("missing"),Needs))
+        AiLines.Last().Needs=*Needs;
     bAiUnread = !AiShown();
     ++AiRevision;
     AiStatus.Reset();

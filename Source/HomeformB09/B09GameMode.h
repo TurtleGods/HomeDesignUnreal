@@ -224,7 +224,7 @@ public:
     void ListCloud(bool bMore = false);
     void OpenCloud(FString Id);
     // The design assistant: what was said (the user's lines are true), and the room last proposed, as the server sent it.
-    struct FAiLine { bool User; FString Text; TArray<FString> Images; };
+    struct FAiLine { bool User; FString Text; TArray<FString> Images; TArray<TSharedPtr<class FJsonValue>> Needs{}; };
     TArray<FAiLine> AiLines;
     FString AiOwner, AiFolder, AiChat, AiTitle, AiDraft;
     TArray<FString> AiAttachments;
@@ -245,7 +245,6 @@ public:
     void AskLocalRoom(const FString& Body, TFunction<void(int32, FString)> Reply);
     static FString LocalRequest(const FString& Instructions, const FString& Schema, const FString& Name, const FString& Text,
         const TArray<FString>& Images, const FString& Thought, const FString& Detail, int32 MostOutput);
-    // Furnishing the open design: see HomeformAiFurnish.cpp.
     bool bApplyingActions = false;
     FString AiSceneStamp() const;
     FString DescribeActions(const TSharedPtr<FJsonObject>& Plan) const;
@@ -267,6 +266,7 @@ public:
     void BuildAiRoom();
     bool CanReviewRoom() const;
     void ReviewRoom();
+    void IndexFurniture();
     TArray<FString> RenderProposal(const TSharedPtr<FJsonObject>& Plan, FString& Report);
     void RequestDesign(FString Text, FString Previous, TArray<FString> Pictures, TFunction<void(int32,FString)> Done, int32 Views = 0);
     void AcceptDesign(const FString& Stamp, int32 Code, FString Data, bool bReview);

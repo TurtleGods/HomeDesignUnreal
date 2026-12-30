@@ -1,6 +1,7 @@
 // Local image measurements, placement constraints and optional visual review.
 #include "B09GameMode.h"
 #include "HomeformWorld.h"
+#include "HomeformPacks.h"
 #include "Async/Async.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -29,7 +30,7 @@ Json Parse(const FString& Text)
 }
 
 // Only the process input and output cross threads. A late answer cannot change a different design.
-FString Work(const FString& Input)
+FString Work(const FString& Input, double Timeout=25)
 {
     const FString Root = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
     const FString Directory = Root / TEXT("Saved/RoomTools");
@@ -47,7 +48,7 @@ FString Work(const FString& Input)
     const FString Args = FString::Printf(TEXT("-I \"%s\" \"%s\""),*Script,*File);
     auto Proc = FPlatformProcess::CreateProc(*Python,*Args,false,true,true,nullptr,0,nullptr,nullptr);
     if (!Proc.IsValid()) return {};
-    const double End = FPlatformTime::Seconds()+25;
+    const double End = FPlatformTime::Seconds()+Timeout;
     while (FPlatformProcess::IsProcRunning(Proc) && FPlatformTime::Seconds()<End) FPlatformProcess::Sleep(.03f);
     if (FPlatformProcess::IsProcRunning(Proc)) FPlatformProcess::TerminateProc(Proc);
     FPlatformProcess::CloseProc(Proc);
@@ -59,10 +60,24 @@ FString Work(const FString& Input)
 void Run(AB09Walker* W, const Json& Job, TFunction<void(FString)> Next)
 {
     W->bAiBusy = true;
-    Async(EAsyncExecution::ThreadPool,[Weak=TWeakObjectPtr<AB09Walker>(W),Chat=W->AiChat,Owner=W->AiOwner,
+    TArray<FString> Missing;
+    const Values* Catalog=nullptr;
+    const bool Visual=Job->TryGetArrayField(TEXT("catalog"),Catalog);
+    if (Visual)
+        for (const auto& V:*Catalog)
+        {
+            const auto Row=V->AsObject();
+            if (Doc::String(Row,TEXT("png")).IsEmpty()) continue;
+            const FString Path=FPaths::ProjectSavedDir()/TEXT("CatalogThumbs/v1")/Doc::String(Row,TEXT("png"));
+            if (!FPaths::FileExists(Path)) Missing.Add(Doc::String(Row,TEXT("glb")));
+            Row->RemoveField(TEXT("glb"));
+        }
+    auto* Codec=Missing.IsEmpty()?nullptr:&FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
+    Async(EAsyncExecution::ThreadPool,[Missing=MoveTemp(Missing),Codec,Visual,Weak=TWeakObjectPtr<AB09Walker>(W),Chat=W->AiChat,Owner=W->AiOwner,
         Input=Doc::ToString(Job),Next=MoveTemp(Next)]()
     {
-        FString Result=Work(Input);
+        for (const auto& Filename:Missing) FHomeformGlb::Thumbnail(Filename,*Codec);
+        FString Result=Work(Input,Visual?600:25);
         AsyncTask(ENamedThreads::GameThread,[Weak,Chat,Owner,Next,Result=MoveTemp(Result)]()
         {
             if (auto* Walker=Weak.Get())
@@ -215,6 +230,57 @@ void Adjust(const Json& Plan,const FString& Result)
 }
 }
 
+namespace RoomReview
+{
+void AddCatalog(const AHomeformWorld& W,const Json& Job)
+{
+    Values Catalog,Areas;
+    for (const auto& Entry:W.Installed)
+    {
+        // Keep placeholders even if a pack file is missing: match DesignBrief's M numbering.
+        if (AHomeformWorld::IsVariant(Entry)) continue;
+        auto Row=MakeShared<FJsonObject>();
+        Row->SetStringField(TEXT("ref"),FString::Printf(TEXT("M%d"),Catalog.Num()+1));
+        Row->SetStringField(TEXT("id"),Entry.Id);
+        Row->SetStringField(TEXT("version"),Entry.Version);
+        Row->SetStringField(TEXT("name"),Entry.Name);
+        Row->SetStringField(TEXT("type"),Doc::String(Entry.Properties,TEXT("type")));
+        Row->SetStringField(TEXT("glb"),Entry.GlbPath);
+        Row->SetStringField(TEXT("png"),FPaths::GetCleanFilename(FHomeformGlb::ThumbnailPath(Entry.GlbPath)));
+        Values Size;
+        for (double V:{Entry.Size.X,Entry.Size.Y,Entry.Size.Z}) Size.Add(MakeShared<FJsonValueNumber>(V));
+        Row->SetArrayField(TEXT("size"),Size);
+        Catalog.Add(MakeShared<FJsonValueObject>(Row));
+    }
+    for (const auto& Zone:Zones(W))
+    {
+        Values Size{MakeShared<FJsonValueNumber>(Zone.GetSize().X),MakeShared<FJsonValueNumber>(Zone.GetSize().Y)};
+        Areas.Add(MakeShared<FJsonValueArray>(Size));
+    }
+    Job->SetArrayField(TEXT("areas"),Areas);
+    Job->SetNumberField(TEXT("height"),W.RoomHeight()*100);
+    Job->SetArrayField(TEXT("catalog"),Catalog);
+}
+}
+
+void AB09Walker::IndexFurniture()
+{
+    using namespace RoomReview;
+    if (!World || bAiBusy) return;
+    auto Job=MakeShared<FJsonObject>();
+    AddCatalog(*World,Job);
+    AiStatus=TEXT("正在本機更新家具縮圖索引，首次建立可能需要幾分鐘…");
+    Run(this,Job,[this](FString Output)
+    {
+        const auto Stats=Doc::Child(Parse(Output),TEXT("stats"));
+        AiStatus=Stats?FString::Printf(TEXT("本機素材庫共 %.0f 件，更新 %.0f、沿用 %.0f、移除 %.0f、略過 %.0f。"),
+            Doc::Number(Stats,TEXT("indexed")),Doc::Number(Stats,TEXT("updated")),Doc::Number(Stats,TEXT("reused")),
+            Doc::Number(Stats,TEXT("removed")),Doc::Number(Stats,TEXT("skipped")))
+            :FString(TEXT("未能更新索引。請檢查 Scripts/RoomTools/setup.ps1 是否已執行及本機空間。"));
+        ++AiRevision;
+    });
+}
+
 void AB09Walker::RequestDesign(FString Text,FString Previous,TArray<FString> Pictures,TFunction<void(int32,FString)> Done,int32 Views)
 {
     using namespace RoomReview;
@@ -228,21 +294,45 @@ void AB09Walker::RequestDesign(FString Text,FString Previous,TArray<FString> Pic
     Values Images;
     for (const auto& Picture:Pictures) Images.Add(MakeShared<FJsonValueString>(Picture));
     Job->SetArrayField(TEXT("images"),Images);
-    AiStatus=TEXT("正在分析照片的配色、明暗與線條…");
+    AddCatalog(*World,Job);
+    Job->SetNumberField(TEXT("references"),Pictures.Num()-Views);
+    Values Used;
+    const auto PreviousPlan=Parse(Previous);
+    const Values* Actions=nullptr;
+    if (Views && PreviousPlan && PreviousPlan->TryGetArrayField(TEXT("actions"),Actions))
+        for (const auto& A:*Actions) Used.Add(MakeShared<FJsonValueString>(Doc::String(A->AsObject(),TEXT("source"))));
+    Job->SetArrayField(TEXT("previousModels"),Used);
+    AiStatus=TEXT("正在本機分析參考圖，更新索引並挑選相似家具…");
     Run(this,Job,[this,Stamp,Text,Previous,Pictures,Done,Views](FString Measurements)
     {
         if (Stamp!=AiSceneStamp() || !AiLocal()) { Done(409,{}); return; }
         FString Brief=DesignBrief();
-        if (!Measurements.IsEmpty()) Brief+=TEXT("\nOpenCV in image order (lighting affects these colours; do not copy shadows as finishes): ")+Measurements;
+        const auto Local=Parse(Measurements);
+        const FString Board=Doc::String(Local,TEXT("board"));
+        auto InputPictures=Pictures;
+        if (Local)
+        {
+            Local->RemoveField(TEXT("board"));
+            Local->RemoveField(TEXT("stats"));
+            Local->RemoveField(TEXT("libraryError"));
+            Brief+=TEXT("\nLocal OpenCV measurements in photo order; approximate model hints [id,kind,style,material,shape,colour]: ")+Doc::ToString(Local);
+        }
+        if (!Board.IsEmpty())
+        {
+            // References, then the catalogue, then optional trial views.
+            InputPictures.Insert(Board,Pictures.Num()-Views);
+            Brief+=FString::Printf(TEXT("\nImage %d is an asset contact sheet, NOT a reference or room render. Labels are exact catalogue IDs and width x depth x height in cm. Compare thumbnails against the furniture visible in the first %d reference images. Visual tags are estimates. Prefer shape and scale; change a finish only if supported and available. Search the full catalogue when needed. On review, replace unsuitable earlier choices with better matches. Report unresolved missing pieces in missing."),Pictures.Num()-Views+1,Pictures.Num()-Views);
+        }
         if (Views) Brief+=FString::Printf(TEXT("\nVISUAL REVIEW: first %d images are references. Last %d are Unreal captures of PENDING, not the original. Compare the actual result against the references. Fix omissions, focal wall, orientation, material, lighting and clearances. Preserve good changes. Return the COMPLETE corrected action list relative to the ORIGINAL snapshot, even if unchanged. Explain visible differences, corrections and unknowns in note. Do not invent hidden details."),Pictures.Num()-Views,Views);
         AiStatus=Views?TEXT("AI 正在比對渲染結果與參考圖…"):TEXT("AI 正在規劃配置…");
-        AskLocalRoom(FurnishBody(Text,Brief,Previous,Pictures),[this,Stamp,Done,Missing=Measurements.IsEmpty()](int32 Code,FString Data)
+        AskLocalRoom(FurnishBody(Text,Brief,Previous,InputPictures),[this,Stamp,Done,Missing=Measurements.IsEmpty(),NoBoard=Board.IsEmpty()](int32 Code,FString Data)
         {
             const auto Reply=Parse(Data);
             const auto Plan=Doc::Child(Reply,TEXT("room"));
             if (Code!=200 || Stamp!=AiSceneStamp() || !Plan || !Plan->HasTypedField<EJson::Array>(TEXT("actions")))
             { Done(Code,Data); return; }
             if (Missing) Plan->SetStringField(TEXT("note"),Doc::String(Plan,TEXT("note"))+TEXT("\n未取得 OpenCV 影像分析。"));
+            if (NoBoard) Plan->SetStringField(TEXT("note"),Doc::String(Plan,TEXT("note"))+TEXT("\n未取得候選縮圖，本次使用文字目錄。"));
             AiStatus=TEXT("正在檢查家具位置及門前淨空…");
             Run(this,Layout(*World,Plan),[Reply,Plan,Done](FString Result)
             {

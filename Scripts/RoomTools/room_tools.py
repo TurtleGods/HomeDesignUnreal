@@ -83,8 +83,18 @@ def solve(scene):
 
 
 def run(job):
-    if 'images' in job:
-        return {'measurements':[measure(im) for im in job['images']]}
+    if 'images' in job or 'catalog' in job:
+        result = {'measurements':[measure(im) for im in job.get('images', [])]}
+        if 'catalog' in job:
+            try:
+                # UE starts this file with -I, so only add the project's script folder.
+                script = Path(__file__).resolve()
+                sys.path.insert(0, str(script.parent))
+                from visual_library import library
+                result.update(library(job,script.parents[2]/'Saved'))
+            except Exception as error:
+                result['libraryError'] = type(error).__name__
+        return result
     return solve(job)
 
 

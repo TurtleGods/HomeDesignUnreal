@@ -8,16 +8,26 @@
 2. 選「送出並自動審查一次」，讓初稿完成後自動執行一輪審查。普通「送出」或 Ctrl+Enter 只產生提案，之後仍可按「渲染預覽並請 AI 修正」。
 3. 核對修訂後的動作清單。按「套用到目前的設計稿」才會變更文件，可一次復原。等待時若文件或素材清單有變動，請重新規劃。
 
-每次審查會多發一個 OpenAI 請求，另計 API 費用。內容包含設計摘要、素材清單、提案、最近一組參考圖、相關需求、試套用報告和最多兩張室內截圖。這些截圖不含操作面板，可能包含室內照片與私人擺設。沒有背景循環重試。只有測試模式會將渲染圖另存至 Saved/Tests。
+每次審查會多發一個 OpenAI 請求，另計 API 費用。內容包含設計摘要、素材清單、候選家具拼圖、提案、最近一組參考圖、相關需求、試套用報告和最多兩張室內截圖。這些截圖不含操作面板，可能包含室內照片與私人擺設。沒有背景循環重試。只有測試模式會將渲染圖另存至 Saved/Tests。
+
+## 本機家具視覺庫
+
+開發版按 I，切到「規劃房間」，按「建立／更新本機家具視覺庫」。這個按鈕只執行本機工作，不會送出設計要求。完成後會列出索引總數、更新、沿用、移除與略過數量。若略過了家具，先確認家具包的 GLB 和縮圖是否可讀。開啟其他設計稿不會切換索引。
+
+系統從目前可放置的模型反查 `Saved/CatalogThumbs/v1`，未快取的模型使用現有家具目錄的縮圖產生器補圖。每次以參考照直連設計或審查前都會比對模型 ID、版本、名稱、類別、尺寸與縮圖內容。包含 AiLab 安裝完成的模型。SQLite 檔案位於 `Saved/RoomTools/visual-library.sqlite`，不儲存使用者的房間照片。當次目錄編號會依照最新清單重新配對。
+
+本機使用 [CLIP ViT-B/32 的量化 ONNX 模型](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/6b7c523703ae26e39be4b03774966f8571c7f523) 比對整張參考照和重疊局部區域。材質、造型和風格是模型推測，局部裁切並非精確的物件分割。尺寸初篩僅確認物件可放入至少一個區域，仍需核對指定房間的動線。排序會綜合特徵向量、分類、色彩與風格。每次最多取 10 類、每類 3 件。審查時僅用原始參考照搜尋，降低已選模型的排序以提供替代品，保留原提案供 AI 比較。
+
+使用參考照直連時，候選拼圖和標籤會隨既有請求傳至 OpenAI，可能增加輸入費用。未取得拼圖會提示並退回文字目錄。若回覆列出具備寬、高的缺件，按「建立家具草稿」會將名稱、尺寸及說明帶入 AiLab。請核對尺寸並自行加入照片，按下建立前不會產生建模費用。
 
 ## Windows 開發環境
 
-在專案根目錄使用 Python 3.11 和 uv。已有 Saved/RoomTools 環境時可略過第一行。
+在專案根目錄使用 Python 3.11 和 uv。首次安裝需要網路。安裝腳本會下載固定版本的模型及切詞器並核對 SHA-256，不會建立索引。模型位於 `Saved/RoomTools/clip-b32`，新電腦需重新安裝。
 
 ```powershell
-uv venv --python 3.11 Saved/RoomTools
-uv pip install --python Saved/RoomTools/Scripts/python.exe -r Scripts/RoomTools/requirements.txt
+.\Scripts\RoomTools\setup.ps1
 Saved/RoomTools/Scripts/python.exe Scripts/RoomTools/test_room_tools.py
+Saved/RoomTools/Scripts/python.exe Scripts/RoomTools/test_visual_library.py
 .\Play-B09.cmd
 ```
 
