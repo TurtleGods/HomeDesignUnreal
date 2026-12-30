@@ -142,7 +142,6 @@ public:
         W.AiStatus=TEXT("正在分析格局、分區與動線，從本機比對案例、家具和材質…");
         auto J=Job(W);
         AddCatalog(*W.World,J);
-        J->SetBoolField(TEXT("followup"),!Previous.IsEmpty());
         J->SetNumberField(TEXT("references"),Photos.Num());
         J->SetArrayField(TEXT("images"),Strings(Photos));
         Run(&W,J,[Self=AsShared()](FString Raw)
@@ -151,22 +150,14 @@ public:
             if (!Walker) return;
             Self->Brief=Walker->DesignBrief();
             auto Local=Parse(Raw);
-            auto Seed=Local ? Doc::Child(Local,TEXT("seed")) : Json();
             if (Local)
             {
-                Local->RemoveField(TEXT("seed"));
                 Self->Focus=Doc::Child(Local,TEXT("zones"));
                 Self->ReadBoard(Local,TEXT("board"),Self->Boards,TEXT("furniture candidates"));
                 Self->ReadBoard(Local,TEXT("styleBoard"),Self->Boards,TEXT("case views and finish T swatches"));
                 Self->Brief+=TEXT("\nLocal room rules, plan bounds [minX,minZ,maxX,maxZ] cm and available examples:\n")+CompactJson(Local);
             }
             Self->Limited=!Local || Self->Boards.IsEmpty() || Local->HasField(TEXT("libraryError"));
-            if (Seed && Self->Photos.IsEmpty() && Self->Previous.IsEmpty())
-            {
-                Prepare(*Walker->World,Seed);
-                Self->Stage(*Walker,Seed);
-                return;
-            }
             Self->Think();
         });
     }

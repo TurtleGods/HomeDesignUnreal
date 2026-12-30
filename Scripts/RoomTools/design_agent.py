@@ -179,9 +179,6 @@ def inspect(job):
 
 def brief(job,result):
     rooms,_ = requested(job['prompt'])
-    seed = case_seed(job)
-    if seed:
-        result['seed'] = seed
     case,photos = example(job,rooms)
     refs = {row[0] for row in result.get('suggestedFinishes',[])[:8]}
     textures = [(m['ref'],Path(m.get('texture',''))) for m in job['materials'] if m['ref'] in refs]
@@ -273,72 +270,3 @@ def audit(job):
                     blockers.append(message)
     return dict(coverage=coverage,blockers=list(dict.fromkeys(blockers))[:20],advice=advice)
 
-
-def case_seed(job):
-    """Only pre-stage the unchanged four-zone B09 template. Never write the open document."""
-    prompt = job['prompt']
-    rooms,_ = requested(prompt)
-    if (set(rooms)!=set(AREAS) or not has(prompt,['北歐','北欧','nordic','scandinavian'])
-            or not has(prompt,['設計','佈置','布置','design','furnish']) or job.get('references') or job.get('followup')
-            or has(prompt,['不要','不用','不含','保留','不動','不改','不需要','維持','只','全屋','without','keep','except','only','no '])):
-        return None
-    path = CASES/'B09-NordicDaylight/case.json'
-    if not path.is_file():
-        return None
-    case = json.loads(path.read_text(encoding='utf-8'))
-    scene = job['scene']
-    items = scene['Items']
-    if len(items)!=len(case['original']) or abs(scene.get('Room',{}).get('Height',0)-3.3)>.001:
-        return None
-    for item,base in zip(items,case['original']):
-        if item.get('Locked') or item.get('ModelId') or (item.get('Surface') or {}).get('Material'):
-            return None
-        if any(item.get(k)!=base.get(k) for k in ('Kind','Name','Color')):
-            return None
-        if any(abs(item.get(k,0)-base.get(k,0))>.001 for k in ('X','Y','Z','Width','Height','Depth','Rotation')):
-            return None
-    meta = case['template']
-    models = case_catalog(job['catalog'])
-    mats = {m['key']:m['ref'] for m in job['materials']}
-    actions = []
-
-    def add(op,target,source,fields):
-        changes = [dict(field=k,value=str(v)) for k,v in fields.items()]
-        actions.append(dict(op=op,target=target,source=source,changes=changes))
-
-    for n in (9,10,11,12):
-        surface = case['result'][n]['Surface']
-        if surface['Material'] in mats:
-            add('edit',f'I{n+1}','',{'Surface.Material':mats[surface['Material']],
-                                    'Surface.Width':surface['Width']*100,'Surface.Height':surface['Height']*100})
-    add('edit','room','',{'MasterLights':'true'})
-    add('remove','I'+str(meta['replaceCounter']),'',{})
-    for n,item in enumerate(case['result'][meta['modelsStart']:],1):
-        if n in meta['recessedOrInset']:
-            continue  # Inset pieces need a cavity test; rectangular collision checks cannot certify them.
-        if item['Kind']=='cabinet' and not item.get('ModelId'):
-            # Built-in cabinets only accept paint. Keep the case's sage fallback.
-            fields = dict(Name='廚房｜鼠尾草綠防濺板',Color=item['Color'],Rotation=round(math.degrees(item['Rotation']),2))
-            fields.update({k:round(item[k]*100,3) for k in ('X','Y','Z','Width','Depth','Height')})
-            add('add','N'+str(n),'cabinet',fields)
-            continue
-        model = models.get(item.get('ModelId'))
-        if not model or len(model.get('size',[]))!=3 or ('glb' in model and not Path(model['glb']).is_file()):
-            return None
-        fields = {k:round(item[k]*100,3) for k in ('X','Z')}
-        fields['Rotation'] = round(math.degrees(item['Rotation']),2)
-        for key,size in zip(('Width','Depth','Height'),model['size']):
-            if abs(size-item[key]*100)>.05:
-                fields[key]=round(item[key]*100,3)
-        # Fit the plant beside the door and leave space for tile behind the sink.
-        fields.update(meta['placementCm'].get(str(n),{}))
-        support = meta['supports'].get(str(n))
-        if support:
-            fields['Support']='N'+str(support)
-        else:
-            fields['Y']=round(item['Y']*100,3)
-        if item.get('ColorTemperatureKelvin'):
-            fields.update(Brightness=meta['lightLumens'].get(str(n),round(item['Brightness']*800)),
-                          ColorTemperatureKelvin=item['ColorTemperatureKelvin'])
-        add('add','N'+str(n),model['ref'],fields)
-    return dict(actions=actions,missing=[],note='本機 B09 北歐案例初稿。客廳配置沙發、電視與紙球燈，餐區採長凳與單椅，玄關設鞋櫃，廚房以含水槽下櫃取代原示意檯面。廚房預留洗碗機位，玄關展示格保留淨空。')
