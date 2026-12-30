@@ -420,6 +420,7 @@ void AddCatalog(const AHomeformWorld& W,const Json& Job)
         Values Size;
         for (double V:{Entry.Size.X,Entry.Size.Y,Entry.Size.Z}) Size.Add(MakeShared<FJsonValueNumber>(V));
         Row->SetArrayField(TEXT("size"),Size);
+        if (Entry.Properties) Row->SetObjectField(TEXT("props"),Entry.Properties);
         Catalog.Add(MakeShared<FJsonValueObject>(Row));
     }
     for (const auto& Zone:Zones(W))
@@ -467,7 +468,7 @@ namespace RoomReview
 {
 // Use PCG point density bounds to reject camera positions inside solids.
 // Prefer opposite corners of the most edited zone, below the ceiling.
-TArray<TPair<FVector,FVector>> Cameras(const AHomeformWorld& W,const FHomeformDocument& Original,const Json& Focus)
+TArray<TPair<FVector,FVector>> Cameras(const AHomeformWorld& W,const FHomeformDocument& Original,const Json& Focus,bool FocusOnly=false)
 {
     auto Areas=Zones(W);
     TArray<FVector2D> Changed;
@@ -486,7 +487,7 @@ TArray<TPair<FVector,FVector>> Cameras(const AHomeformWorld& W,const FHomeformDo
     {
         const auto A=V->AsObject();
         const auto Old=Original.Find(Doc::String(A,TEXT("Id")));
-        if (!Old || Doc::ToString(Old)!=Doc::ToString(A)) Changed.Add(Bounds(A).GetCenter());
+        if (!FocusOnly && (!Old || Doc::ToString(Old)!=Doc::ToString(A))) Changed.Add(Bounds(A).GetCenter());
         if (Doc::Number(A,TEXT("Y"))+Doc::Number(A,TEXT("Height"))>1.55 && Doc::Number(A,TEXT("Y"))<2.4)
             Blocks.Add(Bounds(A));
     }
@@ -566,7 +567,7 @@ TArray<FString> AB09Walker::RenderProposal(const TSharedPtr<FJsonObject>& Plan,F
     if (Result) *Result=World->Document.Root;
     // Even if all placements failed, show the original room together with the failure report.
     World->SetWorkspace(true,WorkspaceGlow(),false,false,bDay);
-    const auto Positions=Cameras(*World,Trial,Doc::Child(Plan,TEXT("_focus")));
+    const auto Positions=Cameras(*World,Trial,Doc::Child(Plan,TEXT("_focus")),Doc::Boolean(Plan,TEXT("_focusOnly")));
     if (Positions.IsEmpty()) return Shots;
     World->SetCeilingsVisible(true);
 #if WITH_EDITOR

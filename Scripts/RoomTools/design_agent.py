@@ -163,6 +163,8 @@ def roles(i):
 def audit(job):
     items = job['scene']['Items']
     rooms,explicit = requested(job['prompt'])
+    # A zone-by-zone design is only judged on the zones staged so far.
+    rooms = [r for r in rooms if r in job['rooms']] if 'rooms' in job else rooms
     areas = zones(items,rooms)
     blockers,advice = [],[]
     furnishings = [i for i in items if i['Kind'] not in ('floorzone','wall','doorway','windowwall','slidingdoor','column','beam','ceilingpanel')]

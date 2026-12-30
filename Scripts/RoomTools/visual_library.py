@@ -92,6 +92,9 @@ def sync(db, catalog, model, cache):
     saved = dict(db.execute('SELECT id,fingerprint FROM furniture'))
     pending, live = [], set()
     counts = dict(updated=0,reused=0,skipped=0,removed=0)
+    if not catalog:
+        # No packs were loaded. That says nothing about the index, so keep it.
+        return dict(counts,indexed=0)
 
     def commit_batch():
         vectors = model.encode([p[2] for p in pending])

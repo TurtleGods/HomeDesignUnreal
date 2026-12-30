@@ -104,6 +104,9 @@ def run(job):
                 return dict(space=placement.describe(area))
             result = placement.place(area, ask['pieces'])
             return dict(space=placement.describe(area), result=result, changes=placement.changes(result))
+        if 'compile' in job:
+            import zone_design
+            return zone_design.compile_zone(job)
         if 'inspect' in job:
             return design_agent.inspect(job)
         if 'original' in job:
@@ -121,6 +124,9 @@ def run(job):
                 result['libraryError'] = type(error).__name__
         if 'scene' in job:
             design_agent.brief(job,result)
+            if job.get('design'):
+                import zone_design
+                result['design'] = zone_design.context(dict(job,candidates=result.get('candidates',[])))
         return result
     return solve(job)
 

@@ -1,7 +1,7 @@
 // Automated check of the design flow: run with -HomeformDesignSmoke.
 // Optional -HomeformPackZip=<file> also installs a pack from a ZIP archive.
 #include "B09GameMode.h"
-namespace RoomReview { bool NordicSmoke(AB09Walker& Walker); bool Smoke(AB09Walker& Walker); }
+namespace RoomReview { bool NordicSmoke(AB09Walker& Walker); bool Smoke(AB09Walker& Walker); bool LiveStart(AB09Walker&); void LiveEnd(AB09Walker&); }
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Components/DirectionalLightComponent.h"
@@ -49,6 +49,33 @@ float CaptureIn = 0;
 
 void AB09Walker::TickDesignSmoke(float DeltaSeconds)
 {
+#if !UE_BUILD_SHIPPING
+    // -HomeformAgentLive -HomeformLivePrompt=<utf-8 file> [-HomeformLiveProject=new:b9|<file>] [-HomeformLivePhotos=a.jpg;b.jpg]
+    // [-HomeformLiveName=<folder>] [-HomeformLiveOld] [-HomeformLiveCap=<usd>]: a real, paid design. See HomeformDesignAgent.cpp.
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformAgentLive")))
+    {
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 3.f) return;
+        static float Waited = 0;
+        if (DesignStep == 0)
+        {
+            FString Project = TEXT("new:b9");
+            FParse::Value(FCommandLine::Get(), TEXT("HomeformLiveProject="), Project);
+            RunProject(Project); ShowPlan();
+        }
+        else if (DesignStep == 1) { if (!RoomReview::LiveStart(*this)) { FPlatformMisc::RequestExitWithStatus(false, 1); bDesignSmoke = false; return; } }
+        else
+        {
+            Waited += DesignElapsed;
+            if ((bAgentRunning || bAiBusy) && Waited < 1200) { DesignElapsed = 0; return; }
+            if (bAgentRunning) StopDesignAgent();
+            RoomReview::LiveEnd(*this);
+            FPlatformMisc::RequestExitWithStatus(false, 0); bDesignSmoke = false; return;
+        }
+        DesignElapsed = 0; ++DesignStep;
+        return;
+    }
+#endif
     // Use a copy of the furnished B9 supplied with -HomeformProject.
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformCurtainSmoke")))
     {

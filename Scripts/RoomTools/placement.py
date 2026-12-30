@@ -18,6 +18,7 @@ DOORS = ('doorway', 'slidingdoor')
 SIDES = dict(N=0, W=90, S=180, E=270)   # rotation of a piece whose back is on that side of the zone
 FRONT = {0: (0, 1), 90: (1, 0), 180: (0, -1), 270: (-1, 0)}
 U = 2               # solver units per centimetre
+LEVELS = dict(floor=[0, 60], rug=[0, 2], curtain=[0, 260], wall=[80, 160], overhead=[200, 280])   # cm, when a piece gives no height
 
 
 def rect(item):
@@ -31,6 +32,12 @@ def rect(item):
 
 def _overlap(a, b, slack=0):
     return min(a[2], b[2])-max(a[0], b[0]) > slack and min(a[3], b[3])-max(a[1], b[1]) > slack
+
+
+def _cover(a, b):
+    """How much of rectangle a lies inside b, 0..1."""
+    w, d = min(a[2], b[2])-max(a[0], b[0]), min(a[3], b[3])-max(a[1], b[1])
+    return max(0, w)*max(0, d)/max(1e-9, (a[2]-a[0])*(a[3]-a[1]))
 
 
 def _holes(bounds, rects):
@@ -63,6 +70,9 @@ def space(items, floors, movable=()):
     floors and movable are I ids. Movable items are about to be placed again, so they are not obstacles.
     """
     rects = [rect(items[int(f[1:])-1]) for f in floors]
+    # A strip of floor under a door is its threshold, not a place for furniture.
+    sills = [rect(i) for i in items if i['Kind'] in DOORS]
+    rects = [r for r in rects if not any(_cover(r, s) > .6 for s in sills)] or rects
     bounds = [min(r[0] for r in rects), min(r[1] for r in rects), max(r[2] for r in rects), max(r[3] for r in rects)]
     near = [bounds[0]-30, bounds[1]-30, bounds[2]+30, bounds[3]+30]
     solids, doors, fixed = [], [], []
@@ -75,8 +85,8 @@ def space(items, floors, movable=()):
         elif kind in DOORS:
             doors.append(dict(id=ref, box=box, sliding=kind == 'slidingdoor'))
         elif kind not in ('beam', 'ceilingpanel') and _stands(item) and _overlap(box, bounds):
-            fixed.append(dict(id=ref, box=box))
-    walls, openings, gaps = [], [], []
+            fixed.append(dict(id=ref, box=box, y=[item.get('Y', 0)*100, (item.get('Y', 0)+item['Height'])*100]))
+    walls, openings, gaps, windows = [], [], [], []
     for r in rects:
         for side, at, a, b, out in _edges(r):
             horizontal = side in 'NS'
@@ -102,6 +112,11 @@ def space(items, floors, movable=()):
                 over = [m for m in marks if m[0] <= lo+.01 and m[1] >= hi-.01]
                 kind, source = min(((m[2], m[3]) for m in over), key=lambda t: t[0], default=(4, None))
                 glass = hi-lo if kind == 2 else 0
+                if kind == 2:
+                    if windows and windows[-1]['item'] == source['id'] and windows[-1]['range'][1] == lo:
+                        windows[-1]['range'][1] = hi
+                    else:
+                        windows.append(dict(item=source['id'], side=side, at=at, range=[lo, hi]))
                 kind = 3 if kind == 2 else kind     # a window is still a wall to stand furniture against
                 if runs and runs[-1][2] == kind and (kind != 1 or runs[-1][3] is source):
                     runs[-1][1] = hi
@@ -128,14 +143,20 @@ def space(items, floors, movable=()):
         o['id'] = f'D{n}'
     for n, g in enumerate(gaps, 1):
         g['id'] = f'O{n}'
+    windows.sort(key=lambda w: (order[w['side']], w['at'], w['range'][0]))
+    for n, g in enumerate(windows, 1):
+        g['id'] = f'G{n}'
     return dict(floors=rects, bounds=bounds, holes=_holes(bounds, rects), solids=solids, fixed=fixed,
-                walls=walls, openings=openings, open=gaps)
+                walls=walls, openings=openings, open=gaps, windows=windows)
 
 
 def _stands(item):
     """Whether an item takes floor space. Rugs, curtains, lamps overhead and things on shelves do not."""
     kind = (item.get('Properties') or {}).get('type', item['Kind'])
-    if kind in ('rug', 'lamp', 'curtain') or item['Height'] < .08 or item.get('Y', 0) > .3:
+    name = item.get('Name', '')+item.get('ModelId', '')
+    if kind in ('rug', 'lamp', 'curtain', 'light', 'lightstrip', 'person') or item['Height'] < .08 or item.get('Y', 0) > .3:
+        return False
+    if '窗簾' in name or 'curtain' in name or 'blind' in name:
         return False
     return item['Depth'] > .16 and item['Width'] > .16
 
@@ -146,6 +167,7 @@ def describe(area):
         bounds=[round(v) for v in area['bounds']],
         walls=[dict(id=w['id'], side=w['side'], lengthCm=w['length'], windowCm=w['windowCm']) for w in area['walls']],
         openings=[dict(id=o['id'], side=o['side'], widthCm=round(o['range'][1]-o['range'][0]), sliding=o['sliding']) for o in area['openings']],
+        windows=[dict(id=g['id'], side=g['side'], widthCm=round(g['range'][1]-g['range'][0])) for g in area.get('windows', [])],
         open=[dict(id=g['id'], side=g['side'], widthCm=round(g['range'][1]-g['range'][0])) for g in area['open']],
         standing=[f['id'] for f in area['fixed']])
 
@@ -159,7 +181,11 @@ def _solve(area, pieces, lanes, seconds, taken=()):
     model = cp_model.CpModel()
     bx0, bz0, bx1, bz1 = (round(v*U) for v in area['bounds'])
     walls = {w['id']: w for w in area['walls']}
+    spans = {w['id']: w for w in area['openings']+area.get('windows', [])}
     anchors = {f['id']: f['box'] for f in area['fixed']+area['solids']}
+    for w in area.get('windows', []):
+        lo, hi = w['range']
+        anchors[w['id']] = [lo, w['at'], hi, w['at']] if w['side'] in 'NS' else [w['at'], lo, w['at'], hi]
     anchors.update({o['id']: o['clear'] for o in area['openings']})
     for w in area['walls']:
         lo, hi = w['range']
@@ -185,7 +211,7 @@ def _solve(area, pieces, lanes, seconds, taken=()):
         w, d = (math.ceil(v*U/2) for v in p['size'])
         if not (0 < w <= 20000 and 0 < d <= 20000):
             return dict(status='invalid', reason=name+' size')
-        wall = walls.get(p.get('against'))
+        wall = walls.get(p.get('against')) or spans.get(p.get('against'))
         if p.get('against') and not wall:
             return dict(status='invalid', reason=f"{name} against unknown {p['against']}")
         pinned = p.get('fixed')
@@ -211,7 +237,11 @@ def _solve(area, pieces, lanes, seconds, taken=()):
         body = [x-hw, z-hd, x+hw, z+hd]
         reach = [body[0]-grow(0, -1), body[1]-grow(1, -1), body[2]+grow(0, 1), body[3]+grow(1, 1)]
         layer = p.get('layer', 'floor')
-        P[name] = dict(spec=p, x=x, z=z, on=on, turns=turns, hw=hw, hd=hd, body=body, reach=reach, layer=layer)
+        y = p.get('y') or LEVELS.get(layer, LEVELS['floor'])
+        # On the ground and in the way of feet: kept out of door clearances and passages.
+        ground = layer not in ('rug', 'curtain') and y[0] < 180
+        P[name] = dict(spec=p, x=x, z=z, on=on, turns=turns, hw=hw, hd=hd, body=body, reach=reach, layer=layer, y=y,
+                       ground=ground, flat=layer == 'rug')
         model.add(body[0] >= bx0); model.add(body[1] >= bz0); model.add(body[2] <= bx1); model.add(body[3] <= bz1)
         if pinned:
             model.add(x == round(pinned['x']*U)); model.add(z == round(pinned['z']*U))
@@ -236,24 +266,30 @@ def _solve(area, pieces, lanes, seconds, taken=()):
             exempt.add(frozenset((p['piece'], g['to'])))
             if g.get('minCm', 0) < 0:
                 exempt.add((p['piece'], g['to'], 'overlap'))
+    def level(a, b):
+        return a[0] < b[1]-.5 and b[0] < a[1]-.5
+
     for name, a in P.items():
-        floor = a['layer'] == 'floor'
+        floor = a['ground']
         for hole in area['holes']:
             apart(a['body'], units(hole))
         for s in area['solids']:
             apart(a['reach'] if floor else a['body'], units(s['box']))
-        if not floor:
+        if a['flat']:
             continue
         for f in area['fixed']:
-            if (name, f['id'], 'overlap') in exempt:
+            if (name, f['id'], 'overlap') in exempt or not level(a['y'], f.get('y', LEVELS['floor'])):
                 continue
             apart(a['body'] if frozenset((name, f['id'])) in exempt else a['reach'], units(f['box']))
+        for box, y in taken:
+            if level(a['y'], y):
+                apart(a['reach'] if floor else a['body'], units(box))
+        if not floor:
+            continue
         for lane in lanes:
             apart(a['body'], units(lane))
-        for box in taken:
-            apart(a['reach'], units(box))
     for o in area['openings']:
-        floor = [a for a in P.values() if a['layer'] == 'floor']
+        floor = [a for a in P.values() if a['ground']]
         if not o['sliding'] or o['range'][1]-o['range'][0] < 2*SLIDING_OPEN:
             for a in floor:
                 apart(a['body'], units(o['clear']))
@@ -267,13 +303,15 @@ def _solve(area, pieces, lanes, seconds, taken=()):
             apart(a['body'], units(o['clear']), hit.negated())
             model.add(a['body'][axis] >= lo+SLIDING_OPEN*U).only_enforce_if([hit, low])
             model.add(a['body'][axis+2] <= hi-SLIDING_OPEN*U).only_enforce_if([hit, low.negated()])
-    floor = [n for n, a in P.items() if a['layer'] == 'floor']
+    floor = [n for n, a in P.items() if not a['flat']]
     for i, m in enumerate(floor):
         for n in floor[i+1:]:
             if (m, n, 'overlap') in exempt or (n, m, 'overlap') in exempt:
                 continue
             a, b = P[m], P[n]
-            if frozenset((m, n)) in exempt:
+            if not level(a['y'], b['y']):
+                continue
+            if frozenset((m, n)) in exempt or not (a['ground'] and b['ground']):
                 apart(a['body'], b['body'])
             else:
                 apart(a['reach'], b['body'])
@@ -291,7 +329,7 @@ def _solve(area, pieces, lanes, seconds, taken=()):
 
     for name, a in P.items():
         p, x, z = a['spec'], a['x'], a['z']
-        wall = walls.get(p.get('against'))
+        wall = walls.get(p.get('against')) or spans.get(p.get('against'))
         if wall and not p.get('fixed'):
             lit = relation(f'{name}.against')
             at, lo, hi = round(wall['at']*U), math.ceil(wall['range'][0]*U), math.floor(wall['range'][1]*U)
@@ -299,8 +337,12 @@ def _solve(area, pieces, lanes, seconds, taken=()):
             flat, along = (1, 0) if wall['side'] in 'NS' else (0, 1)
             edge = a['body'][flat] if wall['side'] in 'NW' else a['body'][flat+2]
             model.add(edge == at+(off if wall['side'] in 'NW' else -off)).only_enforce_if(lit)
-            model.add(a['body'][along] >= lo).only_enforce_if(lit)
-            model.add(a['body'][along+2] <= hi).only_enforce_if(lit)
+            if p['against'] in spans:
+                # Across a window or a door, centred on it, whatever its own width.
+                model.add((x if along == 0 else z) == (lo+hi)//2).only_enforce_if(lit)
+            else:
+                model.add(a['body'][along] >= lo).only_enforce_if(lit)
+                model.add(a['body'][along+2] <= hi).only_enforce_if(lit)
             if p.get('centre'):
                 soft(f'{name}.centre', (x if along == 0 else z)-(lo+hi)//2, 1, span)
         if p.get('facing'):
@@ -330,9 +372,19 @@ def _solve(area, pieces, lanes, seconds, taken=()):
                 soft(f"{name}.gap.{g['to']}", apartness-round(g['preferredCm']*U), 2, 2*span)
         for al in _listed(p.get('align')):
             target = centre(al['to'])
-            if not target or al.get('axis') not in ('x', 'z'):
+            if not target or al.get('axis') not in ('x', 'z', None):
                 return dict(status='invalid', reason=name+' align')
-            diff = (x-target[0]) if al['axis'] == 'x' else (z-target[1])
+            axis = al.get('axis') or (wall and ('x' if wall['side'] in 'NS' else 'z'))
+            if not axis:
+                # Lined up either way: whichever centre line is closer.
+                ax = model.new_int_var(0, span, 'ax'); model.add_abs_equality(ax, x-target[0])
+                az = model.new_int_var(0, span, 'az'); model.add_abs_equality(az, z-target[1])
+                least = model.new_int_var(0, span, f"{name}.align.{al['to']}")
+                model.add_min_equality(least, [ax, az])
+                costs.append(2*least)
+                labels.append((f"{name}.align.{al['to']}", least))
+                continue
+            diff = (x-target[0]) if axis == 'x' else (z-target[1])
             if al.get('exact'):
                 model.add(diff == 0).only_enforce_if(relation(f"{name}.align.{al['to']}"))
             else:
@@ -342,6 +394,14 @@ def _solve(area, pieces, lanes, seconds, taken=()):
             if not target:
                 return dict(status='invalid', reason=name+' on')
             lit = relation(f'{name}.on')
+            if p['on'].get('loose'):
+                # A rug lies under its piece and is centred on it as far as the room allows.
+                body = a['body']
+                model.add(body[0] <= target[0]).only_enforce_if(lit); model.add(body[2] >= target[0]).only_enforce_if(lit)
+                model.add(body[1] <= target[1]).only_enforce_if(lit); model.add(body[3] >= target[1]).only_enforce_if(lit)
+                soft(f'{name}.centred.x', x-target[0], 1, span)
+                soft(f'{name}.centred.z', z-target[1], 1, span)
+                continue
             model.add(x == target[0]+round(p['on'].get('dx', 0)*U)).only_enforce_if(lit)
             model.add(z == target[1]+round(p['on'].get('dz', 0)*U)).only_enforce_if(lit)
 
@@ -360,7 +420,8 @@ def _solve(area, pieces, lanes, seconds, taken=()):
     for name, a in P.items():
         turn = next(t for o, t in zip(a['on'], a['turns']) if solver.value(o))
         box = [solver.value(e)/U for e in a['body']]
-        placed.append(dict(piece=name, x=solver.value(a['x'])/U, z=solver.value(a['z'])/U, rotation=turn, box=box, layer=a['layer']))
+        placed.append(dict(piece=name, x=solver.value(a['x'])/U, z=solver.value(a['z'])/U, rotation=turn, box=box,
+                           layer=a['layer'], y=a['y'], ground=a['ground']))
     off = [dict(relation=name, offCm=solver.value(cost)/U) for name, cost in labels if solver.value(cost) > 5*U]
     return dict(status='ok', optimal=status == cp_model.OPTIMAL, placements=placed, deviations=off)
 
@@ -453,8 +514,8 @@ def _doorways(area, grid):
 
 def passage(area, placements):
     """Whether every door and open side of the zone can still be reached from every other."""
-    bodies = [p['box'] for p in placements if p.get('layer', 'floor') == 'floor']
-    grid = _grid(area, bodies+[f['box'] for f in area['fixed']])
+    bodies = [p['box'] for p in placements if p.get('ground', p.get('layer', 'floor') == 'floor')]
+    grid = _grid(area, bodies+[f['box'] for f in area['fixed'] if f.get('y', [0])[0] < 180])
     labels = _labels(_walkable(grid['occupied']))
     ways = _doorways(area, grid)
     seen = {name: set(np.unique(labels[where]))-{0} for name, where in ways}
@@ -599,7 +660,7 @@ def _groups(area, pieces, lanes, seconds):
     order = sorted(groups.values(), key=lambda g: -sum(p['size'][0]*p['size'][1] for p in g if p.get('layer', 'floor') == 'floor'))
     merged = dict(status='ok', optimal=True, placements=[], deviations=[])
     for group in order:
-        taken = [p['box'] for p in merged['placements'] if p['layer'] == 'floor']
+        taken = [(p['box'], p['y']) for p in merged['placements'] if p['layer'] != 'rug']
         part = _solve(area, group, lanes, seconds, taken)
         if part['status'] != 'ok':
             return part if part['status'] == 'invalid' else _solve(area, pieces, lanes, seconds*3)

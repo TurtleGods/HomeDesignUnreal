@@ -142,7 +142,8 @@ void AB09Walker::StartWorkspace()
         World->PackRootOverride = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/ScenerySmoke/model-packs"));
     }
     else if (bDesignSmoke && !FParse::Param(FCommandLine::Get(), TEXT("HomeformCurtainSmoke")) && !FParse::Param(FCommandLine::Get(), TEXT("HomeformUplightSmoke"))
-        && !FParse::Param(FCommandLine::Get(), TEXT("HomeformFurnishSmoke")) && !FParse::Param(FCommandLine::Get(), TEXT("HomeformViewSmoke")))
+        && !FParse::Param(FCommandLine::Get(), TEXT("HomeformFurnishSmoke")) && !FParse::Param(FCommandLine::Get(), TEXT("HomeformViewSmoke"))
+        && !FParse::Param(FCommandLine::Get(), TEXT("HomeformAgentLive")))
     {
         // The check installs and removes packs in a scratch folder, never in the user's own.
         World->PackRootOverride = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tests/model-packs"));
