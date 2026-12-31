@@ -14,6 +14,7 @@ class ACameraActor;
 class ADirectionalLight;
 class UPointLightComponent;
 class FJsonObject;
+namespace RoomReview { class FAgent; }
 class SWidget;
 
 // Plan is the orthographic drawing seen from above, Orbit the perspective model,
@@ -275,6 +276,8 @@ public:
     void LoadAgentOptions();
     void SaveAgentOptions() const;
     TFunction<void()> CancelAgentRequest;
+    // The design in progress. Held here so it lives while it waits for the user, released when it ends or is stopped.
+    TSharedPtr<RoomReview::FAgent> DesignAgent;
     void StopDesignAgent();
     void SaveAgentCopy();
     void StartDesignAgent(const FString& Prompt,const FString& Previous,const TArray<FString>& Photos);

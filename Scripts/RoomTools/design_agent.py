@@ -38,6 +38,18 @@ def has(text, words):
     return any(w in text.lower() for w in words)
 
 
+DESIGN = ['佈置','布置','設計','设计','規劃','规划','裝潢','装潢','風格','风格','design','furnish','decorate','全屋']
+EDIT = ['移除','刪除','删除','拿掉','拿走','去掉','撤掉','移走','移到','移至','移動','移动','搬到','搬走','挪','換成','换成','換掉','换掉',
+        '替換','替换','改成','改為','改为','旋轉','旋转','轉向','转向','轉個方向','remove','delete','move ','replace','rotate','swap']
+
+
+def edits(text):
+    """Whether the request changes what is already there, not designs a room.
+
+    「把沙發移到窗邊」 and 「移除餐桌」 are edits. 「重新設計客廳，移除舊沙發」 is a design."""
+    return has(text,EDIT) and not has(text,DESIGN)
+
+
 def requested(text):
     import re
     positive = re.sub(r'(?:不需要|不用|不要|不含|不設計|不動|保留原有|維持原樣|except |without |no )[^，。；、,\n]{0,18}', '', text.lower())
@@ -147,6 +159,8 @@ def inspect(job):
 
 def brief(job,result):
     rooms,_ = requested(job['prompt'])
+    if edits(job['prompt']):
+        result['edit'] = True
     refs = {row[0] for row in result.get('suggestedFinishes',[])[:8]}
     textures = [(m['ref'],Path(m.get('texture',''))) for m in job['materials'] if m['ref'] in refs]
     result.update(zones=zones(job['scene']['Items'],rooms),rules={k:AREAS[k][1] for k in rooms},

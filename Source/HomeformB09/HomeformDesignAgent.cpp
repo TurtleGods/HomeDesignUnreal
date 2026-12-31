@@ -165,12 +165,16 @@ FStrong StrongTier()
 
 // Reference adds a score for likeness to the user's photos. Thought is how hard the model thinks: more after a failed answer.
 // Dear sends the request to the stronger model. A hard request that cannot go there has the everyday model think harder.
+// The most one zone request may answer, in tokens, thought included. It is both what the request asks the provider to stop
+// at and what the budget sets aside before sending. In 20 paid reviews the stronger model answered with 802 at most.
+int32 ZoneOutput(bool Dear) { return Dear?4000:8000; }
+
 FString ZoneBody(const FString& Text,const TArray<FString>& Pictures,bool Review,bool Revise,bool Reference=false,bool Hard=false,bool Dear=false)
 {
     FStrong Strong=StrongTier();
     if (!Dear) Strong.Model.Reset();
     const TCHAR* Thought=Hard && Strong.Model.IsEmpty()?TEXT("high"):TEXT("medium");
-    const auto Request=Parse(AB09Walker::LocalRequest(ZoneInstructions,ZoneSchema,TEXT("place_zone"),Text,Pictures,Thought,TEXT("high"),8000));
+    const auto Request=Parse(AB09Walker::LocalRequest(ZoneInstructions,ZoneSchema,TEXT("place_zone"),Text,Pictures,Thought,TEXT("high"),ZoneOutput(Dear && !Strong.Model.IsEmpty())));
     if (!Request) return {};
     if (!Strong.Model.IsEmpty()) Request->SetStringField(TEXT("model"),Strong.Model);
     const auto Schema=Doc::Child(Doc::Child(Doc::Child(Request,TEXT("text")),TEXT("format")),TEXT("schema"));
@@ -272,7 +276,6 @@ public:
     int32 Settled=0;
     FString PlanText,BriefShown;
     TArray<FString> Record;
-    inline static TWeakPtr<FAgent> Running;
 
     AB09Walker* Current()
     {
@@ -280,6 +283,7 @@ public:
         if (!W || W->DesignSerial!=Serial || !W->bAgentRunning) return nullptr;
         if (W->AiChat!=Chat || W->AiOwner!=Account || !W->World || !W->bDesign || W->AiSceneStamp()!=Stamp)
         {
+            Release(*W);
             W->bAgentRunning=W->bAiBusy=false;
             W->AiPause.Reset();
             W->AiStatus=TEXT("設計稿、素材或對話已變更，已停止並捨棄暫存提案。");
@@ -287,6 +291,8 @@ public:
         }
         return W;
     }
+    // The walker keeps the design alive while it runs or waits for the user. Whoever calls this still holds it.
+    void Release(AB09Walker& W) { if (W.DesignAgent.Get()==this) W.DesignAgent.Reset(); }
     Json Job(AB09Walker& W)
     {
         auto J=MakeShared<FJsonObject>();
@@ -300,7 +306,7 @@ public:
         Serial=++W.DesignSerial;
         W.bAgentRunning=true;
         W.AiPause.Reset();
-        Running=AsShared();
+        W.DesignAgent=AsShared();
         Budget=FMath::Clamp(W.AiBudgetUsd,.02,1.);
         AskBrief=W.bAiConfirmBrief;
         AskZones=W.bAiConfirmZones;
@@ -310,7 +316,8 @@ public:
         AddCatalog(*W.World,J);
         J->SetNumberField(TEXT("references"),Photos.Num());
         J->SetArrayField(TEXT("images"),Strings(Photos));
-        // A follow-up on a pending plan or a narrow edit keeps the single-request flow.
+        // A follow-up on a pending plan keeps the single-request flow. So does a request to remove, move or change what
+        // is already there: the local brief tells the two apart and sends no zones for it.
         J->SetBoolField(TEXT("design"),!Legacy && Previous.IsEmpty());
         Run(&W,J,[Self=AsShared()](FString Raw)
         {
@@ -362,8 +369,9 @@ public:
     bool Affordable(int32 Characters,int32 Pictures,bool Dear=false) const
     {
         const FStrong Tier=StrongTier();
-        // The stronger model answers a review briefly: four thousand tokens of output are reserved for it, twelve for the other.
-        const double In=Dear?Tier.In:.10, Out=Dear?Tier.Out:.50, Reserve=Dear?4000:12000;
+        // Set aside the most the next request may answer: a zone request to the stronger model, or the largest request the
+        // everyday model gets, which is the twelve thousand of the single-request flow.
+        const double In=Dear?Tier.In:.10, Out=Dear?Tier.Out:.50, Reserve=Dear?ZoneOutput(true):12000;
         // Reserve one full output plus a conservative estimate of the next multimodal input.
         const int32 Estimate=Characters+8000+Pictures*2500;
         // Each zone brings its own requests and tokens. The money is one sum for the whole design.
@@ -881,8 +889,10 @@ public:
 
     void Finish(FString Reason,bool Restore=false,FString Summary={})
     {
+        const auto Hold=AsShared();
         auto* W=Current();
         if (!W) return;
+        Release(*W);
         W->bAgentRunning=W->bAiBusy=false;
         W->AiPause.Reset();
         if (!TraceDir.IsEmpty()) FFileHelper::SaveStringToFile(BriefShown+TEXT("\n\n")+FString::Join(Record,TEXT("\n"))+TEXT("\n")+Decisions,
@@ -952,9 +962,10 @@ void AB09Walker::StopDesignAgent()
     if (!bAgentRunning) return;
     AiPause.Reset();
     // Stopping ends the spending, not the work already done: what was staged so far is offered as usual.
-    const auto Agent=RoomReview::FAgent::Running.Pin();
+    const auto Agent=DesignAgent;
     const bool Keep=Agent && Agent->Serial==DesignSerial && Agent->Keepable();
     if (Keep) Agent->Finish(TEXT("已停止設計，保留已完成的部分。已送出的請求仍可能計費。"));
+    DesignAgent.Reset();
     ++DesignSerial;
     bAgentRunning=bAiBusy=false;
     auto Cancel=MoveTemp(CancelAgentRequest);
@@ -965,7 +976,7 @@ void AB09Walker::StopDesignAgent()
 
 void AB09Walker::ContinueDesignAgent(const FString& Note)
 {
-    const auto Agent=RoomReview::FAgent::Running.Pin();
+    const auto Agent=DesignAgent;
     if (!bAgentRunning || AiPause.IsEmpty() || !Agent || Agent->Serial!=DesignSerial) return;
     if (!Note.IsEmpty())
     {
@@ -1292,13 +1303,14 @@ bool AgentSmoke(AB09Walker& W,const Json& Fixture)
             {TEXT("entry"),Piece(1,TEXT("homeform-b03/b03-bench"),TEXT(""),TEXT(""),TEXT(""),TEXT(""))},
             {TEXT("kitchen"),Piece(1,TEXT("homeform-appliances/silver-side-by-side-fridge-912"),TEXT(""),TEXT(""),TEXT(""),TEXT(""))}};
         // Cut: 0 runs to the end, 1 loses the network at the third zone, 2 runs out of budget, 3 is stopped by the user.
-        auto Walk=[&](int32 Cut,int32& Asked,FString& Order)
+        auto Walk=[&](int32 Cut,int32& Asked,FString& Order,bool Ask=false)
         {
             auto Z=MakeShared<FAgent>();
             Z->Prompt=TEXT("北歐風設計客廳、餐廳、玄關和廚房");
             W.AiRoom.Reset();
             W.AiBudgetUsd=Cut==2?.05:.10;
-            W.bAiConfirmBrief=W.bAiConfirmZones=false;
+            W.bAiConfirmBrief=Ask;
+            W.bAiConfirmZones=false;
             Asked=0;
             Z->Transport=[&,Cut](const FString& Body,TFunction<void(int32,FString)> Done)
             {
@@ -1378,6 +1390,17 @@ bool AgentSmoke(AB09Walker& W,const Json& Fixture)
                 W.AiRoom.Contains(Has[Cut]) && !W.AiRoom.Contains(Lacks[Cut]);
             UE_LOG(LogTemp,Display,TEXT("HOMEFORM_AGENT_CUT %s kept=%d asked=%d order=%s versions=%d said=%d cost=%.3f"),Names[Cut],Kept,Asked,*Order,Part->Versions.Num(),Said,Part->Cost);
             Valid &= Kept;
+        }
+        {
+            // A design waiting for the user has no request in flight. Nothing here holds it: only the walker does.
+            Order.Reset();
+            Walk(0,Asked,Order,true);
+            const bool Waiting=W.bAgentRunning && W.AiPause==TEXT("brief") && W.DesignAgent.IsValid() && Order.IsEmpty();
+            W.ContinueDesignAgent({});
+            const bool Held=Waiting && !W.bAgentRunning && !W.DesignAgent.IsValid() && Order==TEXT("living dining entry kitchen ");
+            UE_LOG(LogTemp,Display,TEXT("HOMEFORM_AGENT_HELD fine=%d waiting=%d order=%s"),Held,Waiting,*Order);
+            Valid &= Held;
+            W.bAiConfirmBrief=false;
         }
         W.AiBudgetUsd=.10;
     }

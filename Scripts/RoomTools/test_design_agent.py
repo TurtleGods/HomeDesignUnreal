@@ -7,7 +7,7 @@ import unittest
 import struct
 from pathlib import Path
 
-from design_agent import ROOT, audit, brief, inspect, requested
+from design_agent import ROOT, audit, brief, edits, inspect, requested
 
 CASES = ROOT / 'Content/Homeform/Data/DesignCases'
 
@@ -22,6 +22,19 @@ class DesignAgentTest(unittest.TestCase):
                         original=dict(Items=self.case['original']),scene=dict(Items=self.case['result']),
                         catalog=[dict(id=i['ModelId'],ref=f'M{n}') for n,i in enumerate(self.case['result']) if 'ModelId' in i],
                         materials=[dict(key='homeform-nordic@1.0.0/grey_oak_planks',ref='T917')])
+
+    def test_an_edit_is_not_a_design(self):
+        for text in ('把沙發移到窗邊','移除餐桌','把電視櫃換成比較矮的','沙發旋轉 90 度','Remove the armchair'):
+            self.assertTrue(edits(text),text)
+        for text in ('北歐風設計客廳','請佈置客廳和餐廳','重新設計客廳，移除舊沙發','客廳換成北歐風格','全屋'):
+            self.assertFalse(edits(text),text)
+
+    def test_an_edit_gets_no_zones(self):
+        import room_tools
+        scene = json.loads((ROOT/'Content/Homeform/Data/B9.homeform.json').read_text(encoding='utf-8-sig'))
+        asked = lambda prompt: room_tools.run(dict(prompt=prompt,scene=scene,design=True,catalog=[],materials=[],height=280))
+        self.assertNotIn('design',asked('把客廳的沙發移到窗邊'))
+        self.assertTrue(asked('設計客廳').get('design'))
 
     def test_brief_never_carries_a_case(self):
         result = {}

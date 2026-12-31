@@ -124,7 +124,8 @@ def run(job):
                 result['libraryError'] = type(error).__name__
         if 'scene' in job:
             design_agent.brief(job,result)
-            if job.get('design'):
+            # Removing, moving or changing a piece is not a zone design: it goes to the single request that answers with actions.
+            if job.get('design') and not result.get('edit'):
                 import zone_design
                 result['design'] = zone_design.context(dict(job,candidates=result.get('candidates',[]),pieces=result.get('pieces',[])))
         return result
