@@ -273,6 +273,7 @@ public:
     // Set while a running design waits for the user: "brief" or "zone".
     FString AiPause;
     void ContinueDesignAgent(const FString& Note);
+    bool DesignWaitsHere() const;
     void LoadAgentOptions();
     void SaveAgentOptions() const;
     TFunction<void()> CancelAgentRequest;

@@ -525,7 +525,9 @@ def _compile(job, swaps=(), left=(), moved=(), quick=False):
                 spec['centre'] = against[:1] == 'W' and r['layer'] == 'floor'   # a weak wish, any relation outweighs it
         elif against:
             notes.append(f"{name}: against needs a wall id, {against} ignored")
-        if r['layer'] == 'curtain' and 'against' not in spec:
+        glass = next((g for g in area['windows']+area['openings'] if g['id'] == spec.get('against')), None)
+        if r['layer'] == 'curtain' and not glass:
+            # No against at all, or a plain wall W: there is no glass to cut the cloth to.
             notes.append(f"{name}: a curtain needs against with a window G or sliding door D id, skipped")
             del meta[name]
             continue
@@ -533,7 +535,6 @@ def _compile(job, swaps=(), left=(), moved=(), quick=False):
             # Cloth is cut to the window: a little wider than the glass, and never wider than the room at that wall.
             # The app refuses furniture under a short blind as an overlap, so a curtain takes its strip of floor at every height.
             spec['y'] = [0, height]
-            glass = next(g for g in area['windows']+area['openings'] if g['id'] == spec['against'])
             lo, hi = glass['range']
             b0, b1 = (area['bounds'][0], area['bounds'][2]) if glass['side'] in 'NS' else (area['bounds'][1], area['bounds'][3])
             fit = min(w, hi-lo+60, 2*min((lo+hi)/2-b0, b1-(lo+hi)/2)-2)

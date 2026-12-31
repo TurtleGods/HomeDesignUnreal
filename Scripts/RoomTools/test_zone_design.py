@@ -329,6 +329,15 @@ class PieceTests(unittest.TestCase):
         living = zone_design.context(job(scene, '設計客廳', catalog=CATALOG))[0]['text']
         self.assertIn('W6 south wall, x 88', living)
 
+    def test_a_curtain_against_a_plain_wall_is_skipped(self):
+        scene = json.loads(B9.read_text(encoding='utf-8-sig'))
+        zone = zone_design.context(job(scene, '設計客廳', catalog=CATALOG))[0]
+        curtain = next(m['ref'][1:] for m in CATALOG if zone_design.role(m).get('layer') == 'curtain')
+        ask = dict(floors=zone['floors'], pieces=[piece(1, 1, against='W1'), piece(2, curtain, against='W1')])
+        out = run(job(scene, catalog=CATALOG, compile=ask))
+        self.assertEqual(out['placed'], 1, out['report'])
+        self.assertIn('a curtain needs against with a window G or sliding door D id', out['report'])
+
     def test_the_solver_gives_up_its_rescues_when_time_is_up(self):
         scene = json.loads(B9.read_text(encoding='utf-8-sig'))
         zone = zone_design.context(job(scene, '設計客廳', catalog=CATALOG))[0]

@@ -34,7 +34,7 @@ struct FVersion
     Json Plan,Scene;
     TArray<FString> Shots;
     FString Report,Problems;
-    int32 Hard=0,Applied=0,Warnings=0;
+    int32 Hard=0,Applied=0,Total=0,Warnings=0;
     int32 Visual=-1;
     // Arranged by the stronger model after it looked at a render.
     bool Strong=false;
@@ -266,6 +266,8 @@ public:
     // Zone mode. Base is the plan of the zones accepted so far, BaseScene the copy it was staged on.
     TArray<FZone> Zones;
     int32 Active=0,ZoneStart=0,ZoneAsks=0,Blocked=0,Kept=INDEX_NONE;
+    // Where the trials of the zone just settled began, and how many operations the zones kept so far brought.
+    int32 ZoneFrom=0,BaseApplied=0;
     bool AskedStrong=false;
     Json Base,BaseScene,ZoneAsk,ZoneAt;
     FString Captions,Decisions,Feedback,TraceDir;
@@ -482,8 +484,8 @@ public:
     {
         W.AiPause=Kind;
         W.AiStatus=W.AiPause==TEXT("brief")?FString(TEXT("請確認設計摘要。按「繼續設計」開始逐區擺放，或先輸入要修改的地方再送出。")):
-            FString::Printf(TEXT("%s已完成（%d/%d 區）。按「繼續設計」進行%s，或先輸入對後續區域的補充再送出。"),
-                *Zones[Active-1].Label,Active,Zones.Num(),*Zones[Active].Label);
+            FString::Printf(TEXT("%s%s（%d/%d 區）。按「繼續設計」進行%s，或先輸入對後續區域的補充再送出。"),
+                *Zones[Active-1].Label,Kept>=ZoneFrom?TEXT("已完成"):TEXT("無法配置，已略過"),Active,Zones.Num(),*Zones[Active].Label);
         ++W.AiRevision;
     }
     void Resume(const FString& Note)
@@ -551,6 +553,7 @@ public:
             const auto& V=Versions[Pick];
             Kept=Pick;
             ++Settled;
+            BaseApplied=V.Total;
             Base=V.Plan;
             BaseScene=V.Scene;
             Done.Append(Z.Rooms);
@@ -565,6 +568,7 @@ public:
             ++W.AiRevision;
         }
         else Record.Add(Z.Label+TEXT("：沒有可保留的版本"));
+        ZoneFrom=ZoneStart;
         ZoneStart=Versions.Num();
         ZoneAsks=Blocked=0;
         Feedback.Reset();
@@ -643,7 +647,10 @@ public:
                 {
                     if (Self->Versions.Num()==Self->ZoneStart && Self->Kept<0) { Self->Finish(TEXT("本機求解無法完成這個區域的配置。\n")+Self->Feedback); return; }
                     Self->Settle(*Walker,TEXT("unfinished"));
-                    if (Self->Active<Self->Zones.Num()) Self->ThinkZone(); else Self->Finish(TEXT("最後一區的配置無法求解，保留先前結果。"));
+                    // The next zone is the next paid request: the user who asked to confirm each zone is asked here too.
+                    if (Self->Active>=Self->Zones.Num()) Self->Finish(TEXT("最後一區的配置無法求解，保留先前結果。"));
+                    else if (Self->AskZones) Self->Pause(*Walker,TEXT("zone"));
+                    else Self->ThinkZone();
                     return;
                 }
                 Self->ThinkZone();
@@ -835,7 +842,10 @@ public:
         V.Scene=Scene;
         if (!Solved.IsEmpty()) V.Report=Solved+TEXT("\nAPPLIED ")+V.Report;
         if (V.Shots.IsEmpty() || !Scene) { Finish(TEXT("無法產生室內預覽，請確認目前視圖與編輯狀態。")); return; }
-        V.Applied=Doc::Number(Plan,TEXT("_applied"));
+        // The plan carries the zones kept so far. Only what this zone added counts as its own: a zone where nothing of
+        // its own went in is not a finished zone.
+        V.Total=Doc::Number(Plan,TEXT("_applied"));
+        V.Applied=FMath::Max(0,V.Total-BaseApplied);
         V.Problems=Doc::String(Plan,TEXT("_failed"));
         if (!V.Problems.IsEmpty()) V.Hard++;
         if (!V.Applied) ++V.Hard;
@@ -972,6 +982,13 @@ void AB09Walker::StopDesignAgent()
     if (Cancel) Cancel();
     if (!Keep) AiStatus=TEXT("已停止設計。原稿未變更，已送出的請求仍可能計費。");
     ++AiRevision;
+}
+
+bool AB09Walker::DesignWaitsHere() const
+{
+    // A design paused in another chat, or on a plan that has changed since, is not waiting for what is typed here.
+    return bAgentRunning && !AiPause.IsEmpty() && DesignAgent && DesignAgent->Serial==DesignSerial && DesignAgent->Chat==AiChat &&
+        DesignAgent->Account==AiOwner && World && bDesign && DesignAgent->Stamp==AiSceneStamp();
 }
 
 void AB09Walker::ContinueDesignAgent(const FString& Note)
@@ -1303,6 +1320,7 @@ bool AgentSmoke(AB09Walker& W,const Json& Fixture)
             {TEXT("entry"),Piece(1,TEXT("homeform-b03/b03-bench"),TEXT(""),TEXT(""),TEXT(""),TEXT(""))},
             {TEXT("kitchen"),Piece(1,TEXT("homeform-appliances/silver-side-by-side-fridge-912"),TEXT(""),TEXT(""),TEXT(""),TEXT(""))}};
         // Cut: 0 runs to the end, 1 loses the network at the third zone, 2 runs out of budget, 3 is stopped by the user.
+        // Cut 4 has the dining zone ask for a model that does not exist, twice, and stops after every zone.
         auto Walk=[&](int32 Cut,int32& Asked,FString& Order,bool Ask=false)
         {
             auto Z=MakeShared<FAgent>();
@@ -1310,7 +1328,7 @@ bool AgentSmoke(AB09Walker& W,const Json& Fixture)
             W.AiRoom.Reset();
             W.AiBudgetUsd=Cut==2?.05:.10;
             W.bAiConfirmBrief=Ask;
-            W.bAiConfirmZones=false;
+            W.bAiConfirmZones=Cut==4;
             Asked=0;
             Z->Transport=[&,Cut](const FString& Body,TFunction<void(int32,FString)> Done)
             {
@@ -1338,7 +1356,7 @@ bool AgentSmoke(AB09Walker& W,const Json& Fixture)
                         Args->SetStringField(TEXT("summary"),Zone+TEXT(" 完成。"));
                         for (const TCHAR* K:Scores) Args->SetNumberField(K,8);
                     }
-                    else Args=Parse(TEXT("{\"pieces\":[")+Answers.FindRef(Zone)+TEXT("],\"finishes\":[],\"missing\":[],\"note\":\"本機測試\"}"));
+                    else Args=Parse(TEXT("{\"pieces\":[")+(Cut==4 && Zone==TEXT("dining")?Answers.FindRef(Zone).Replace(TEXT("\"model\":\"M"),TEXT("\"model\":\"X")):Answers.FindRef(Zone))+TEXT("],\"finishes\":[],\"missing\":[],\"note\":\"本機測試\"}"));
                 }
                 auto Call=MakeShared<FJsonObject>(),Response=MakeShared<FJsonObject>(),Usage=MakeShared<FJsonObject>();
                 Call->SetStringField(TEXT("type"),TEXT("function_call"));
@@ -1400,7 +1418,31 @@ bool AgentSmoke(AB09Walker& W,const Json& Fixture)
             const bool Held=Waiting && !W.bAgentRunning && !W.DesignAgent.IsValid() && Order==TEXT("living dining entry kitchen ");
             UE_LOG(LogTemp,Display,TEXT("HOMEFORM_AGENT_HELD fine=%d waiting=%d order=%s"),Held,Waiting,*Order);
             Valid &= Held;
+            // The same wait is not this chat's once another chat is open: what is typed there is not a note on it.
+            Walk(0,Asked,Order,true);
+            const FString Chat=W.AiChat;
+            const bool Here=W.DesignWaitsHere();
+            W.AiChat=TEXT("another");
+            const bool Elsewhere=!W.DesignWaitsHere();
+            W.AiChat=Chat;
+            W.StopDesignAgent();
             W.bAiConfirmBrief=false;
+            // A zone the solver cannot place still stops for the user before the next zone is paid for.
+            Order.Reset();
+            Walk(4,Asked,Order);
+            int32 Pauses=0;
+            bool Skipped=false;
+            while (W.bAgentRunning && W.AiPause==TEXT("zone") && Pauses<8)
+            {
+                ++Pauses;
+                Skipped|=W.AiStatus.Contains(TEXT("餐廳無法配置，已略過"));
+                W.ContinueDesignAgent({});
+            }
+            const bool Stops=Pauses==3 && Skipped && !W.bAgentRunning && Order==TEXT("living dining dining entry kitchen ") &&
+                W.AiRoom.Contains(TEXT("N101")) && !W.AiRoom.Contains(TEXT("N201")) && W.AiRoom.Contains(TEXT("N301"));
+            UE_LOG(LogTemp,Display,TEXT("HOMEFORM_AGENT_ASKS fine=%d here=%d elsewhere=%d pauses=%d skipped=%d order=%s"),Stops && Here && Elsewhere,Here,Elsewhere,Pauses,Skipped,*Order);
+            Valid &= Stops && Here && Elsewhere;
+            W.bAiConfirmZones=false;
         }
         W.AiBudgetUsd=.10;
     }

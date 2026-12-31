@@ -345,7 +345,13 @@ void AB09Walker::AskAi(const FString& Prompt)
 {
     FString Text = Prompt.TrimStartAndEnd();
     // A design that waits for the user takes what is typed as a note on the brief, then goes on.
-    if (bAgentRunning && !AiPause.IsEmpty()) { AiDraft.Reset(); ContinueDesignAgent(Text.Left(600)); return; }
+    if (bAgentRunning && !AiPause.IsEmpty())
+    {
+        if (DesignWaitsHere()) { AiDraft.Reset(); ContinueDesignAgent(Text.Left(600)); return; }
+        // It waits in another chat or on a plan changed since. What is typed here is a new request, not a note on it.
+        StopDesignAgent();
+        AiStatus.Reset();
+    }
     if (Text.IsEmpty() && !AiAttachments.IsEmpty()) Text = TEXT("請依照參考圖片規劃房間。");
     if (AiChat.IsEmpty() || bAiBusy || Text.IsEmpty() || (!AiLocal() && (!Auth || !Auth->CanSync()))) return;
     if (Text.Len() > 2000) { AiStatus = TEXT("描述請在 2000 字以內。"); return; }
