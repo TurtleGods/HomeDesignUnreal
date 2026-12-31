@@ -285,7 +285,7 @@ public:
     bool AiDesigns() const;
     // Any request to the assistant's routes. bBusy holds the conversation until the answer is in.
     void AiSend(FString Verb, FString Route, TArray<uint8> Body, FString Type, float Seconds, TFunction<void(int32, FString)> Reply, bool bRetry = false, bool bBusy = false);
-    void StartRemoteDesign(const FString& Prompt,const TArray<FString>& Photos,TFunction<void()> Single);
+    void StartRemoteDesign(const FString& Prompt,const FString& Previous,const TArray<FString>& Photos,TFunction<void()> Single);
     void StopRemoteDesign(bool bKeep);
     bool RemoteWaitsHere() const;
     void ContinueRemoteDesign(const FString& Note);

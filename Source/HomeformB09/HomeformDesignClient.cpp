@@ -23,6 +23,8 @@ using Json=TSharedPtr<FJsonObject>;
 using Values=TArray<TSharedPtr<FJsonValue>>;
 Json Parse(const FString&);
 void Prepare(const AHomeformWorld&,const Json&);
+Json Layout(const AHomeformWorld&,const Json&);
+void Adjust(const AHomeformWorld&,const Json&,const FString&);
 void AddCatalog(const AHomeformWorld&,const Json&);
 
 namespace
@@ -79,6 +81,8 @@ public:
     TFunction<void(const FString&,const FString&,const TArray<uint8>&,FAnswer)> Transport;
     // The start, kept to send again once the pictures the server lacks are there, and where each picture is.
     Json Start;
+    // The plan of a change, made ready here, while the server solves its layout.
+    Json Staged;
     TMap<FString,FString> Pictures;
     TArray<FString> Queue;
     int32 Flying=0,Sent=0,Rounds=0;
@@ -122,7 +126,7 @@ public:
         W.GetWorldTimerManager().SetTimer(Handle,FTimerDelegate::CreateLambda([Self=AsShared(),Next=MoveTemp(Next)]{Next();}),Seconds,false);
     }
 
-    void Begin(AB09Walker& W,const FString& Prompt,const TArray<FString>& Photos)
+    void Begin(AB09Walker& W,const FString& Prompt,const FString& Previous,const TArray<FString>& Photos)
     {
         Owner=&W;
         ++W.DesignSerial;
@@ -136,6 +140,9 @@ public:
         Start->SetStringField(TEXT("requestId"),Id);
         Start->SetStringField(TEXT("prompt"),Prompt);
         Start->SetObjectField(TEXT("scene"),Doc::Clone(W.World->Document.Root));
+        // For a change to what is there, the home is described the way the actions name it.
+        Start->SetStringField(TEXT("brief"),W.DesignBrief());
+        if (!Previous.IsEmpty()) Start->SetStringField(TEXT("previous"),Previous);
         AddCatalog(*W.World,Start);
         Values Images;
         for (const auto& Photo:Photos) Images.Add(MakeShared<FJsonValueString>(Photo));
@@ -325,21 +332,39 @@ public:
 
     void Stage(AB09Walker& W,const Json& Reply)
     {
-        const auto Plan=Doc::Child(Reply,TEXT("plan")),Focus=Doc::Child(Reply,TEXT("focus"));
+        auto Plan=Doc::Child(Reply,TEXT("plan"));
+        const auto Focus=Doc::Child(Reply,TEXT("focus"));
         auto Body=MakeShared<FJsonObject>();
+        if (Plan && Doc::Boolean(Reply,TEXT("solve")))
+        {
+            // A change is given as coordinates. The server checks them against walls and doors before it is drawn.
+            Prepare(*W.World,Plan);
+            Staged=Plan;
+            Body->SetObjectField(TEXT("layout"),Layout(*W.World,Plan));
+            Step(TEXT("solve"),Body);
+            return;
+        }
+        const auto Solved=Doc::Child(Reply,TEXT("solved"));
+        if (Plan && Solved)
+        {
+            if (Staged) Plan=Staged;
+            else Prepare(*W.World,Plan);
+            Staged.Reset();
+            Adjust(*W.World,Plan,Doc::ToString(Solved));
+        }
+        else if (Plan) Prepare(*W.World,Plan);
         TArray<FString> Shots;
         FString Report;
         Json Scene;
         if (Plan)
         {
-            Prepare(*W.World,Plan);
             Plan->SetStringField(TEXT("_scene"),Stamp);
             Plan->SetBoolField(TEXT("_agent"),true);
             if (Focus)
             {
-                // Look only at the zone under review.
+                // Look only at the zone under review. A change is looked at across the home.
                 Plan->SetObjectField(TEXT("_focus"),Focus);
-                Plan->SetBoolField(TEXT("_focusOnly"),true);
+                if (!Doc::Boolean(Reply,TEXT("whole"))) Plan->SetBoolField(TEXT("_focusOnly"),true);
             }
             Shots=W.RenderProposal(Plan,Report,&Scene);
             Body->SetNumberField(TEXT("applied"),Doc::Number(Plan,TEXT("_applied")));
@@ -463,11 +488,11 @@ public:
 // started for it, on this computer.
 bool AB09Walker::AiDesigns() const { return AiLocal() || (World && bDesign); }
 
-void AB09Walker::StartRemoteDesign(const FString& Prompt,const TArray<FString>& Photos,TFunction<void()> Single)
+void AB09Walker::StartRemoteDesign(const FString& Prompt,const FString& Previous,const TArray<FString>& Photos,TFunction<void()> Single)
 {
     auto Design=MakeShared<RoomReview::FRemote>();
     Design->Single=MoveTemp(Single);
-    Design->Begin(*this,Prompt,Photos);
+    Design->Begin(*this,Prompt,Previous,Photos);
 }
 
 void AB09Walker::StopRemoteDesign(bool bKeep)
@@ -517,6 +542,7 @@ bool RemoteSmoke(AB09Walker& W,const Json& Fixture)
     bool Valid=true;
     auto Check=[&Valid](bool Fine,int32 Line){ if (!Fine) { Valid=false; UE_LOG(LogTemp,Display,TEXT("HOMEFORM_REMOTE_FAILED line=%d"),Line); } };
     int32 Starts=0,Puts=0,Steps=0,Deletes=0;
+    bool Editing=false;
     TArray<FString> Order;
     FString Shot,Design;
     auto Answer=[](const TCHAR* Type,const FString& Line,const FString& Picture)
@@ -582,7 +608,18 @@ bool RemoteSmoke(AB09Walker& W,const Json& Fixture)
                 Check(Named>10 && Swatch.Len()==64 && In->HasTypedField<EJson::Object>(TEXT("scene")) &&
                     Doc::Boolean(Doc::Child(In,TEXT("options")),TEXT("confirmBrief")) && Doc::Number(Doc::Child(In,TEXT("options")),TEXT("budgetUsd"))>=.02,__LINE__);
             }
-            if (Starts==1)
+            Check(Doc::String(In,TEXT("brief")).Contains(TEXT("MATERIALS id|name")),__LINE__);
+            if (!Doc::String(In,TEXT("previous")).IsEmpty())
+            {
+                // A change: the layout comes back to be solved before anything is drawn.
+                auto A=Answer(TEXT("apply"),TEXT("正在檢查。"),{});
+                A->SetObjectField(TEXT("plan"),Doc::Clone(Plan));
+                A->SetBoolField(TEXT("solve"),true);
+                A->SetBoolField(TEXT("whole"),true);
+                Editing=true;
+                Done(200,Doc::ToString(A));
+            }
+            else if (Starts==1)
             {
                 auto A=MakeShared<FJsonObject>();
                 A->SetStringField(TEXT("type"),TEXT("upload"));
@@ -608,6 +645,24 @@ bool RemoteSmoke(AB09Walker& W,const Json& Fixture)
                 A->SetObjectField(TEXT("plan"),Doc::Clone(Plan));
                 Done(200,Doc::ToString(A));
             }
+            else if (Type==TEXT("solve"))
+            {
+                Check(Editing && In->HasTypedField<EJson::Object>(TEXT("layout")) && !Doc::Child(In,TEXT("layout"))->Values.IsEmpty(),__LINE__);
+                auto A=Answer(TEXT("apply"),TEXT("正在試擺。"),{});
+                A->SetObjectField(TEXT("plan"),Doc::Clone(Plan));
+                A->SetObjectField(TEXT("solved"),MakeShared<FJsonObject>());
+                A->SetBoolField(TEXT("whole"),true);
+                Done(200,Doc::ToString(A));
+            }
+            else if (Type==TEXT("applied") && Editing)
+            {
+                TArray<FString> Shots;
+                In->TryGetStringArrayField(TEXT("shots"),Shots);
+                Check(Shots.Num()>=2 && Doc::Number(In,TEXT("applied"))==10 && In->HasTypedField<EJson::Object>(TEXT("scene")),__LINE__);
+                auto A=Answer(TEXT("done"),TEXT("共試擺 1 版。"),Shots.Num()?Shots[0]:FString());
+                A->SetObjectField(TEXT("room"),Doc::Clone(Plan));
+                Done(200,Doc::ToString(A));
+            }
             else if (Type==TEXT("applied"))
             {
                 TArray<FString> Shots;
@@ -630,11 +685,11 @@ bool RemoteSmoke(AB09Walker& W,const Json& Fixture)
             else Valid=false;
         }
     };
-    auto Begin=[&]
+    auto Begin=[&](const FString& Previous=FString())
     {
         auto R=MakeShared<FRemote>();
         R->Transport=Server;
-        R->Begin(W,TEXT("北歐風設計客廳"),{});
+        R->Begin(W,TEXT("北歐風設計客廳"),Previous,{});
         return R;
     };
     // Pictures the server lacks go up first, then the design runs to its first question.
@@ -658,6 +713,12 @@ bool RemoteSmoke(AB09Walker& W,const Json& Fixture)
     Begin();
     Check(Deletes==2 && !W.bAgentRunning && !W.bAiBusy && !W.RemoteDesign && W.AiRoom.IsEmpty() && W.AiLines.Num()==Before+1 &&
         W.AiSceneStamp()==Original,__LINE__);
+    // A follow-up on a plan not yet applied: prepared here, solved there, then drawn across the home.
+    Order.Reset();
+    Begin(TEXT(R"json({"actions":[],"missing":[],"note":""})json"));
+    UE_LOG(LogTemp,Display,TEXT("HOMEFORM_REMOTE_EDIT order=%s"),*FString::Join(Order,TEXT(",")));
+    Check(FString::Join(Order,TEXT(","))==TEXT("start,solve,applied") && !W.bAgentRunning && !W.bAiBusy && !W.RemoteDesign &&
+        W.AiRoom.Contains(TEXT("actions")) && W.AiSceneStamp()==Original && W.AiLines.Last(1).Images.Num()==1,__LINE__);
     UE_LOG(LogTemp,Display,TEXT("HOMEFORM_REMOTE_END starts=%d puts=%d steps=%d deletes=%d valid=%d"),Starts,Puts,Steps,Deletes,Valid);
     W.bAiConfirmBrief=Brief;
     W.AiLines=Lines; W.AiChat=Chat; W.AiFolder=Folder; W.AiRoom=Room;

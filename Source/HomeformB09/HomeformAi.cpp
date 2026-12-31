@@ -404,14 +404,13 @@ void AB09Walker::AskAi(const FString& Prompt)
     if (const auto Previous = ReadJson(AiRoom); Previous && !IsFurnish(AiRoom)) Request->SetObjectField(TEXT("previous"), Previous);
     if (!Images.IsEmpty()) Request->SetArrayField(TEXT("images"), Images);
     const FString SceneStamp = AiDesigns() ? AiSceneStamp() : FString();
-    // Asked directly, the assistant works on the design that is open. The server still only draws a new plain room.
-    if (AiLocal())
-    {
-        auto PendingPlan = ReadJson(AiRoom);
-        if (!PendingPlan || D::String(PendingPlan,TEXT("_scene")) != SceneStamp) PendingPlan.Reset();
-        else PendingPlan->RemoveField(TEXT("_scene"));
-        StartDesignAgent(Text, PendingPlan ? D::ToString(PendingPlan) : FString(), Pictures);
-    }
+    // With a plan open the assistant works on it. Without one the server draws a new plain room.
+    // A plan offered for this very home and not yet applied is what a follow-up changes.
+    auto PendingPlan = AiDesigns() ? ReadJson(AiRoom) : nullptr;
+    if (!PendingPlan || D::String(PendingPlan,TEXT("_scene")) != SceneStamp) PendingPlan.Reset();
+    else PendingPlan->RemoveField(TEXT("_scene"));
+    const FString Unapplied = PendingPlan ? D::ToString(PendingPlan) : FString();
+    if (AiLocal()) StartDesignAgent(Text, Unapplied, Pictures);
     else
     {
         const auto Plain = [this, Route = FString(Images.IsEmpty() ? TEXT("/rooms") : TEXT("/rooms-with-images")), Body = D::ToString(Request)]
@@ -420,7 +419,7 @@ void AB09Walker::AskAi(const FString& Prompt)
             AiRequest(Route, Body, [this](int32 Code, FString Data) { AcceptDesign({}, Code, Data, false); });
         };
         // With a plan open the server designs it zone by zone. What it does not take as a design is asked the old way.
-        if (AiDesigns()) StartRemoteDesign(Text, Pictures, Plain);
+        if (AiDesigns()) StartRemoteDesign(Text, Unapplied, Pictures, Plain);
         else Plain();
     }
 }
