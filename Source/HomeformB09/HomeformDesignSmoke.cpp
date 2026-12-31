@@ -1,6 +1,7 @@
 // Automated check of the design flow: run with -HomeformDesignSmoke.
 // Optional -HomeformPackZip=<file> also installs a pack from a ZIP archive.
 #include "B09GameMode.h"
+namespace RoomReview { bool NordicSmoke(AB09Walker& Walker); bool Smoke(AB09Walker& Walker); bool LiveStart(AB09Walker&); void LiveEnd(AB09Walker&); }
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Components/DirectionalLightComponent.h"
@@ -48,6 +49,33 @@ float CaptureIn = 0;
 
 void AB09Walker::TickDesignSmoke(float DeltaSeconds)
 {
+#if !UE_BUILD_SHIPPING
+    // -HomeformAgentLive -HomeformLivePrompt=<utf-8 file> [-HomeformLiveProject=new:b9|<file>] [-HomeformLivePhotos=a.jpg;b.jpg]
+    // [-HomeformLiveName=<folder>] [-HomeformLiveOld] [-HomeformLiveCap=<usd>]: a real, paid design. See HomeformDesignAgent.cpp.
+    if (FParse::Param(FCommandLine::Get(), TEXT("HomeformAgentLive")))
+    {
+        DesignElapsed += DeltaSeconds;
+        if (DesignElapsed < 3.f) return;
+        static float Waited = 0;
+        if (DesignStep == 0)
+        {
+            FString Project = TEXT("new:b9");
+            FParse::Value(FCommandLine::Get(), TEXT("HomeformLiveProject="), Project);
+            RunProject(Project); ShowPlan();
+        }
+        else if (DesignStep == 1) { if (!RoomReview::LiveStart(*this)) { FPlatformMisc::RequestExitWithStatus(false, 1); bDesignSmoke = false; return; } }
+        else
+        {
+            Waited += DesignElapsed;
+            if ((bAgentRunning || bAiBusy) && Waited < 1200) { DesignElapsed = 0; return; }
+            if (bAgentRunning) StopDesignAgent();
+            RoomReview::LiveEnd(*this);
+            FPlatformMisc::RequestExitWithStatus(false, 0); bDesignSmoke = false; return;
+        }
+        DesignElapsed = 0; ++DesignStep;
+        return;
+    }
+#endif
     // Use a copy of the furnished B9 supplied with -HomeformProject.
     if (FParse::Param(FCommandLine::Get(), TEXT("HomeformCurtainSmoke")))
     {
@@ -863,6 +891,8 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         case 1:
         {
             Check(World->SavePath.IsEmpty() && World->SuggestedSave().EndsWith(TEXT("B9.homeform.json")), TEXT("new B9 suggests a name without selecting a save destination"));
+            if (FParse::Param(FCommandLine::Get(),TEXT("HomeformNordicSmoke")))
+                Check(RoomReview::NordicSmoke(*this),TEXT("B09 Nordic wall TV, lamp, curtain, rug, preview and undo"));
             const FString Brief = DesignBrief();
             FFileHelper::SaveStringToFile(Brief, *(FPaths::ProjectSavedDir() / TEXT("Tests/furnish-brief.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
             Check(Brief.Contains(TEXT("ROOMS")) && Brief.Contains(TEXT("CATALOGUE")) && Brief.Contains(TEXT("doorway|")) && Brief.Contains(TEXT("MATERIALS")), TEXT("the brief lists rooms, openings and the catalogue"));
@@ -943,6 +973,8 @@ void AB09Walker::TickDesignSmoke(float DeltaSeconds)
         {
             auto& Doc=World->Document;
             const FString State=Doc.Serialize();
+            if (FParse::Param(FCommandLine::Get(),TEXT("HomeformReviewSmoke")))
+                Check(RoomReview::Smoke(*this) && State==Doc.Serialize(),TEXT("solver, preview, image measurements and original document"));
             Check(World->HasShell() && !World->Surfaces.IsEmpty(),TEXT("test shell and materials"));
             const FString Spec=FString::Printf(TEXT(R"json({"_scene":"%s","actions":[
              {"op":"edit","target":"room","source":"","changes":[{"field":"Room.WallSurface.Material","value":"T1"},{"field":"Room.WallSurface.Width","value":"140"},{"field":"Room.WallSurface.RotationDegrees","value":"90"}]},

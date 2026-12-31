@@ -1,0 +1,19 @@
+{
+  "id": "ns-yard-framed-poster-b2",
+  "name": "N's YARD 木框海報 · 畫芯 51.5 × 72.8 cm",
+  "file": "models/ns-yard-framed-poster-b2.glb",
+  "dimensions_m": [
+    0.539,
+    0.752,
+    0.02
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "default_elevation_m": 1.13
+  },
+  "reference": "User photo of a framed N's YARD poster; print cropped from the photo",
+  "accuracy": "B2 sheet and frame section estimated; low-resolution print",
+  "sha256": "15ca4a4f6eb06af8085ca99ce0d863f9208d87978fbcece9b4f8935b651c3856",
+  "pack_id": "homeform-art"
+}

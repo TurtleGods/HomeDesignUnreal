@@ -14,6 +14,7 @@ class ACameraActor;
 class ADirectionalLight;
 class UPointLightComponent;
 class FJsonObject;
+namespace RoomReview { class FAgent; }
 class SWidget;
 
 // Plan is the orthographic drawing seen from above, Orbit the perspective model,
@@ -224,7 +225,7 @@ public:
     void ListCloud(bool bMore = false);
     void OpenCloud(FString Id);
     // The design assistant: what was said (the user's lines are true), and the room last proposed, as the server sent it.
-    struct FAiLine { bool User; FString Text; TArray<FString> Images; };
+    struct FAiLine { bool User; FString Text; TArray<FString> Images; TArray<TSharedPtr<class FJsonValue>> Needs{}; };
     TArray<FAiLine> AiLines;
     FString AiOwner, AiFolder, AiChat, AiTitle, AiDraft;
     TArray<FString> AiAttachments;
@@ -245,11 +246,10 @@ public:
     void AskLocalRoom(const FString& Body, TFunction<void(int32, FString)> Reply);
     static FString LocalRequest(const FString& Instructions, const FString& Schema, const FString& Name, const FString& Text,
         const TArray<FString>& Images, const FString& Thought, const FString& Detail, int32 MostOutput);
-    // Furnishing the open design: see HomeformAiFurnish.cpp.
     bool bApplyingActions = false;
     FString AiSceneStamp() const;
     FString DescribeActions(const TSharedPtr<FJsonObject>& Plan) const;
-    FString ApplyActions(const TSharedPtr<FJsonObject>& Plan);
+    FString ApplyActions(const TSharedPtr<FJsonObject>& Plan, bool bTrial=false);
     FString DesignBrief() const;
     static FString FurnishBody(const FString& Prompt, const FString& Brief, const FString& Previous, const TArray<FString>& Images);
     static bool IsFurnish(const FString& Spec);
@@ -265,6 +265,26 @@ public:
     void OpenAi();
     void AskAi(const FString& Prompt);
     void BuildAiRoom();
+    int32 DesignSerial = 0;
+    bool bAgentRunning = false;
+    // What one design may spend, and where it stops to ask. Kept between sessions.
+    double AiBudgetUsd = .50;
+    bool bAiConfirmBrief = false, bAiConfirmZones = false;
+    // Set while a running design waits for the user: "brief" or "zone".
+    FString AiPause;
+    void ContinueDesignAgent(const FString& Note);
+    bool DesignWaitsHere() const;
+    void LoadAgentOptions();
+    void SaveAgentOptions() const;
+    TFunction<void()> CancelAgentRequest;
+    // The design in progress. Held here so it lives while it waits for the user, released when it ends or is stopped.
+    TSharedPtr<RoomReview::FAgent> DesignAgent;
+    void StopDesignAgent();
+    void SaveAgentCopy();
+    void StartDesignAgent(const FString& Prompt,const FString& Previous,const TArray<FString>& Photos);
+    void IndexFurniture();
+    TArray<FString> RenderProposal(const TSharedPtr<FJsonObject>& Plan, FString& Report,TSharedPtr<FJsonObject>* Result=nullptr);
+    void AcceptDesign(const FString& Stamp, int32 Code, FString Data, bool bReview);
     // The other half of the assistant's window builds furniture from photos and sizes.
     FHomeformMaker Maker;
     bool bAiMake = false;

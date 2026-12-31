@@ -1,0 +1,19 @@
+{
+  "id": "pan-dorobou-poster-b2",
+  "name": "麵包小偷木框海報 · 畫芯 51.5 × 72.8 cm",
+  "file": "models/pan-dorobou-poster-b2.glb",
+  "dimensions_m": [
+    0.539,
+    0.752,
+    0.02
+  ],
+  "properties": {
+    "type": "object",
+    "can_sit": false,
+    "default_elevation_m": 1.13
+  },
+  "reference": "User image, パンどろぼう poster artwork",
+  "accuracy": "B2 sheet assumed from the 1 : 1.41 artwork; frame section estimated",
+  "sha256": "78952e8eb7a87d879bdaad8c2891a3c4a95ffe442f79d7a02d48a7e67c7d9135",
+  "pack_id": "homeform-art"
+}

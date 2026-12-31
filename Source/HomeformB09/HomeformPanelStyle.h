@@ -5,6 +5,18 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Text/STextBlock.h"
 
+#include "Widgets/Layout/SBorder.h"
+
+// Let child controls handle input first. Stop unhandled presses at the painted
+// panel, leaving the viewport free to receive releases for drags begun outside.
+class SHomeformPanelBorder final : public SBorder
+{
+public:
+    FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
+    FReply OnMouseButtonDoubleClick(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
+    FReply OnMouseWheel(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
+};
+
 inline FSlateFontInfo PanelFont(int32 Size = 11) { return FCoreStyle::GetDefaultFontStyle("Regular", Size); }
 inline const FLinearColor PanelInk(.93f, .93f, .9f);
 inline const FLinearColor PanelMuted(.66f, .7f, .74f);

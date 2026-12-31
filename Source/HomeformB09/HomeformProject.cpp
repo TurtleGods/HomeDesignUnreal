@@ -2,6 +2,7 @@
 #include "B09GameMode.h"
 #include "HomeformAuth.h"
 #include "Dom/JsonObject.h"
+#include "Serialization/JsonSerializer.h"
 #include "Misc/Guid.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -229,4 +230,34 @@ void AB09Walker::PlanLabels(TArray<TPair<FVector2D, FString>>& Out) const
         FVector2D Screen;
         if (!Label.IsEmpty() && FHomeformDocument::String(Item, TEXT("Kind")) == TEXT("floorzone") && ScreenOf(AHomeDesignItem::PositionOf(Item), Screen)) Out.Emplace(Screen, Label);
     }
+}
+
+// Save only the staged proposal, without changing the open project, its history or cloud destination.
+void AB09Walker::SaveAgentCopy()
+{
+    if (!World || !bDesign || bAiBusy || bDragging || IsPlacing() || bApplyingActions || AiRoom.IsEmpty()) return;
+    TSharedPtr<FJsonObject> Plan;
+    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(AiRoom),Plan) || !Plan ||
+        !Plan->HasField(TEXT("actions")) || FHomeformDocument::String(Plan,TEXT("_scene"))!=AiSceneStamp())
+    { AiStatus=TEXT("原稿已變更，請重新規劃。"); return; }
+    FString Suggestion=FPaths::Combine(FPaths::GetPath(World->SuggestedSave()),TEXT("Design-Agent.homeform.json"));
+    const FString File=bDesignSmoke ? FPaths::ProjectSavedDir()/TEXT("Tests/DesignAgent/copy.homeform.json") :
+        BrowseProject(true,Suggestion.Replace(TEXT("/"),TEXT("\\")));
+    if (File.IsEmpty()) return;
+    if ((!World->SavePath.IsEmpty() && FPaths::IsSamePath(File,World->SavePath)) ||
+        (!World->SourcePath.IsEmpty() && FPaths::IsSamePath(File,World->SourcePath)))
+    { AiStatus=TEXT("請選擇另一個檔名以保留原稿。"); return; }
+    FHomeformDocument Trial;
+    Trial.Root=FHomeformDocument::Clone(World->Document.Root);
+    Trial.SelectedId=World->Document.SelectedId;
+    Trial.ExtraSelection=World->Document.ExtraSelection;
+    Swap(Trial,World->Document);
+    Plan->SetBoolField(TEXT("_agent"),true);
+    const FString Report=ApplyActions(Plan,true);
+    Swap(Trial,World->Document);
+    if (!FHomeformDocument::Number(Plan,TEXT("_applied"))) { AiStatus=Report; return; }
+    const auto Skipped=FHomeformDocument::String(Plan,TEXT("_failed"));
+    if (Trial.Save(File)) AiStatus=TEXT("已另存提案，原稿未變更。")+(Skipped.IsEmpty()?FString():FString(TEXT(" 略過衝突項目。")))+File;
+    else AiStatus=Trial.Status;
+    ++AiRevision;
 }

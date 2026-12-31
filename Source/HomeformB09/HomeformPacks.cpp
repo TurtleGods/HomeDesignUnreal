@@ -759,6 +759,16 @@ TArray<FString> FHomeformGlb::MaterialNames(const FString& Filename)
     return Names;
 }
 
+FString FHomeformGlb::ThumbnailPath(const FString& Filename)
+{
+    // Pack versions are immutable. A file replacement in a development pack invalidates the cached PNG.
+    const auto Stat = IFileManager::Get().GetStatData(*Filename);
+    if (!Stat.bIsValid) return {};
+    const FString Signature = FPaths::ConvertRelativePathToFull(Filename) + FString::Printf(TEXT("|%lld|%lld"), Stat.FileSize, Stat.ModificationTime.GetTicks());
+    const FString Key = FMD5::HashBytes(reinterpret_cast<const uint8*>(*Signature), Signature.Len()*sizeof(TCHAR));
+    return FPaths::ProjectSavedDir() / TEXT("CatalogThumbs/v1") / (Key + TEXT(".png"));
+}
+
 TArray<uint8> FHomeformGlb::Thumbnail(const FString& Filename, IImageWrapperModule& Images)
 {
     constexpr int32 N = 256;
@@ -767,12 +777,8 @@ TArray<uint8> FHomeformGlb::Thumbnail(const FString& Filename, IImageWrapperModu
     FGlbFile File;
     TArray<FGlbPart> Parts;
     FBox Bounds(ForceInit);
-    // Pack versions are immutable. A file replacement in a development pack invalidates the cached PNG.
-    const auto Stat = IFileManager::Get().GetStatData(*Filename);
-    if (!Stat.bIsValid) return {};
-    const FString Signature = FPaths::ConvertRelativePathToFull(Filename) + FString::Printf(TEXT("|%lld|%lld"), Stat.FileSize, Stat.ModificationTime.GetTicks());
-    const FString Key = FMD5::HashBytes(reinterpret_cast<const uint8*>(*Signature), Signature.Len()*sizeof(TCHAR));
-    const FString Path = FPaths::ProjectSavedDir() / TEXT("CatalogThumbs/v1") / (Key + TEXT(".png"));
+    const FString Path = ThumbnailPath(Filename);
+    if (Path.IsEmpty()) return {};
     TArray<uint8> Cached;
     auto PNG = Images.CreateImageWrapper(EImageFormat::PNG);
     TArray64<uint8> Raw;

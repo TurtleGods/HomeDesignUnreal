@@ -1,4 +1,5 @@
 #include "HomeformPanel.h"
+#include "HomeformDocument.h"
 #include "B09GameMode.h"
 #include "HomeformPanelStyle.h"
 #include "Brushes/SlateDynamicImageBrush.h"
@@ -146,8 +147,8 @@ void SHomeformPanel::RefreshAi(AB09Walker& W)
     {
         AiList->AddSlot().AutoHeight().Padding(6,38,0,8)
         [ SNew(STextBlock).Font(PanelFont(17)).ColorAndOpacity(PanelInk).Text(FText::FromString(TEXT("今天想設計什麼？"))) ];
-        AiList->AddSlot().AutoHeight().Padding(6,0,6,18)[Note(W.AiLocal()?TEXT("加入參考照或選取物件，讓 AI 依現有格局、家具與材質提出修改清單。確認套用後才會變更設計稿。"):TEXT("描述空間的尺寸與用途，或加入參考照，讓 AI 提出房間配置。"))];
-        const TArray<FString> Examples = W.AiLocal() ? TArray<FString>{TEXT("依照參考照規劃客廳牆面、燈光與軟裝"),TEXT("保留家具，只調整材質與照明，列出缺件")} : TArray<FString>{TEXT("規劃一間採光明亮的小客廳"),TEXT("依照參考圖片配置臥室")};
+        AiList->AddSlot().AutoHeight().Padding(6,0,6,18)[Note(W.AiLocal()?TEXT("Design Agent 會依格局挑選現有家具及材質，自動試擺、渲染並比較版本。可直接輸入需求或附圖。"):TEXT("描述空間的尺寸與用途，或加入參考照，讓 AI 提出房間配置。"))];
+        const TArray<FString> Examples = W.AiLocal() ? TArray<FString>{TEXT("北歐風設計客餐廳、玄關和廚房"),TEXT("依照參考照規劃客廳牆面、燈光與軟裝"),TEXT("保留家具，只調整材質與照明，列出缺件")} : TArray<FString>{TEXT("規劃一間採光明亮的小客廳"),TEXT("依照參考圖片配置臥室")};
         for (const FString& Prompt:Examples)
             AiList->AddSlot().AutoHeight().Padding(4,3)
             [Button(Prompt,[this,Prompt](AB09Walker&){
@@ -163,6 +164,34 @@ void SHomeformPanel::RefreshAi(AB09Walker& W)
         Body->AddSlot().AutoHeight()[SNew(STextBlock).Font(PanelFont(11)).ColorAndOpacity(PanelInk).AutoWrapText(true).Text(FText::FromString(Line.Text))];
         AiList->AddSlot().AutoHeight().Padding(Line.User?32:0,8,6,8)
             [SNew(SBorder).BorderImage(Paper()).BorderBackgroundColor(Line.User?Card:FLinearColor::Transparent).Padding(Line.User?12:5)[Body]];
+        if (!Line.User && !Line.Needs.IsEmpty())
+        {
+            using D=FHomeformDocument;
+            for (const auto& Value:Line.Needs)
+            {
+                const auto Need=Value->AsObject();
+                const FString Name=D::String(Need,TEXT("name")).TrimStartAndEnd();
+                if (Name.IsEmpty() || D::Number(Need,TEXT("heightCm"))<=0 || D::Number(Need,TEXT("widthCm"))<=0) continue;
+                AiList->AddSlot().AutoHeight().Padding(3,2)
+                [Button(FString(TEXT("建立家具草稿 · "))+Name.Left(28),[Name,Need](AB09Walker& Walker){
+                    if (Walker.bAiBusy || Walker.Maker.Busy()) {Walker.AiStatus=TEXT("請等待目前工作完成。");return;}
+                    auto& Maker=Walker.Maker;
+                    if (Maker.IsOpen() && Maker.Name.IsEmpty() && Maker.Photos.IsEmpty() &&
+                        (!Maker.Details.IsEmpty() || Maker.Sizes.Num() || Maker.Functions.Num()))
+                    {Walker.AiStatus=TEXT("請先為目前的家具草稿命名。");return;}
+                    Walker.ShowMake(true);
+                    Maker.New();
+                    Maker.Name=Name;
+                    Maker.Details=D::String(Need,TEXT("reason"));
+                    Maker.Sizes.Add(TEXT("w"),FString::SanitizeFloat(D::Number(Need,TEXT("widthCm"))));
+                    Maker.Sizes.Add(TEXT("h"),FString::SanitizeFloat(D::Number(Need,TEXT("heightCm"))));
+                    if (D::Number(Need,TEXT("depthCm"))>0)
+                        Maker.Sizes.Add(TEXT("d"),FString::SanitizeFloat(D::Number(Need,TEXT("depthCm"))));
+                    Maker.Save();
+                    Walker.MakeStatus=TEXT("已帶入建議尺寸，請核對並加入家具照片。");
+                })];
+            }
+        }
     }
     for (auto It=AiBrushes.CreateIterator();It;++It)
     {
@@ -257,14 +286,40 @@ TSharedRef<SWidget> SHomeformPanel::AiOrb()
 
 TSharedRef<SWidget> SHomeformPanel::AiPanel()
 {
+    auto Rooms=SNew(SHorizontalBox);
+    for (const FString Zone : {FString(TEXT("客廳")),FString(TEXT("餐廳")),FString(TEXT("廚房")),FString(TEXT("全屋"))})
+        Rooms->AddSlot().FillWidth(1).Padding(1,0)
+        [Button(FString(TEXT("＋"))+Zone,[this,Zone](AB09Walker& W){
+            if (W.bAiBusy || !AiInput) return;
+            FString Prompt=AiInput->GetText().ToString().TrimEnd();
+            if (Prompt.IsEmpty()) Prompt=TEXT("使用現有家具與材質設計");
+            AiInput->SetText(FText::FromString(Prompt+TEXT(" ")+Zone));
+        })];
     auto Chat=SNew(SVerticalBox)
         .Visibility_Lambda([this](){return bAiHistory?EVisibility::Collapsed:EVisibility::Visible;})
         + SVerticalBox::Slot().FillHeight(1)
         [SAssignNew(AiScroll,SScrollBox) + SScrollBox::Slot()[SAssignNew(AiList,SVerticalBox)]]
         + SVerticalBox::Slot().AutoHeight().Padding(0,4)
         [
-            SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->AiRoom.IsEmpty()?EVisibility::Visible:EVisibility::Collapsed;})
+            SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->bAgentRunning && !Owner->AiRoom.IsEmpty()?EVisibility::Visible:EVisibility::Collapsed;})
+            [SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1)
             [Button([](AB09Walker& W){return FString(AB09Walker::IsFurnish(W.AiRoom)?TEXT("套用到目前的設計稿"):TEXT("使用提案建立新設計稿"));},[](AB09Walker& W){W.BuildAiRoom();})]
+            + SHorizontalBox::Slot().AutoWidth()
+            [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->AiRoom.Contains(TEXT("actions"))?EVisibility::Visible:EVisibility::Collapsed;})
+                [Button(TEXT("另存提案"),[](AB09Walker& W){W.SaveAgentCopy();})]]
+            ]
+        ]
+        + SVerticalBox::Slot().AutoHeight()
+        [
+            SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->bAgentRunning?EVisibility::Visible:EVisibility::Collapsed;})
+            [SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1)
+            [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->AiPause.IsEmpty()?EVisibility::Visible:EVisibility::Collapsed;})
+                [Button(TEXT("繼續設計"),[](AB09Walker& W){W.ContinueDesignAgent({});})]]
+            + SHorizontalBox::Slot().FillWidth(1)
+            [Button([](AB09Walker& W){return FString(W.AiPause.IsEmpty()?TEXT("停止設計"):TEXT("停止，保留已完成的部分"));},[](AB09Walker& W){W.StopDesignAgent();})]
+            ]
         ]
         + SVerticalBox::Slot().AutoHeight().Padding(0,4)
         [SNew(STextBlock).Font(PanelFont(10)).ColorAndOpacity(PanelAccent).AutoWrapText(true)
@@ -274,6 +329,10 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
             SNew(SBorder).BorderImage(Paper()).BorderBackgroundColor(Card).Padding(10)
             [
                 SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,4)
+                [SNew(SBox).Visibility_Lambda([this](){
+                    return Owner.IsValid() && Owner->AiLocal() && !Owner->bAiBusy?EVisibility::Visible:EVisibility::Collapsed;
+                })[Rooms]]
                 + SVerticalBox::Slot().AutoHeight()[SAssignNew(AiTray,SVerticalBox)]
                 + SVerticalBox::Slot().AutoHeight()
                 [
@@ -281,7 +340,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                     [
                         SAssignNew(AiInput,SMultiLineEditableTextBox).Font(PanelFont(11)).AutoWrapText(true)
                         .HintText(FText::FromString(TEXT("描述設計想法，或拖曳、貼上圖片…")))
-                        .IsReadOnly_Lambda([this](){return !Owner.IsValid() || Owner->bAiBusy;})
+                        .IsReadOnly_Lambda([this](){return !Owner.IsValid() || (Owner->bAiBusy && Owner->AiPause.IsEmpty());})
                         .OnTextChanged_Lambda([this](const FText& Value){
                             if (Owner.IsValid() && AiSelected==Owner->AiChat)
                             {
@@ -291,6 +350,31 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                         })
                     ]
                 ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0,5,0,0)
+                [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->AiLocal()?EVisibility::Visible:EVisibility::Collapsed;})
+                    [SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,4)
+                    [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->bAiBusy?EVisibility::Visible:EVisibility::Collapsed;})
+                    [SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().FillWidth(1).Padding(0,0,2,0)
+                    [Button([](AB09Walker& W){return FString::Printf(TEXT("預算 US$%.2f"),W.AiBudgetUsd);},[](AB09Walker& W){
+                        // One design never spends more than this. Each press moves to the next step.
+                        const double Steps[]={.10,.25,.50,1.};
+                        int32 Next=0;
+                        for (int32 I=0;I<4;++I) if (W.AiBudgetUsd>=Steps[I]-.001) Next=(I+1)%4;
+                        W.AiBudgetUsd=Steps[Next];
+                        W.SaveAgentOptions();
+                    })]
+                    + SHorizontalBox::Slot().FillWidth(1).Padding(2,0)
+                    [Button([](AB09Walker& W){return FString(W.bAiConfirmBrief?TEXT("✓ 先確認摘要"):TEXT("先確認摘要"));},[](AB09Walker& W){
+                        W.bAiConfirmBrief=!W.bAiConfirmBrief; W.SaveAgentOptions(); })]
+                    + SHorizontalBox::Slot().FillWidth(1).Padding(2,0,0,0)
+                    [Button([](AB09Walker& W){return FString(W.bAiConfirmZones?TEXT("✓ 逐區確認"):TEXT("逐區確認"));},[](AB09Walker& W){
+                        W.bAiConfirmZones=!W.bAiConfirmZones; W.SaveAgentOptions(); })]
+                    ]]
+                    + SVerticalBox::Slot().AutoHeight()
+                    [Note(TEXT("送出後會先整理設計摘要，再逐區試擺、渲染與修正，每區最多 4 次 OpenAI 請求，總花費不超過上方預算，按用量計費。每區看過渲染圖後的修改交給較強的模型，一區約 US$0.10；預算不夠時改由一般模型修改。確認套用前不改原稿。"))]
+                    ]]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,0)
                 [
                     SNew(SHorizontalBox)
@@ -299,15 +383,20 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                     + SHorizontalBox::Slot().AutoWidth()
                     [
                         SNew(SButton).ContentPadding(FMargin(14,5)).ButtonStyle(&PanelChip()).ButtonColorAndOpacity(Lavender)
-                        .IsEnabled_Lambda([this](){return Owner.IsValid() && !Owner->bAiBusy && (!Owner->AiAttachments.IsEmpty() || !Owner->AiDraft.TrimStartAndEnd().IsEmpty());})
+                        .IsEnabled_Lambda([this](){return Owner.IsValid() && (!Owner->bAiBusy || !Owner->AiPause.IsEmpty()) && (!Owner->AiAttachments.IsEmpty() || !Owner->AiDraft.TrimStartAndEnd().IsEmpty());})
                         .OnClicked_Lambda([this](){SendAi();return FReply::Handled();})
                         [SNew(STextBlock).Font(PanelFont(11)).ColorAndOpacity(FLinearColor::Black).Text(FText::FromString(TEXT("送出 ↑")))]
                     ]
                 ]
             ]
         ]
+#if !UE_BUILD_SHIPPING
+        + SVerticalBox::Slot().AutoHeight().Padding(0,4,0,0)
+        [SNew(SBox).IsEnabled_Lambda([this](){return Owner.IsValid() && !Owner->bAiBusy;})
+            [Button(TEXT("建立／更新本機家具視覺庫"),[](AB09Walker& W){ W.IndexFurniture(); })]]
+#endif
         + SVerticalBox::Slot().AutoHeight().Padding(0,8,0,2)
-        [Note(TEXT("對話存於本機。送出會傳送文字、附件與提案。本機直連也會傳送設計稿摘要與素材清單給 OpenAI。"))]
+        [Note(TEXT("對話存於本機。送出會傳送文字、附件與提案。本機直連也會傳送設計稿摘要、素材清單及候選家具縮圖給 OpenAI。"))]
         + SVerticalBox::Slot().AutoHeight()
         [SNew(STextBlock).Font(PanelFont(9)).ColorAndOpacity(PanelMuted)
             .Text_Lambda([this](){return Owner.IsValid()?FText::FromString(Owner->AiQuota):FText::GetEmpty();})];
@@ -352,8 +441,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
         .HeightOverride_Lambda([this](){return FOptionalSize(FMath::Clamp(GetCachedGeometry().GetLocalSize().Y-190,300.,760.));})
         .Visibility_Lambda([this](){return Owner.IsValid() && Owner->AiShown()?EVisibility::Visible:EVisibility::Collapsed;})
         [
-            SNew(SBorder).BorderImage(Paper()).BorderBackgroundColor(FLinearColor(.021f,.023f,.032f)).Padding(14)
-            .OnMouseButtonDown_Lambda([](const FGeometry&,const FPointerEvent&){return FReply::Handled();})
+            SNew(SHomeformPanelBorder).BorderImage(Paper()).BorderBackgroundColor(FLinearColor(.021f,.023f,.032f)).Padding(14)
             [
                 SNew(SOverlay)
                 + SOverlay::Slot()

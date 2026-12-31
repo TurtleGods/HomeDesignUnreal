@@ -46,6 +46,7 @@ public:
 struct FHomeformGlb
 {
     static TArray<FString> MaterialNames(const FString& Filename);
+    static FString ThumbnailPath(const FString& Filename);
     static TArray<uint8> Thumbnail(const FString& Filename, class IImageWrapperModule& Images);
     // TargetSize (cm, X width, Y depth, Z height) stretches the model to its catalogue dimensions.
     static UStaticMesh* Load(const FString& Filename, UObject* Outer, UMaterialInterface* Parent, const FVector& TargetSize, FString& Error);

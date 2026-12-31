@@ -137,27 +137,47 @@ int32 AB09Walker::LocalRoomReply(int32 Http, const FString& Body, FString& Out, 
 {
     Cost = 0;
     const auto Json = LocalJson(Body);
-    if (Http == 0) { Out.Reset(); return 0; }
+    if (Http == 0) { Out=LocalFailure(TEXT("未收到 OpenAI 的 HTTP 回應，請檢查網路連線。")); return 0; }
     if (Http == 401 || Http == 403) { Out = LocalFailure(TEXT("OpenAI 不接受這台電腦上的 API key，請確認 key 是否仍有效。")); return 500; }
     if (Http == 429) { Out = LocalFailure(TEXT("OpenAI 帳戶的額度不足或請求太頻繁，請稍後再試。")); return 500; }
     if (Http < 200 || Http >= 300 || !Json) { Out = LocalFailure(FString::Printf(TEXT("OpenAI 回覆了錯誤（%d），請稍後再試。"), Http)); return 500; }
     const TSharedPtr<FJsonObject>* Usage = nullptr;
     if (Json->TryGetObjectField(TEXT("usage"), Usage))
-        Cost = (D::Number(*Usage, TEXT("input_tokens")) * LocalInput + D::Number(*Usage, TEXT("output_tokens")) * LocalOutput) / 1e6;
+    {
+        // The stronger tier, when one is set up, has its own price. OpenAI answers with the model it used.
+        double In = LocalInput, Outp = LocalOutput;
+        FString Strong = TEXT("gpt-6.3-astra"), Named;
+        double StrongIn = 8, StrongOut = 40;
+        if (GConfig->GetString(TEXT("HomeformAi"), TEXT("StrongModel"), Named, GGameUserSettingsIni))
+        {
+            Strong = Named;
+            GConfig->GetDouble(TEXT("HomeformAi"), TEXT("StrongInputUsd"), StrongIn, GGameUserSettingsIni);
+            GConfig->GetDouble(TEXT("HomeformAi"), TEXT("StrongOutputUsd"), StrongOut, GGameUserSettingsIni);
+        }
+        if (!Strong.IsEmpty() && D::String(Json, TEXT("model")).StartsWith(Strong)) { In = StrongIn; Outp = StrongOut; }
+        Cost = (D::Number(*Usage, TEXT("input_tokens")) * In + D::Number(*Usage, TEXT("output_tokens")) * Outp) / 1e6;
+    }
     FString Text, Refusal;
+    TSharedPtr<FJsonObject> Tool;
     const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
     if (Json->TryGetArrayField(TEXT("output"), Items))
         for (const auto& Item : *Items)
         {
             const TSharedPtr<FJsonObject>* Message = nullptr;
             const TArray<TSharedPtr<FJsonValue>>* Parts = nullptr;
-            if (!Item->TryGetObject(Message) || D::String(*Message, TEXT("type")) != TEXT("message") || !(*Message)->TryGetArrayField(TEXT("content"), Parts)) continue;
+            if (!Item->TryGetObject(Message)) continue;
+            if (D::String(*Message,TEXT("type"))==TEXT("function_call"))
+            {
+                Tool=*Message;
+                continue;
+            }
+            if (D::String(*Message, TEXT("type")) != TEXT("message") || !(*Message)->TryGetArrayField(TEXT("content"), Parts)) continue;
             for (const auto& Part : *Parts)
             {
                 const TSharedPtr<FJsonObject>* Piece = nullptr;
                 if (!Part->TryGetObject(Piece)) continue;
                 const FString Kind = D::String(*Piece, TEXT("type"));
-                if (Kind == TEXT("output_text")) Text = D::String(*Piece, TEXT("text"));
+                if (Kind == TEXT("output_text")) Text += D::String(*Piece, TEXT("text"));
                 if (Kind == TEXT("refusal")) Refusal = D::String(*Piece, TEXT("refusal"));
             }
         }
@@ -176,10 +196,27 @@ int32 AB09Walker::LocalRoomReply(int32 Http, const FString& Body, FString& Out, 
         Out = D::ToString(Reply);
         return 422;
     }
+    if (Tool && D::String(Json,TEXT("status"))==TEXT("completed"))
+    {
+        Reply->SetStringField(TEXT("tool"),D::String(Tool,TEXT("name")));
+        auto Args=LocalJson(D::String(Tool,TEXT("arguments")));
+        if (!Args)
+        {
+            Reply->SetStringField(TEXT("local"),TEXT("模型的工具參數不是完整 JSON，未執行操作。"));
+            Out=D::ToString(Reply); return 502;
+        }
+        Reply->SetObjectField(TEXT("args"),Args);
+        Out=D::ToString(Reply);
+        return 200;
+    }
     const auto Room = LocalJson(Text);
     if (D::String(Json, TEXT("status")) != TEXT("completed") || !Room)
     {
         Reply->SetStringField(TEXT("code"), TEXT("incomplete"));
+        if (D::String(Json,TEXT("status"))==TEXT("completed"))
+            Reply->SetStringField(TEXT("local"),TEXT("回覆已結束，但缺少可解析的設計或工具操作。"));
+        else if (D::String(D::Child(Json,TEXT("incomplete_details")),TEXT("reason"))!=TEXT("max_output_tokens"))
+            Reply->SetStringField(TEXT("local"),TEXT("模型未完成回覆，已停止本輪設計。"));
         Out = D::ToString(Reply);
         return 502;
     }
@@ -198,15 +235,19 @@ void AB09Walker::AskLocalRoom(const FString& Body, TFunction<void(int32, FString
     TWeakObjectPtr<AB09Walker> Weak(this);
     const auto Req = FHttpModule::Get().CreateRequest();
     Req->SetURL(TEXT("https://api.openai.com/v1/responses"));
-    Req->SetTimeout(120);
+    // Non-streaming scene generation may be silent far longer than UE's 30 s activity limit.
+    Req->SetActivityTimeout(180.f);
+    Req->SetTimeout(210.f);
+    const double Started=FPlatformTime::Seconds();
     Req->SetVerb(TEXT("POST"));
     Req->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Key);
     Req->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
     Req->SetContentAsString(Body);
-    Req->OnProcessRequestComplete().BindLambda([Weak, Reply, Account = AiOwner](FHttpRequestPtr R, FHttpResponsePtr Response, bool Ok)
+    Req->OnProcessRequestComplete().BindLambda([Weak, Reply, Started, Account = AiOwner, Serial=DesignSerial](FHttpRequestPtr R, FHttpResponsePtr Response, bool Ok)
     {
         auto* Walker = Weak.Get();
-        if (!Walker) return;
+        if (!Walker || Walker->DesignSerial!=Serial) return;
+        Walker->CancelAgentRequest=nullptr;
         Walker->bAiBusy = false;
         if (Walker->AiOwner != Account) return;
         // An answer from anywhere but the address asked is not the provider's.
@@ -214,9 +255,23 @@ void AB09Walker::AskLocalRoom(const FString& Body, TFunction<void(int32, FString
         FString Data;
         double Cost = 0;
         const int32 Code = LocalRoomReply(bGood ? Response->GetResponseCode() : 0, bGood ? Response->GetContentAsString() : FString(), Data, Cost);
+        const double Elapsed=FPlatformTime::Seconds()-Started;
+        if (!bGood)
+        {
+            const auto Failure=R->GetFailureReason();
+            FString Why=TEXT("連線中斷，未收到有效的 HTTP 回應");
+            // UE reports its own no-activity abort as ConnectionError, not TimedOut.
+            if (Failure==EHttpFailureReason::TimedOut || (Failure==EHttpFailureReason::ConnectionError && Elapsed>=170)) Why=TEXT("OpenAI 請求逾時");
+            else if (Failure==EHttpFailureReason::ResponseTooLarge) Why=TEXT("回覆超過可接收的大小");
+            else if (Response && R->GetURL()!=Response->GetURL()) Why=TEXT("回覆來源與送出網址不符");
+            Data=LocalFailure(FString::Printf(TEXT("%s（%.0f 秒，%s）。未自動重送。"),*Why,Elapsed,LexToString(Failure)));
+        }
+        UE_LOG(LogTemp,Display,TEXT("HOMEFORM_AGENT_HTTP status=%d failure=%s elapsed=%.1fs parsed=%d"),
+            Response?Response->GetResponseCode():0,LexToString(R->GetFailureReason()),Elapsed,Code);
         Walker->AiLocalSpent += Cost;
         Reply(Code, Data);
     });
-    if (!Req->ProcessRequest()) { bAiBusy = false; Reply(0, {}); }
+    if (bAgentRunning) CancelAgentRequest=[Req](){Req->CancelRequest();};
+    if (!Req->ProcessRequest()) { CancelAgentRequest=nullptr; bAiBusy = false; Reply(0, LocalFailure(TEXT("無法啟動 HTTP 請求。"))); }
 }
 #endif
