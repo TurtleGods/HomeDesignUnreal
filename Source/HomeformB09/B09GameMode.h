@@ -14,7 +14,7 @@ class ACameraActor;
 class ADirectionalLight;
 class UPointLightComponent;
 class FJsonObject;
-namespace RoomReview { class FAgent; }
+namespace RoomReview { class FAgent; class FRemote; }
 class SWidget;
 
 // Plan is the orthographic drawing seen from above, Orbit the perspective model,
@@ -279,7 +279,16 @@ public:
     TFunction<void()> CancelAgentRequest;
     // The design in progress. Held here so it lives while it waits for the user, released when it ends or is stopped.
     TSharedPtr<RoomReview::FAgent> DesignAgent;
-    void StopDesignAgent();
+    void StopDesignAgent(bool bKeep=false);
+    // The same design run by the server, which a released build uses; see HomeformDesignClient.cpp.
+    TSharedPtr<RoomReview::FRemote> RemoteDesign;
+    bool AiDesigns() const;
+    // Any request to the assistant's routes. bBusy holds the conversation until the answer is in.
+    void AiSend(FString Verb, FString Route, TArray<uint8> Body, FString Type, float Seconds, TFunction<void(int32, FString)> Reply, bool bRetry = false, bool bBusy = false);
+    void StartRemoteDesign(const FString& Prompt,const TArray<FString>& Photos,TFunction<void()> Single);
+    void StopRemoteDesign(bool bKeep);
+    bool RemoteWaitsHere() const;
+    void ContinueRemoteDesign(const FString& Note);
     void SaveAgentCopy();
     void StartDesignAgent(const FString& Prompt,const FString& Previous,const TArray<FString>& Photos);
     void IndexFurniture();

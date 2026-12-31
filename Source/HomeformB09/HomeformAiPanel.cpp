@@ -147,8 +147,8 @@ void SHomeformPanel::RefreshAi(AB09Walker& W)
     {
         AiList->AddSlot().AutoHeight().Padding(6,38,0,8)
         [ SNew(STextBlock).Font(PanelFont(17)).ColorAndOpacity(PanelInk).Text(FText::FromString(TEXT("今天想設計什麼？"))) ];
-        AiList->AddSlot().AutoHeight().Padding(6,0,6,18)[Note(W.AiLocal()?TEXT("Design Agent 會依格局挑選現有家具及材質，自動試擺、渲染並比較版本。可直接輸入需求或附圖。"):TEXT("描述空間的尺寸與用途，或加入參考照，讓 AI 提出房間配置。"))];
-        const TArray<FString> Examples = W.AiLocal() ? TArray<FString>{TEXT("北歐風設計客餐廳、玄關和廚房"),TEXT("依照參考照規劃客廳牆面、燈光與軟裝"),TEXT("保留家具，只調整材質與照明，列出缺件")} : TArray<FString>{TEXT("規劃一間採光明亮的小客廳"),TEXT("依照參考圖片配置臥室")};
+        AiList->AddSlot().AutoHeight().Padding(6,0,6,18)[Note(W.AiDesigns()?TEXT("Design Agent 會依格局挑選現有家具及材質，自動試擺、渲染並比較版本。可直接輸入需求或附圖。"):TEXT("描述空間的尺寸與用途，或加入參考照，讓 AI 提出房間配置。"))];
+        const TArray<FString> Examples = W.AiDesigns() ? TArray<FString>{TEXT("北歐風設計客餐廳、玄關和廚房"),TEXT("依照參考照規劃客廳牆面、燈光與軟裝"),TEXT("保留家具，只調整材質與照明，列出缺件")} : TArray<FString>{TEXT("規劃一間採光明亮的小客廳"),TEXT("依照參考圖片配置臥室")};
         for (const FString& Prompt:Examples)
             AiList->AddSlot().AutoHeight().Padding(4,3)
             [Button(Prompt,[this,Prompt](AB09Walker&){
@@ -318,7 +318,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
             [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->AiPause.IsEmpty()?EVisibility::Visible:EVisibility::Collapsed;})
                 [Button(TEXT("繼續設計"),[](AB09Walker& W){W.ContinueDesignAgent({});})]]
             + SHorizontalBox::Slot().FillWidth(1)
-            [Button([](AB09Walker& W){return FString(W.AiPause.IsEmpty()?TEXT("停止設計"):TEXT("停止，保留已完成的部分"));},[](AB09Walker& W){W.StopDesignAgent();})]
+            [Button([](AB09Walker& W){return FString(W.AiPause.IsEmpty()?TEXT("停止設計"):TEXT("停止，保留已完成的部分"));},[](AB09Walker& W){W.StopDesignAgent(true);})]
             ]
         ]
         + SVerticalBox::Slot().AutoHeight().Padding(0,4)
@@ -331,7 +331,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                 SNew(SVerticalBox)
                 + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,4)
                 [SNew(SBox).Visibility_Lambda([this](){
-                    return Owner.IsValid() && Owner->AiLocal() && !Owner->bAiBusy?EVisibility::Visible:EVisibility::Collapsed;
+                    return Owner.IsValid() && Owner->AiDesigns() && !Owner->bAiBusy?EVisibility::Visible:EVisibility::Collapsed;
                 })[Rooms]]
                 + SVerticalBox::Slot().AutoHeight()[SAssignNew(AiTray,SVerticalBox)]
                 + SVerticalBox::Slot().AutoHeight()
@@ -351,7 +351,7 @@ TSharedRef<SWidget> SHomeformPanel::AiPanel()
                     ]
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,5,0,0)
-                [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->AiLocal()?EVisibility::Visible:EVisibility::Collapsed;})
+                [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && Owner->AiDesigns()?EVisibility::Visible:EVisibility::Collapsed;})
                     [SNew(SVerticalBox)
                     + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,4)
                     [SNew(SBox).Visibility_Lambda([this](){return Owner.IsValid() && !Owner->bAiBusy?EVisibility::Visible:EVisibility::Collapsed;})

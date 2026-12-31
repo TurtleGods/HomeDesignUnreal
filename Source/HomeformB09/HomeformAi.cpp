@@ -16,6 +16,16 @@ namespace
 {
 using D = FHomeformDocument;
 constexpr const TCHAR* AiUrl = TEXT("https://homedesign-api.pigeon-packet.com/api/ai");
+// A development build can be pointed at an API run on this computer: -HomeformApi=http://127.0.0.1:5188
+FString AiBase()
+{
+#if !UE_BUILD_SHIPPING
+    FString Local;
+    if (FParse::Value(FCommandLine::Get(), TEXT("HomeformApi="), Local) && Local.StartsWith(TEXT("http://127.0.0.1:")))
+        return Local.LeftChop(Local.EndsWith(TEXT("/")) ? 1 : 0) + TEXT("/api/ai");
+#endif
+    return AiUrl;
+}
 
 const TCHAR* PieceName(const FString& Kind)
 {
@@ -129,39 +139,47 @@ bool AHomeformWorld::NewRoom(const FString& Spec)
 
 void AB09Walker::AiRequest(FString Route, FString Body, TFunction<void(int32, FString)> Reply, bool bRetry)
 {
-    bAiBusy = true;
+    const FTCHARToUTF8 Utf8(*Body);
+    // A room can take the model most of a minute.
+    AiSend(Body.IsEmpty() ? TEXT("GET") : TEXT("POST"), MoveTemp(Route), TArray<uint8>(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length()),
+        TEXT("application/json"), 120, MoveTemp(Reply), bRetry, true);
+}
+
+void AB09Walker::AiSend(FString Verb, FString Route, TArray<uint8> Body, FString Type, float Seconds, TFunction<void(int32, FString)> Reply, bool bRetry, bool bBusy)
+{
+    if (bBusy) bAiBusy = true;
+    if (!Auth) { if (bBusy) bAiBusy = false; Reply(0, {}); return; }
     TWeakObjectPtr<AB09Walker> Weak(this);
-    Auth->WithAccess(bRetry, [Weak, Route, Body, Reply, bRetry, Account = AiOwner](FString Token)
+    Auth->WithAccess(bRetry, [Weak, Verb, Route, Body = MoveTemp(Body), Type, Seconds, Reply, bRetry, bBusy, Account = AiOwner](FString Token)
     {
         auto* W = Weak.Get();
         if (!W || !W->Auth) return;
-        if (W->Auth->Account() != Account || W->AiOwner != Account) { W->bAiBusy = false; return; }
-        if (Token.IsEmpty()) { W->bAiBusy = false; Reply(0, {}); return; }
+        if (W->Auth->Account() != Account || W->AiOwner != Account) { if (bBusy) W->bAiBusy = false; return; }
+        if (Token.IsEmpty()) { if (bBusy) W->bAiBusy = false; Reply(0, {}); return; }
         const auto Req = FHttpModule::Get().CreateRequest();
-        Req->SetURL(FString(AiUrl) + Route);
-        // A room can take the model most of a minute.
-        Req->SetTimeout(120);
+        Req->SetURL(AiBase() + Route);
+        Req->SetTimeout(Seconds);
         Req->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Token);
-        Req->SetVerb(Body.IsEmpty() ? TEXT("GET") : TEXT("POST"));
+        Req->SetVerb(Verb);
         if (!Body.IsEmpty())
         {
-            Req->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
-            Req->SetContentAsString(Body);
+            Req->SetHeader(TEXT("Content-Type"), Type);
+            Req->SetContent(Body);
         }
-        Req->OnProcessRequestComplete().BindLambda([Weak, Route, Body, Reply, bRetry, Account](FHttpRequestPtr R, FHttpResponsePtr Response, bool Ok)
+        Req->OnProcessRequestComplete().BindLambda([Weak, Verb, Route, Body, Type, Seconds, Reply, bRetry, bBusy, Account](FHttpRequestPtr R, FHttpResponsePtr Response, bool Ok)
         {
             auto* Walker = Weak.Get();
             if (!Walker || !Walker->Auth) return;
-            Walker->bAiBusy = false;
+            if (bBusy) Walker->bAiBusy = false;
             if (Walker->Auth->Account() != Account || Walker->AiOwner != Account) return;
             if (!Ok || !Response || R->GetURL() != Response->GetURL()) { Reply(0, {}); return; }
             const int32 Code = Response->GetResponseCode();
             // Refused before anything was reserved, so the same request may be sent again with a renewed token.
-            if (Code == 401 && !bRetry) { Walker->AiRequest(Route, Body, Reply, true); return; }
+            if (Code == 401 && !bRetry) { Walker->AiSend(Verb, Route, Body, Type, Seconds, Reply, true, bBusy); return; }
             if (Code == 401) Walker->Auth->SignInAgain(TEXT("AI 服務不接受目前的登入，請重新登入。"));
             Reply(Code, Response->GetContentAsString());
         });
-        if (!Req->ProcessRequest()) { W->bAiBusy = false; Reply(0, {}); }
+        if (!Req->ProcessRequest()) { if (bBusy) W->bAiBusy = false; Reply(0, {}); }
     });
 }
 
@@ -188,6 +206,7 @@ TArray<FString> ReadNames(const TSharedPtr<FJsonObject>& Obj)
 void AB09Walker::ResetChats()
 {
     if (bAgentRunning) StopDesignAgent();
+    RemoteDesign.Reset();
     bAiMenu = bAiUnread = false;
     AiOwner.Reset(); AiFolder.Reset(); AiChat.Reset(); AiTitle.Reset(); AiQuota.Reset();
     AiLines.Reset(); AiRoom.Reset(); AiThreads.Reset(); AiAttachments.Reset(); AiDraft.Reset();
@@ -384,8 +403,7 @@ void AB09Walker::AskAi(const FString& Prompt)
     // A follow-up changes the room already on the table.
     if (const auto Previous = ReadJson(AiRoom); Previous && !IsFurnish(AiRoom)) Request->SetObjectField(TEXT("previous"), Previous);
     if (!Images.IsEmpty()) Request->SetArrayField(TEXT("images"), Images);
-    const FString SceneStamp = AiLocal() ? AiSceneStamp() : FString();
-    const auto Done = [this, SceneStamp](int32 Code,FString Data){AcceptDesign(SceneStamp,Code,Data,false);};
+    const FString SceneStamp = AiDesigns() ? AiSceneStamp() : FString();
     // Asked directly, the assistant works on the design that is open. The server still only draws a new plain room.
     if (AiLocal())
     {
@@ -394,7 +412,17 @@ void AB09Walker::AskAi(const FString& Prompt)
         else PendingPlan->RemoveField(TEXT("_scene"));
         StartDesignAgent(Text, PendingPlan ? D::ToString(PendingPlan) : FString(), Pictures);
     }
-    else AiRequest(Images.IsEmpty() ? TEXT("/rooms") : TEXT("/rooms-with-images"), D::ToString(Request), Done);
+    else
+    {
+        const auto Plain = [this, Route = FString(Images.IsEmpty() ? TEXT("/rooms") : TEXT("/rooms-with-images")), Body = D::ToString(Request)]
+        {
+            AiStatus = TEXT("AI 正在設計，可能需要一分鐘…");
+            AiRequest(Route, Body, [this](int32 Code, FString Data) { AcceptDesign({}, Code, Data, false); });
+        };
+        // With a plan open the server designs it zone by zone. What it does not take as a design is asked the old way.
+        if (AiDesigns()) StartRemoteDesign(Text, Pictures, Plain);
+        else Plain();
+    }
 }
 
 void AB09Walker::AcceptDesign(const FString& SceneStamp,int32 Code,FString Data,bool bReview)
