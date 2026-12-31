@@ -229,6 +229,8 @@ bool AB09Walker::SaveChat()
 void AB09Walker::SelectChat(FString Id)
 {
     if (bAiBusy) return;
+    // A design waiting for the user belongs to the chat it was asked in. Leaving that chat ends it, keeping what is done.
+    if (bAgentRunning && !AiPause.IsEmpty()) StopDesignAgent();
     if (!AiChat.IsEmpty() && !SaveChat()) return;
     FString Raw;
     TSharedPtr<FJsonObject> Obj;

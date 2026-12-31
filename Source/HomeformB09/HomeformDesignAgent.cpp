@@ -263,6 +263,8 @@ public:
     double Cost=0;
     bool Limited=false,Legacy=false;
     TFunction<void(const FString&,TFunction<void(int32,FString)>)> Transport;
+    // A test may change a plan just before it is tried, to have the app refuse what the solver allowed.
+    TFunction<void(const Json&)> BeforeStage;
     // Zone mode. Base is the plan of the zones accepted so far, BaseScene the copy it was staged on.
     TArray<FZone> Zones;
     int32 Active=0,ZoneStart=0,ZoneAsks=0,Blocked=0,Kept=INDEX_NONE;
@@ -815,6 +817,7 @@ public:
     void Stage(AB09Walker& W,Json Plan,const FString& Solved={})
     {
         W.AiStatus=TEXT("正在副本試擺與渲染室內視角…");
+        if (BeforeStage) BeforeStage(Plan);
         Json Scene;
         Plan->SetStringField(TEXT("_scene"),Stamp);
         Plan->SetBoolField(TEXT("_agent"),true);
@@ -1372,6 +1375,13 @@ bool AgentSmoke(AB09Walker& W,const Json& Fixture)
                 const int32 Code=AB09Walker::LocalRoomReply(200,Doc::ToString(Response),Out,Unused);
                 Done(Code,Out);
             };
+            if (Cut==5) Z->BeforeStage=[Raw=&Z.Get()](const Json& Plan)
+            {
+                // The dining zone's own pieces name a model the app does not have. Those of the living room stay good.
+                if (Raw->Active!=1) return;
+                for (const auto& V:Plan->GetArrayField(TEXT("actions")))
+                    if (V->AsObject()->GetStringField(TEXT("target")).StartsWith(TEXT("N2"))) V->AsObject()->SetStringField(TEXT("source"),TEXT("no-such-model"));
+            };
             Z->Begin(W);
             return Z;
         };
@@ -1443,6 +1453,14 @@ bool AgentSmoke(AB09Walker& W,const Json& Fixture)
             UE_LOG(LogTemp,Display,TEXT("HOMEFORM_AGENT_ASKS fine=%d here=%d elsewhere=%d pauses=%d skipped=%d order=%s"),Stops && Here && Elsewhere,Here,Elsewhere,Pauses,Skipped,*Order);
             Valid &= Stops && Here && Elsewhere;
             W.bAiConfirmZones=false;
+            // The living room went in, then the app refuses everything the dining zone adds: that zone is not finished.
+            Order.Reset();
+            auto Refused=Walk(5,Asked,Order);
+            const bool Own=!W.bAgentRunning && Refused->Record.Num()==4 && Refused->Record[1].Contains(TEXT("沒有可保留的版本")) &&
+                !Refused->Done.Contains(TEXT("dining")) && Refused->Done.Contains(TEXT("living")) && Refused->Done.Contains(TEXT("entry")) &&
+                W.AiRoom.Contains(TEXT("N101")) && !W.AiRoom.Contains(TEXT("N201")) && W.AiRoom.Contains(TEXT("N301"));
+            UE_LOG(LogTemp,Display,TEXT("HOMEFORM_AGENT_OWN fine=%d order=%s record=%s done=%s"),Own,*Order,*FString::Join(Refused->Record,TEXT(" | ")),*FString::Join(Refused->Done,TEXT(" ")));
+            Valid &= Own;
         }
         W.AiBudgetUsd=.10;
     }
