@@ -14,9 +14,9 @@ if ($Live) {
     if ($Old) { $more += '-HomeformLiveOld' }
     # -Strong model:in:out sends the first review of each zone to a stronger model at that price per million tokens.
     if ($Strong) { $more += "-HomeformLiveStrong=$Strong" }
-} else { $more = '-HomeformFurnishSmoke', '-HomeformReviewSmoke', '-HomeformNordicSmoke', '-HomeformAgentSmoke' }
+} else { $more = '-HomeformFurnishSmoke', '-HomeformReviewSmoke', '-HomeformNordicSmoke', '-HomeformAgentSmoke', '-HomeformRemoteSmoke' }
 $p = Start-Process $ue -Wait -PassThru -ArgumentList ($common + $more)
 "exit=$($p.ExitCode)"
-Get-Content "$root\Saved\Logs\HomeformB09.log" | Select-String 'HOMEFORM_AGENT|HOMEFORM_LIVE|FURNISH_COMPLETE|Fatal error|DESIGN_FAILED' |
+Get-Content "$root\Saved\Logs\HomeformB09.log" | Select-String 'HOMEFORM_AGENT|HOMEFORM_REMOTE|HOMEFORM_LIVE|FURNISH_COMPLETE|Fatal error|DESIGN_FAILED' |
     ForEach-Object { $_.Line.Substring([Math]::Min(30, $_.Line.Length)) }
 'AGENT_CHECK_DONE'

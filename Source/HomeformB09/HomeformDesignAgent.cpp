@@ -970,8 +970,9 @@ void AB09Walker::StartDesignAgent(const FString& Prompt,const FString& Previous,
     Agent->Begin(*this);
 }
 
-void AB09Walker::StopDesignAgent()
+void AB09Walker::StopDesignAgent(bool bKeep)
 {
+    if (RemoteDesign) { StopRemoteDesign(bKeep); return; }
     if (!bAgentRunning) return;
     AiPause.Reset();
     // Stopping ends the spending, not the work already done: what was staged so far is offered as usual.
@@ -989,6 +990,7 @@ void AB09Walker::StopDesignAgent()
 
 bool AB09Walker::DesignWaitsHere() const
 {
+    if (RemoteDesign) return RemoteWaitsHere();
     // A design paused in another chat, or on a plan that has changed since, is not waiting for what is typed here.
     return bAgentRunning && !AiPause.IsEmpty() && DesignAgent && DesignAgent->Serial==DesignSerial && DesignAgent->Chat==AiChat &&
         DesignAgent->Account==AiOwner && World && bDesign && DesignAgent->Stamp==AiSceneStamp();
@@ -996,6 +998,7 @@ bool AB09Walker::DesignWaitsHere() const
 
 void AB09Walker::ContinueDesignAgent(const FString& Note)
 {
+    if (RemoteDesign) { ContinueRemoteDesign(Note); return; }
     const auto Agent=DesignAgent;
     if (!bAgentRunning || AiPause.IsEmpty() || !Agent || Agent->Serial!=DesignSerial) return;
     if (!Note.IsEmpty())

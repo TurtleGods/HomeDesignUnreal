@@ -651,6 +651,7 @@ TArray<FString> AB09Walker::RenderProposal(const TSharedPtr<FJsonObject>& Plan,F
 namespace RoomReview
 {
 bool AgentSmoke(AB09Walker&,const Json&);
+bool RemoteSmoke(AB09Walker&,const Json&);
 bool NordicSmoke(AB09Walker& Walker)
 {
     auto& W=*Walker.World;
@@ -718,6 +719,7 @@ bool NordicSmoke(AB09Walker& Walker)
     if (Count) { Good=D.Undo() && Good; W.Sync(); }
 #if WITH_DEV_AUTOMATION_TESTS
     if (Good && FParse::Param(FCommandLine::Get(),TEXT("HomeformAgentSmoke"))) Good=AgentSmoke(Walker,Plan);
+    if (Good && FParse::Param(FCommandLine::Get(),TEXT("HomeformRemoteSmoke"))) Good=RemoteSmoke(Walker,Plan);
 #endif
     return Good && D.Items().Num()==Before;
 }
