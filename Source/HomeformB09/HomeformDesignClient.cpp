@@ -237,6 +237,15 @@ public:
     void Receive(AB09Walker& W,int32 Code,const Json& Reply,const FString& Raw)
     {
         const FString Type=Doc::String(Reply,TEXT("type"));
+        if (Code==404 && !Began && Rounds==0 && Single)
+        {
+            // A server from before it could design has no such route. The request is asked the way it was then.
+            const auto Hold=AsShared();
+            End(W);
+            W.AiStatus.Reset();
+            Single();
+            return;
+        }
         if (Code!=200 || !Reply) { Fail(W,Code,Raw); return; }
         if (Type==TEXT("upload")) { Upload(W,Reply); return; }
         Began=true;
@@ -719,6 +728,15 @@ bool RemoteSmoke(AB09Walker& W,const Json& Fixture)
     UE_LOG(LogTemp,Display,TEXT("HOMEFORM_REMOTE_EDIT order=%s"),*FString::Join(Order,TEXT(",")));
     Check(FString::Join(Order,TEXT(","))==TEXT("start,solve,applied") && !W.bAgentRunning && !W.bAiBusy && !W.RemoteDesign &&
         W.AiRoom.Contains(TEXT("actions")) && W.AiSceneStamp()==Original && W.AiLines.Last(1).Images.Num()==1,__LINE__);
+    // A server without the design routes: the request goes the way it did before.
+    {
+        int32 Old=0,Asked=0;
+        auto R=MakeShared<FRemote>();
+        R->Transport=[&](const FString&,const FString&,const TArray<uint8>&,FRemote::FAnswer Done){ ++Asked; Done(404,{}); };
+        R->Single=[&]{ ++Old; };
+        R->Begin(W,TEXT("北歐風設計客廳"),{},{});
+        Check(Old==1 && Asked==1 && !W.bAgentRunning && !W.bAiBusy && !W.RemoteDesign,__LINE__);
+    }
     UE_LOG(LogTemp,Display,TEXT("HOMEFORM_REMOTE_END starts=%d puts=%d steps=%d deletes=%d valid=%d"),Starts,Puts,Steps,Deletes,Valid);
     W.bAiConfirmBrief=Brief;
     W.AiLines=Lines; W.AiChat=Chat; W.AiFolder=Folder; W.AiRoom=Room;
